@@ -51,7 +51,6 @@
         <span id="matrixText"></span>
       </div>
       <!-- A la derecha: aparecer/desaparecer no desplaza el resto de la barra -->
-      <button class="icon-btn" id="toggleGroups" hidden></button>
       <button class="icon-btn" id="refresh" title="Recargar estado" aria-label="Recargar estado"></button>
     </span>
   </div>
@@ -226,6 +225,8 @@
     <div class="list-filter" role="search">
       <input type="text" id="repoFilter" placeholder="Filtrar repos: nombre, rama, grupo o estado  ( / )   ·   Ctrl+K comandos" spellcheck="false" autocomplete="off" aria-label="Filtrar repos">
       <span class="log-count" id="repoFilterCount" aria-live="polite"></span>
+      <!-- Controles de vista de la lista: contraer/expandir grupos (solo si hay grupos) y vista compacta -->
+      <button class="sm icon-only" id="toggleGroups" hidden></button>
       <button class="sm icon-only" id="compactToggle" aria-pressed="false" title="Vista compacta: una fila por repo" aria-label="Vista compacta"></button>
     </div>
     <!-- Resumen clicable: filtra por estado (js/repos.js) -->
