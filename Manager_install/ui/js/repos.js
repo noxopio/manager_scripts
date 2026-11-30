@@ -208,6 +208,7 @@ function renderList(emptyMsg) {
   const visible = state.repos.filter((r) => repoMatches(r, query));
   $('#repoFilterCount').textContent = query ? `${visible.length}/${state.repos.length}` : '';
   if (!visible.length) {
+    $('#toggleGroups').hidden = true;
     box.append(emptyArtState('filter', 'Ningún repo coincide con el filtro', `"${query}" · Esc en el filtro para limpiarlo`), listArtNode());
     return;
   }
@@ -228,7 +229,7 @@ function renderList(emptyMsg) {
   setGroupsBtn(allCollapsed);
 }
 
-// Icono de expandir/contraer grupos (con tooltip), junto a Recargar estado
+// Icono de expandir/contraer grupos (con tooltip), junto a Vista compacta
 export function setGroupsBtn(allCollapsed) {
   const b = $('#toggleGroups');
   const label = allCollapsed ? 'Expandir todos los grupos' : 'Contraer todos los grupos';
