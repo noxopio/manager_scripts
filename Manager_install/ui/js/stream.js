@@ -23,6 +23,8 @@ export function connectStream() {
       render();
       document.dispatchEvent(new CustomEvent('mfs:status', { detail: msg }));
       if (msg.status !== 'running' && msg.status !== 'stopping') scheduleRefresh();
+    } else if (msg.type === 'shutdown') {
+      document.dispatchEvent(new CustomEvent('mfs:shutdown', { detail: msg })); // ver shutdown.js
     } else if (msg.type === 'batch') {
       showBatch(msg);
     }
