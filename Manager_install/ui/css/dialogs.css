@@ -65,10 +65,71 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 #askMsg { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow: auto; }
 #askInput { width: 100%; margin-top: 10px; }
 
-/* Cerrar panel: cuenta atrás mientras se detienen los procesos */
-.shutdown-dialog { width: min(420px, 92vw); text-align: center; }
-.shutdown-count { margin: 14px 0 6px; font-size: 56px; font-weight: 700; line-height: 1; color: var(--err); font-variant-numeric: tabular-nums; }
-.shutdown-msg { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+/* ── Tarjeta neón (misma estética que el aviso de inactividad): borde y halo en el color del tema ── */
+dialog.neon-card {
+  position: relative; overflow: hidden; text-align: center; padding: 26px 30px 20px;
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--glass-bg-strong));
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: calc(var(--radius) + 6px);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft), 0 24px 60px rgba(0, 0, 0, .5), inset 0 1px 0 var(--glass-highlight);
+}
+dialog.neon-card::backdrop { background: color-mix(in srgb, var(--accent) 8%, rgba(5, 8, 14, .55)); }
+.neon-card > :not(.ask-bg) { position: relative; z-index: 1; }
+/* Título grabado con neón en los bordes */
+.neon-card .neon-title, .neon-card #askTitle {
+  display: block; font: italic 800 26px/1.1 var(--font-display); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--engrave-fill); -webkit-text-stroke: 1px var(--accent);
+  text-shadow: 0 0 3px var(--accent), 0 0 10px var(--accent-soft), 0 0 24px var(--accent-soft);
+}
+
+/* Confirmación de cierre: icono de apagado grabado de fondo, con un pulso de neón muy suave */
+/* Sin título: el ⏻ arriba a la vista, mensaje y botones abajo */
+.shutdown-ask[open] { width: min(460px, 94vw); min-height: 320px; display: flex; flex-direction: column; }
+.ask-bg {
+  position: absolute; left: 50%; top: 38%; width: 170px; height: 170px; translate: -50% -50%;
+  z-index: 0; pointer-events: none; stroke-width: 2.4;
+  color: var(--engrave-fill);
+  filter: drop-shadow(2px 2px 0 var(--engrave-light)) drop-shadow(-2px -2px 0 var(--engrave-dark)) drop-shadow(0 0 14px var(--accent-soft));
+  animation: power-breathe 2.6s ease-in-out infinite;
+}
+@keyframes power-breathe {
+  0%, 100% { color: var(--engrave-fill); }
+  50% { color: color-mix(in srgb, var(--accent) 22%, var(--engrave-fill)); }
+}
+.shutdown-ask #askMsg {
+  margin-top: auto; padding: 10px 14px; text-align: center; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--field-bg) 80%, transparent); box-shadow: var(--neu-in);
+}
+.shutdown-ask .dlg-foot { justify-content: center; margin-top: 16px; }
+
+/* Cuenta atrás: átomo dentro de un pozo hundido; órbitas grabadas con el trazo neón encima */
+.shutdown-dialog { width: min(440px, 94vw); }
+.atom-well {
+  position: relative; width: 236px; height: 236px; margin: 16px auto 12px; border-radius: 50%;
+  background: color-mix(in srgb, var(--field-bg) 85%, transparent); box-shadow: var(--neu-in), inset 0 0 30px var(--accent-soft);
+}
+.atom { display: block; width: 100%; height: 100%; overflow: visible; }
+.atom .orbit-groove { fill: none; stroke: var(--engrave-dark); stroke-width: 7; opacity: .55; }
+.atom .orbit { fill: none; stroke: var(--accent); stroke-width: 2; }
+.atom .electron { fill: color-mix(in srgb, var(--accent) 75%, #fff); }
+.atom .nucleus-halo { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-opacity: .6; }
+.atom .core-0 { stop-color: color-mix(in srgb, var(--accent) 35%, #fff); }
+.atom .core-1 { stop-color: var(--accent); }
+.atom .core-2 { stop-color: color-mix(in srgb, var(--accent) 70%, #000); }
+.atom-count {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font: 800 34px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--accent-text);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 40%, #fff);
+}
+/* Apagado: el átomo se detiene y pierde el neón */
+.shutdown-dialog.done .atom .orbit, .shutdown-dialog.done .atom .electron { opacity: .25; filter: none; }
+.shutdown-dialog.done .atom .nucleus-halo { opacity: .2; }
+.shutdown-dialog.done .atom-well { box-shadow: var(--neu-in); }
+.shutdown-msg { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; white-space: pre-line; }
+/* Cierre con procesos que no confirmaron: núcleo y aviso en ámbar */
+.shutdown-dialog.warn .atom .nucleus { fill: var(--warn); }
+.shutdown-dialog.warn .atom-count { color: var(--accent-text); text-shadow: none; }
+.shutdown-dialog.warn .shutdown-msg { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) { .ask-bg { animation: none; } }
 .shutdown-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; text-align: left; max-height: 40vh; overflow: auto; }
 .shutdown-list li { display: flex; align-items: center; gap: 6px; }
 .shutdown-list .dot { background: var(--run, var(--muted)); animation: pulse 1.2s infinite; }

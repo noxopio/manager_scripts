@@ -1,11 +1,17 @@
 import { $ } from './core.js';
+import { icon } from './icons.js';
 
 // Diálogo propio en lugar de confirm()/prompt() nativos.
 // Confirmación: resuelve true/false. Con input: resuelve el texto, o null si se cancela.
-export function ask({ title, message = '', okText = 'Aceptar', danger = false, input = false, value = '' }) {
+// className: variante visual (p. ej. "neon-card"); bgIcon: icono grabado de fondo (p. ej. "power").
+export function ask({ title, message = '', okText = 'Aceptar', danger = false, input = false, value = '', className = '', bgIcon = '' }) {
   return new Promise((resolve) => {
     const d = $('#askDialog'), ok = $('#askOk'), inp = $('#askInput');
+    d.className = className;
+    d.querySelector('.ask-bg')?.remove();
+    if (bgIcon) { const bg = icon(bgIcon); bg.setAttribute('class', 'icon ask-bg'); d.prepend(bg); }
     $('#askTitle').textContent = title;
+    $('#askTitle').style.display = title ? '' : 'none';
     $('#askMsg').textContent = message;
     $('#askMsg').style.display = message ? '' : 'none';
     inp.style.display = input ? '' : 'none';
