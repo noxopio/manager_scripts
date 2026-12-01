@@ -1,5 +1,110 @@
-// Panel lateral: secciones plegables, toggle ☰, resúmenes y token git.
-import { $, api, toast, state, runCmdKey, saveRunCmd } from './core.js';
+// Panel lateral: secciones plegables, toggle ☰, resúmenes, token git y la franja LAUNCH PAD (información de mfs).
+import { $, el, api, toast, state, runCmdKey, saveRunCmd, listName } from './core.js';
+import { refreshFavicon } from './favicon.js';
+import { barcodeSvg } from './barcode.js';
+
+// ── Franja LAUNCH PAD: al pulsarla muestra información de mfs (solo lectura) ──
+let mfsInfo = null;
+let clockTimer = null;
+const fmtDate = (d) => d.toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+const fmtDuration = (ms) => {
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
+  return d ? `${d} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
+};
+// Datos de solo lectura
+const infoRow = (label, value) => (value ? [el('dt', {}, label), el('dd', { title: value }, value)] : []);
+
+// Ruta de Windows → ruta de Git Bash (C:\a\b → /c/a/b), entrecomillada si hace falta
+export function toShell(p) {
+  let s = String(p || '');
+  const m = /^([a-zA-Z]):[\\/](.*)$/.exec(s);
+  if (m) s = `/${m[1].toLowerCase()}/${m[2]}`;
+  s = s.replace(/\\/g, '/');
+  return /^[\w@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
+}
+// Comandos listos para pegar en Git Bash, con la carpeta de trabajo, la lista activa y la rama del panel
+function fillCommands() {
+  const i = mfsInfo || {};
+  const list = toShell(listName());
+  const branch = toShell($('#branch').value.trim() || 'main');
+  const cmds = [
+    i.workDir && [`cd ${toShell(i.workDir)}`, 'Ir a la carpeta de trabajo del panel'],
+    [`mfs ui ${list}`, 'Abrir el panel con la lista activa'],
+    [`mfs -b ${branch} pull ${list}`, 'Clonar o actualizar los repos de la lista'],
+    [`mfs status ${list}`, 'Ver los cambios de todos los repos'],
+    [`mfs -r "mkdir test" run ${list}`, 'Ejecutar un comando cualquiera en la carpeta de cada repo (-r sustituye al comando run del .txt)'],
+    [`mfs -r "git log -1 --oneline" run ${list}`, '⚠ -r se ejecuta en TODOS los repos de la lista a la vez: nunca lo uses con rm -rf ni con comandos que borren', 'warn'],
+    [`mfs -i "npm ci" updeps ${list}`, 'Reinstalar dependencias limpias desde el lockfile'],
+    ['mfs kill', 'Cerrar todos los procesos de Node en ejecución'],
+    i.sourceDir && ['mfs update', 'Actualizar mfs desde su repo de origen'],
+    ['mfs version', 'Ver la versión instalada'],
+  ].filter(Boolean);
+  $('#infoCmds').replaceChildren(...cmds.map(([cmd, desc, tone]) => el('li', {},
+    el('code', {}, cmd),
+    el('button', { class: 'sm', title: 'Copiar el comando', onclick: async () => {
+      try { await navigator.clipboard.writeText(cmd); toast('Comando copiado'); } catch { toast('No se pudo copiar'); }
+    } }, 'Copiar'),
+    el('span', { class: tone === 'warn' ? 'muted cmd-warn' : 'muted' }, desc),
+  )));
+}
+function tickClock() {
+  const now = new Date();
+  $('#infoTime').textContent = now.toLocaleTimeString();
+  $('#infoDate').textContent = fmtDate(now);
+  const up = $('#infoUptime');
+  if (up && mfsInfo?.startedAt) up.textContent = `${new Date(mfsInfo.startedAt).toLocaleString()} · hace ${fmtDuration(now - new Date(mfsInfo.startedAt))}`;
+}
+function fillInfoList() {
+  const i = mfsInfo || {};
+  const list = $('#infoList');
+  list.replaceChildren(
+    ...infoRow('Instalado', i.installDate || 'sin instalar (panel lanzado desde el repo)'),
+    ...infoRow('Instalación', i.installDir),
+    ...infoRow('Repo origen', i.sourceDir),
+    ...infoRow('Trabajo', i.workDir),
+    ...infoRow('Lista', listName()),
+    ...infoRow('Panel', i.port ? `http://127.0.0.1:${i.port}` : ''),
+    el('dt', {}, 'Abierto'), el('dd', { id: 'infoUptime' }, ''),
+    ...infoRow('Node', i.node ? `${i.node} · ${i.platform}` : ''),
+    ...infoRow('Bash', i.bash),
+  );
+  fillCommands();
+}
+export function renderMfsInfo(info) {
+  mfsInfo = info;
+  $('#infoVersion').textContent = info.version ? 'v' + info.version : '';
+  $('#railDigits').textContent = String(info.version || ''); // versión bajo el código de barras, con sus puntos (8.11.0)
+  // Código de barras real (Code 128) de la versión en la franja.
+  // Si no hay versión o no se puede codificar, la franja conserva su patrón decorativo.
+  try {
+    if (!info.version || info.version === 'desconocida') return;
+    $('.rail-barcode').replaceChildren(barcodeSvg(info.version));
+    $('.rail-barcode').classList.add('is-real');
+  } catch { /* se queda el patrón decorativo */ }
+}
+$('#mfsInfo').addEventListener('toggle', (ev) => {
+  clearInterval(clockTimer);
+  if (ev.newState !== 'open') return;
+  fillInfoList(); // la lista activa puede haber cambiado
+  tickClock();
+  clockTimer = setInterval(tickClock, 1000);
+});
+
+// ── Color de acento (violeta, verde neón, cian, rosa, rojo); el selector está en la tarjeta de LAUNCH PAD
+//    y la elección se guarda en este navegador ──
+const ACCENTS = ['violeta', 'verde', 'cian', 'rosa', 'rojo', 'blanco'];
+function applyAccent(name) {
+  const accent = ACCENTS.includes(name) ? name : 'violeta';
+  if (accent === 'violeta') document.documentElement.removeAttribute('data-accent');
+  else document.documentElement.setAttribute('data-accent', accent);
+  document.querySelectorAll('#accentPicker .accent-swatch').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.accent === accent)));
+  refreshFavicon(); // el hexágono del favicon toma el nuevo color
+}
+document.querySelectorAll('#accentPicker .accent-swatch').forEach((b) => b.addEventListener('click', () => {
+  localStorage.setItem('mfs.accent', b.dataset.accent);
+  applyAccent(b.dataset.accent);
+}));
+applyAccent(localStorage.getItem('mfs.accent'));
 
 export function loadRunCmd() { $('#runCmd').value = localStorage.getItem(runCmdKey()) || ''; updateSummaries(); }
 

@@ -57,6 +57,21 @@ const BRANCH_RE = /^[\w./-]{1,200}$/;
 const INSTALL_CMD_RE = /^[^;&|<>`$\r\n]{1,200}$/;
 const MAX_LOG_LINES = 2000;
 const VERSION = (() => { try { return fs.readFileSync(path.join(__dirname, '..', 'VERSION'), 'utf8').trim(); } catch { return 'desconocida'; } })();
+// Datos de la instalación para el panel de información (franja LAUNCH PAD)
+// El instalador escribe "# Fecha de instalación: AAAA-MM-DD HH:MM:SS" en la cabecera de manager_repo.sh.
+function readInstallDate(text) {
+  const m = /^# Fecha de instalación: (.+)$/m.exec(String(text || ''));
+  return m ? m[1].trim() : null;
+}
+const INSTALL_DIR = path.resolve(__dirname, '..');
+const INSTALL_INFO = (() => {
+  const read = (f) => { try { return fs.readFileSync(path.join(INSTALL_DIR, f), 'utf8'); } catch { return ''; } };
+  return {
+    installDate: readInstallDate(read('manager_repo.sh').split('\n').slice(0, 10).join('\n')),
+    sourceDir: read('.source').trim() || null,
+  };
+})();
+const STARTED_AT = new Date().toISOString();
 // Último log de cada repo, para poder verlo tras cerrar y reabrir el panel.
 const LOGS_DIR = path.join(os.homedir(), '.mfs_ui', 'logs');
 const logFile = (name) => path.join(LOGS_DIR, `${name.replace(/[^\w.-]/g, '_')}.log`);
@@ -190,6 +205,13 @@ function parseList(content) {
     const line = raw.trim();
     const header = !line.includes('#EXCLUDE') && line.match(/^##\s+(.+)$/);
     if (header) { group = header[1].trim(); continue; }
+    // Directivas del panel bajo un repo ("#> health: /health"); para bash son comentarios
+    const directive = line.match(/^#>\s*([\w-]+)\s*:\s*(.+)$/);
+    if (directive) {
+      const prev = repos[repos.length - 1];
+      if (prev && directive[1].toLowerCase() === 'health') prev.health = directive[2].trim();
+      continue;
+    }
     if (!line || line.includes('#EXCLUDE') || line.startsWith('#')) continue;
     const tokens = line.split(/\s+/);
     const url = tokens[0];
@@ -298,6 +320,9 @@ async function describeRepo(r) {
     action: job ? job.action : null,
     port: job ? job.port : null,
     compile: job ? job.compile : null,
+    healthState: job ? job.healthState || null : null,
+    startedAt: job ? job.startedAt || null : null,
+    endedAt: job ? job.endedAt || null : null,
   };
 }
 
@@ -308,13 +333,76 @@ function broadcast(event) {
 
 // Run: el puerto se anuncia ANTES de terminar de compilar, así que se sigue la compilación aparte.
 // compile: 'compiling' (aún no listo) | 'ready' (compilado, se puede abrir) | 'failed' (compiló con errores)
-const COMPILE_OK_RE = /compiled successfully|compiled with \d+ warnings?|Compiled successfully|Application bundle generation complete|ready in \d|webpack [\d.]+ compiled(?! with \d+ errors?)/i;
+// Incluye servidores Node sin empaquetador: Nest, Next ("Ready in 2s") y "listening on (port) 3000" (Express y similares).
+// "listening on localhost:4200" (Angular, aún compilando) NO encaja: exige el número justo después.
+const COMPILE_OK_RE = /compiled successfully|compiled with \d+ warnings?|Compiled successfully|Application bundle generation complete|ready in \d|webpack [\d.]+ compiled(?! with \d+ errors?)|Nest application successfully started|listening on (?:port )?:?\d{2,5}\b/i;
 const COMPILE_FAIL_RE = /compiled with \d+ errors?|Failed to compile|webpack [\d.]+ compiled with \d+ errors?/i;
 const PORT_RE = /(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1?\]):(\d{2,5})/;
+// Si el log menciona un empaquetador, el puerto puede abrirse antes de terminar de compilar:
+// entonces "listo" lo deciden solo los mensajes (COMPILE_OK_RE), no la comprobación por TCP.
+const BUNDLER_RE = /webpack|vite|compil|bundl|angular|ng serve|rspack|esbuild|turbopack/i;
+const READY_PROBE_MS = 1500;
+const READY_PROBE_MAX_MS = 180000;
+
+// ── Health check ("#> health: /health" bajo el repo en el .txt) ──
+// URL a consultar: ruta relativa al puerto del repo, o URL completa. Pura, para los tests.
+function healthUrl(health, port) {
+  if (!health) return null;
+  if (/^https?:\/\//i.test(health)) return health;
+  if (!port) return null;
+  return `http://localhost:${port}${health.startsWith('/') ? '' : '/'}${health}`;
+}
+const HEALTH_EVERY_MS = 15000;
+const HEALTH_TIMEOUT_MS = 3000;
+async function checkHealth(name) {
+  const job = jobs.get(name);
+  if (!job || job.status !== 'running' || !job.health) return;
+  const url = healthUrl(job.health, job.port);
+  if (!url) return;
+  let state;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(HEALTH_TIMEOUT_MS), redirect: 'follow' });
+    state = { ok: res.ok, code: res.status, at: new Date().toISOString(), url };
+  } catch (e) {
+    state = { ok: false, code: null, error: e.name === 'TimeoutError' ? 'sin respuesta en 3 s' : 'no responde', at: new Date().toISOString(), url };
+  }
+  if (jobs.get(name) !== job || job.status !== 'running') return;
+  const prev = job.healthState;
+  job.healthState = state;
+  if (!prev || prev.ok !== state.ok || prev.code !== state.code) broadcast(statusEvent(name));
+}
+setInterval(() => { for (const name of jobs.keys()) checkHealth(name); }, HEALTH_EVERY_MS).unref();
+
+// Servidores que no anuncian que están listos: cuando el puerto acepta conexiones, pasa a 'ready'.
+function probeReady(name) {
+  const job = jobs.get(name);
+  if (!job || job.readyProbe) return;
+  job.readyProbe = true;
+  const net = require('net');
+  const started = Date.now();
+  const alive = () => jobs.get(name) === job && job.status === 'running' && job.compile === 'compiling' && !job.bundler && job.port;
+  const tick = () => {
+    if (!alive() || Date.now() - started > READY_PROBE_MAX_MS) return;
+    const sock = net.connect({ host: 'localhost', port: job.port });
+    sock.setTimeout(1000);
+    const done = (ok) => {
+      sock.destroy();
+      if (!alive()) return;
+      if (ok) { job.compile = 'ready'; broadcast(statusEvent(name)); checkHealth(name); } else setTimeout(tick, READY_PROBE_MS);
+    };
+    sock.once('connect', () => done(true));
+    sock.once('error', () => done(false));
+    sock.once('timeout', () => done(false));
+  };
+  setTimeout(tick, READY_PROBE_MS);
+}
 
 function statusEvent(name) {
   const job = jobs.get(name);
-  return { type: 'status', repo: name, status: job.status, action: job.action, port: job.port, compile: job.compile };
+  return {
+    type: 'status', repo: name, status: job.status, action: job.action, port: job.port, compile: job.compile,
+    healthState: job.healthState || null, startedAt: job.startedAt || null, endedAt: job.endedAt || null,
+  };
 }
 
 function pushLog(name, text) {
@@ -326,12 +414,13 @@ function pushLog(name, text) {
     if (job.log.length > MAX_LOG_LINES) job.log.shift();
     if (job.action === 'run') {
       let changed = false;
+      if (!job.bundler && BUNDLER_RE.test(piece)) job.bundler = true;
       if (!job.port) {
         const m = piece.match(PORT_RE);
-        if (m) { job.port = parseInt(m[1], 10); changed = true; }
+        if (m) { job.port = parseInt(m[1], 10); changed = true; if (job.compile === 'compiling') probeReady(name); }
       }
       const compile = COMPILE_FAIL_RE.test(piece) ? 'failed' : COMPILE_OK_RE.test(piece) ? 'ready' : null;
-      if (compile && compile !== job.compile) { job.compile = compile; changed = true; }
+      if (compile && compile !== job.compile) { job.compile = compile; changed = true; if (compile === 'ready') checkHealth(name); }
       if (changed && job.status === 'running') broadcast(statusEvent(name));
     }
     broadcast({ type: 'log', repo: name, line: piece });
@@ -411,6 +500,8 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
     child, action, status: 'running', log: [], port: null, stopping: false,
     compile: action === 'run' && !repo.isNew ? 'compiling' : null,
     closed: false, killDone: false, batchId,
+    health: action === 'run' ? repo.health || null : null, healthState: null, // "#> health:" del .txt
+    startedAt: new Date().toISOString(), endedAt: null, // tiempo en la tarjeta ("arriba 1 h", "pull ok en 8 s")
   });
   setStatus(repo.name, 'running');
   const shown = opts.map((o, i) => (i % 2 ? `"${o}"` : o)).join(' ');
@@ -421,6 +512,8 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
   child.stderr.on('data', (d) => pushLog(repo.name, d.toString()));
   child.on('error', (err) => {
     pushLog(repo.name, `[ERROR] No se pudo ejecutar "${BASH}": ${err.message}. Define MFS_BASH con la ruta a bash.exe.`);
+    const failed = jobs.get(repo.name);
+    if (failed && failed.child === child) failed.endedAt = new Date().toISOString();
     setStatus(repo.name, 'error');
     if (batchId) batchDone(batchId, repo.name, 'error');
   });
@@ -428,6 +521,7 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
     const job = jobs.get(repo.name);
     if (!job || job.child !== child) return;
     job.closed = true;
+    job.endedAt = new Date().toISOString();
     pushLog(repo.name, `── proceso terminado (código ${code}) ──`);
     saveLog(repo.name, job);
     if (job.stopping) finishStop(repo.name); // "detenido" solo cuando además el puerto quede libre
@@ -557,6 +651,152 @@ async function fetchGithubRepos(owner, token) {
   throw new Error(`No se encontró la organización o usuario "${owner}" (o el token no tiene permisos).`);
 }
 
+// ── cURL (Herramientas → cURL) ──────────────────────────────────────────────
+// Se ejecuta el binario curl sin shell: el comando pegado se separa en argumentos aquí.
+
+// Separa una línea como lo haría bash: '…' literal, "…" con escapes, $'…' (estilo ANSI-C) y \ fuera de comillas.
+function splitShell(src) {
+  const out = [];
+  let cur = '', has = false, i = 0;
+  const unclosed = () => new Error('Hay comillas sin cerrar en el comando');
+  while (i < src.length) {
+    const c = src[i];
+    if (/\s/.test(c)) { if (has) { out.push(cur); cur = ''; has = false; } i++; continue; }
+    has = true;
+    if (c === "'") {
+      const j = src.indexOf("'", i + 1);
+      if (j < 0) throw unclosed();
+      cur += src.slice(i + 1, j); i = j + 1; continue;
+    }
+    if (c === '$' && src[i + 1] === "'") {
+      i += 2;
+      while (i < src.length && src[i] !== "'") {
+        if (src[i] === '\\' && i + 1 < src.length) {
+          const n = src[i + 1];
+          const hex = n === 'x' ? /^[0-9a-fA-F]{1,2}/.exec(src.slice(i + 2)) : n === 'u' ? /^[0-9a-fA-F]{1,4}/.exec(src.slice(i + 2)) : null;
+          if (hex) { cur += String.fromCharCode(parseInt(hex[0], 16)); i += 2 + hex[0].length; continue; }
+          cur += { n: '\n', t: '\t', r: '\r', '\\': '\\', "'": "'", '"': '"' }[n] ?? '\\' + n;
+          i += 2;
+        } else cur += src[i++];
+      }
+      if (i >= src.length) throw unclosed();
+      i++; continue;
+    }
+    if (c === '"') {
+      i++;
+      while (i < src.length && src[i] !== '"') {
+        if (src[i] === '\\' && '"\\$`'.includes(src[i + 1])) { cur += src[i + 1]; i += 2; } else cur += src[i++];
+      }
+      if (i >= src.length) throw unclosed();
+      i++; continue;
+    }
+    if (c === '\\' && i + 1 < src.length) { cur += src[i + 1]; i += 2; continue; }
+    cur += c; i++;
+  }
+  if (has) out.push(cur);
+  return out;
+}
+
+// Opciones cortas sin argumento (el resto de letras toman valor: -X POST, -H …, -d …)
+const CURL_NOARG = new Set('#0123456:fgGiIjklLnNpqRsSvVZ'.split(''));
+const CURL_DROP_SHORT = new Set(['s', 'S', 'i', '#']); // el panel pone su propia salida
+const CURL_BLOCK_SHORT = new Set(['o', 'O', 'D', 'c', 'K']);
+const CURL_BLOCK_LONG = new Set(['--output', '--remote-name', '--remote-name-all', '--output-dir', '--dump-header', '--cookie-jar', '--trace', '--trace-ascii', '--libcurl', '--config']);
+const CURL_DROP_LONG = new Set(['--include', '--silent', '--show-error', '--progress-bar', '--no-progress-meter']);
+const curlBlocked = (opt) => new Error(`La opción ${opt} no se admite en el panel (escribe archivos o cambia la salida que el panel necesita leer)`);
+
+// Convierte el texto pegado (bash, cmd de Chrome con ^, PowerShell con `) en los argumentos para curl.
+function parseCurl(command) {
+  let src = String(command || '').trim();
+  if (!src) throw new Error('Pega un comando curl');
+  src = src.replace(/[\\^`][ \t]*\r?\n/g, ' '); // continuaciones de línea
+  if (/\^"/.test(src)) src = src.replace(/\^([\s\S])/g, '$1'); // "Copiar como cURL (cmd)"
+  const tokens = splitShell(src);
+  if (/^curl(\.exe)?$/i.test(tokens[0] || '')) tokens.shift();
+  const args = [];
+  let maxTime = null;
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
+    if (t.startsWith('--') && t.length > 2) {
+      const [name, inline] = t.split(/=(.*)/s);
+      if (CURL_BLOCK_LONG.has(name)) throw curlBlocked(name);
+      if (CURL_DROP_LONG.has(name)) continue;
+      if (name === '--write-out') { if (inline === undefined) i++; continue; }
+      if (name === '--max-time') maxTime = Number(inline ?? tokens[i + 1]);
+      args.push(t);
+      continue;
+    }
+    if (/^-[^-]/.test(t)) {
+      let kept = '';
+      for (let k = 1; k < t.length; k++) {
+        const L = t[k];
+        if (CURL_BLOCK_SHORT.has(L)) throw curlBlocked('-' + L);
+        if (CURL_NOARG.has(L)) { if (!CURL_DROP_SHORT.has(L)) kept += L; continue; }
+        // Opción con valor: el resto del token o el siguiente
+        let value = t.slice(k + 1);
+        if (!value) {
+          if (i + 1 >= tokens.length) throw new Error(`Falta el valor de -${L}`);
+          value = tokens[++i];
+        }
+        if (kept) { args.push('-' + kept); kept = ''; }
+        if (L !== 'w') { args.push('-' + L, value); if (L === 'm') maxTime = Number(value); }
+        break;
+      }
+      if (kept) args.push('-' + kept);
+      continue;
+    }
+    args.push(t);
+  }
+  if (!args.some((a) => /^https?:\/\//i.test(a))) throw new Error('El comando no tiene una URL http:// o https://');
+  const timeoutMs = Number.isFinite(maxTime) && maxTime > 0 ? Math.min(maxTime, 600) * 1000 + 2000 : 60000;
+  return { args, timeoutMs };
+}
+
+const CURL_MARK = '__MFS_CURL__';
+// Salida de curl -D - … -w: bloques de cabeceras (uno por redirección / 100 Continue / proxy), cuerpo y métricas.
+function parseCurlOutput(text) {
+  const idx = text.lastIndexOf('\n' + CURL_MARK);
+  let rest = idx >= 0 ? text.slice(0, idx) : text;
+  const metrics = idx >= 0 ? text.slice(idx + CURL_MARK.length + 1).trim() : '';
+  let headers = [], statusLine = '';
+  while (/^HTTP\/[\d.]+ \d{3}/.test(rest)) {
+    const m = /\r?\n\r?\n/.exec(rest);
+    const block = m ? rest.slice(0, m.index) : rest;
+    rest = m ? rest.slice(m.index + m[0].length) : '';
+    const lines = block.split(/\r?\n/);
+    statusLine = lines[0];
+    headers = lines.slice(1).map((l) => { const c = l.indexOf(':'); return [l.slice(0, c).trim(), l.slice(c + 1).trim()]; }).filter(([k]) => k);
+  }
+  const [code, time, size, ...ct] = metrics.split(' ');
+  return {
+    status: Number(code) || Number((/ (\d{3})/.exec(statusLine) || [])[1]) || 0,
+    statusLine,
+    timeMs: time ? Math.round(Number(time) * 1000) : null,
+    size: size ? Number(size) : Buffer.byteLength(rest),
+    contentType: ct.join(' '),
+    headers,
+    body: rest,
+  };
+}
+
+function runCurl(args, timeoutMs = 60000) {
+  return new Promise((resolve, reject) => {
+    const full = [...args, '-sS', '-D', '-', '-w', `\\n${CURL_MARK}%{http_code} %{time_total} %{size_download} %{content_type}`];
+    execFile('curl', full, { windowsHide: true, timeout: timeoutMs, maxBuffer: 10e6, encoding: 'buffer', env: childEnv() }, (err, stdout, stderr) => {
+      if (err && err.code === 'ENOENT') return reject(new Error('No se encuentra curl en el PATH'));
+      const truncated = !!err && err.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+      const out = parseCurlOutput(Buffer.from(stdout || '').toString('utf8'));
+      resolve({
+        ...out,
+        truncated,
+        timedOut: !!err && err.killed && !truncated,
+        exitCode: err ? (typeof err.code === 'number' ? err.code : null) : 0,
+        stderr: Buffer.from(stderr || '').toString('utf8').trim(),
+      });
+    });
+  });
+}
+
 // ── HTTP ────────────────────────────────────────────────────────────────────
 function send(res, code, body, type = 'application/json; charset=utf-8') {
   res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
@@ -614,7 +854,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'GET' && p === '/api/info') {
-      return send(res, 200, { workDir: WORK_DIR, script: SCRIPT, bash: BASH, defaultList: DEFAULT_LIST, hasToken: !!gitToken, version: VERSION });
+      return send(res, 200, {
+        workDir: WORK_DIR, script: SCRIPT, bash: BASH, defaultList: DEFAULT_LIST, hasToken: !!gitToken, version: VERSION,
+        installDir: INSTALL_DIR, ...INSTALL_INFO, startedAt: STARTED_AT, port: PORT, node: process.version, platform: process.platform,
+      });
     }
 
     if (req.method === 'POST' && p === '/api/token') {
@@ -779,11 +1022,63 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { stopped: stopJob(String(body.repo || '')) ? 1 : 0 });
     }
 
+    if (req.method === 'POST' && p === '/api/open') {
+      const body = await readBody(req);
+      const target = body.target === 'folder' ? 'folder' : 'code';
+      const { repos } = readRepos(body.list);
+      const dir = resolveRepoDir(body.repo, repos, WORK_DIR);
+      if (!dir) return send(res, 400, { error: 'Repo no válido para esta lista' });
+      if (!fs.existsSync(dir)) return send(res, 400, { error: `${body.repo} no está clonado (haz Pull primero)` });
+      try { await openRepoPath(target, dir); } catch (e) { return send(res, 400, { error: e.message }); }
+      return send(res, 200, { opened: true, target, dir });
+    }
+
+    if (req.method === 'POST' && p === '/api/curl') {
+      const body = await readBody(req);
+      let parsed;
+      try { parsed = parseCurl(body.command); } catch (e) { return send(res, 400, { error: e.message }); }
+      return send(res, 200, await runCurl(parsed.args, parsed.timeoutMs));
+    }
+
     return send(res, 404, { error: 'No encontrado' });
   } catch (err) {
     return send(res, 500, { error: err.message });
   }
 });
+
+// ── Abrir un repo en VS Code o en el explorador de archivos (botones de la tarjeta) ──
+// Carpeta del repo si está en la lista y dentro del directorio de trabajo; si no, null. Pura, para los tests.
+function resolveRepoDir(name, repos, workDir) {
+  const n = String(name || '');
+  if (!n || /[\\/]/.test(n) || n === '.' || n === '..') return null;
+  if (!repos.some((r) => r.name === n)) return null;
+  const dir = path.join(workDir, n);
+  return isInside(workDir, dir) && dir !== path.resolve(workDir) ? dir : null;
+}
+
+function openRepoPath(target, dir) {
+  return new Promise((resolve, reject) => {
+    if (target === 'folder') {
+      const cmd = IS_WIN ? ['explorer.exe', [dir]] : process.platform === 'darwin' ? ['open', [dir]] : ['xdg-open', [dir]];
+      try {
+        // Sin windowsHide: explorer.exe respeta SW_HIDE y abriría la ventana oculta
+        const child = spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore' });
+        child.on('error', (e) => reject(new Error(`No se pudo abrir el explorador: ${e.message}`)));
+        child.unref();
+        setTimeout(resolve, 300); // explorer.exe devuelve 1 aunque abra bien: no se mira el código
+      } catch (e) { reject(e); }
+      return;
+    }
+    // VS Code: en Windows "code" es un .cmd, así que se lanza a través de cmd /c
+    const cmd = IS_WIN ? ['cmd', ['/c', 'code', dir]] : ['code', [dir]];
+    const notFound = new Error('No se encuentra el comando "code". En VS Code: Ctrl+Shift+P → "Shell Command: Install \'code\' command in PATH" y reinicia el panel.');
+    let child;
+    try { child = spawn(cmd[0], cmd[1], { detached: !IS_WIN, stdio: 'ignore', windowsHide: true }); } catch { return reject(notFound); }
+    const timer = setTimeout(() => { child.unref(); resolve(); }, 2500); // sigue vivo: VS Code se está abriendo
+    child.on('error', () => { clearTimeout(timer); reject(notFound); });
+    child.on('exit', (code) => { clearTimeout(timer); code === 0 ? resolve() : reject(notFound); });
+  });
+}
 
 function openBrowser(url) {
   const cmd = IS_WIN ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
@@ -831,4 +1126,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { parseList, normalizePath, isInside, staticFile, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE };
+module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

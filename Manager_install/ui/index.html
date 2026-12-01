@@ -4,24 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>mfs · Panel de Repos</title>
-<link rel="icon" href="data:,">
+<title>Launch Pad</title>
+<link rel="icon" href="data:,"><!-- marcador vacío (evita el 404 de /favicon.ico); js/favicon.js pone el icono -->
+<script src="js/theme-boot.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/layout.css">
 <link rel="stylesheet" href="css/components.css">
 <link rel="stylesheet" href="css/dialogs.css">
+<link rel="stylesheet" href="css/curl.css">
+<link rel="stylesheet" href="css/sidebar.css">
+<link rel="stylesheet" href="css/idle.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
 <header class="topbar glass">
   <div class="row">
     <button class="icon-btn" id="sidebarToggle" aria-controls="sidebar" aria-expanded="true" title="Mostrar u ocultar el panel de control (Repos · Git)" aria-label="Panel de control"></button>
-    <h1 id="brand" aria-label="mfs · Panel de Repos"><span class="brand-icon" aria-hidden="true">👾</span> mfs</h1>
+    <h1 id="brand" aria-label="mfs · Panel de Repos"><span class="brand-icon" aria-hidden="true">👾</span></h1>
     <details class="menu" id="toolsMenu">
-      <summary title="Procesos Node, Base64 y Ayuda">Herramientas ▾</summary>
-      <div class="menu-list glass" role="menu">
+      <summary title="Procesos Node, cURL, Base64 y Ayuda">Herramientas</summary>
+      <div class="menu-list" role="menu">
         <button id="psBtn" role="menuitem" title="Equivalente a mfs ps / mfs kill">Procesos Node</button>
+        <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
         <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64">Base64</button>
         <button id="helpBtn" role="menuitem" title="Equivalente a mfs help">Ayuda</button>
       </div>
@@ -46,7 +51,6 @@
         <span id="matrixText"></span>
       </div>
       <!-- A la derecha: aparecer/desaparecer no desplaza el resto de la barra -->
-      <button class="icon-btn" id="toggleGroups" hidden></button>
       <button class="icon-btn" id="refresh" title="Recargar estado" aria-label="Recargar estado"></button>
     </span>
   </div>
@@ -61,6 +65,13 @@
 <!-- Panel de control lateral (plegable con ☰). Cada sección: parámetros arriba y, debajo, los botones que los usan.
      Plegada, una sección muestra un resumen de su estado. -->
 <aside class="sidebar glass" id="sidebar" aria-label="Panel de control">
+  <!-- Franja decorativa: se ilumina y, al pulsarla, abre la tarjeta de información y apariencia de mfs -->
+  <button class="sidebar-rail" popovertarget="mfsInfo" aria-label="Información y apariencia de mfs" title="Información y apariencia de mfs">
+    <span class="rail-barcode" aria-hidden="true"></span>
+    <span class="rail-digits engraved" id="railDigits" aria-hidden="true"></span>
+    <span class="rail-title engraved" aria-hidden="true">LAUNCH PAD</span>
+  </button>
+  <div class="sidebar-body">
   <section class="hsec" data-sec="repos">
     <button class="hsec-head" aria-expanded="true" aria-controls="sec-repos">Repos</button>
     <div class="hsec-body" id="sec-repos">
@@ -110,18 +121,139 @@
     </div>
     <div class="hsec-summary"></div>
   </section>
-  <footer class="sidebar-foot"><span class="badge" id="version" title="Versión de mfs (mfs version)"></span></footer>
+  <footer class="sidebar-foot">
+    <!-- Jornada (js/workday.js): la ilustración pasa de neón a apagada a medida que avanza la jornada.
+         Para usar otro dibujo, sustituye el <svg> por uno que use stroke="currentColor" (líneas) o fill="currentColor" (rellenos);
+         .workday-cursor es opcional (parpadea durante la jornada).
+         Fuera de la jornada (antes, después o desactivada) se muestra la taza de café (la misma del aviso de inactividad). -->
+    <div class="workday" id="workday">
+      <svg class="workday-art workday-monitor" viewBox="0 0 120 88" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="8" y="4" width="104" height="62" rx="7"/>
+        <path d="M20 18h30M56 18h14M20 28h18M44 28h34M26 38h26M58 38h12"/>
+        <path d="M20 49l6 4.5-6 4.5"/>
+        <rect class="workday-cursor" x="31" y="55" width="9" height="3" rx="1" fill="currentColor" stroke="none"/>
+        <path d="M52 66l-3 12h22l-3-12M40 84h40"/>
+      </svg>
+      <svg class="workday-art workday-cup" viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="currentColor"
+           stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path class="idle-steam" d="M30 27c-4-4 4-8 0-12s4-8 0-12"/>
+        <path class="idle-steam s2" d="M42 27c-4-4 4-8 0-12s4-8 0-12"/>
+        <path d="M18 34h40v18a14 14 0 0 1-14 14h-12a14 14 0 0 1-14-14z"/>
+        <path d="M58 40h4a7 7 0 0 1 0 14h-4"/>
+        <path d="M12 74h56"/>
+      </svg>
+      <div class="workday-bar" id="workdayBar" role="progressbar" aria-label="Avance de la jornada" aria-valuemin="0" aria-valuemax="100">
+        <span class="workday-fill"></span>
+      </div>
+      <div class="workday-text" id="workdayText"></div>
+    </div>
+  </footer>
+  </div>
 </aside>
 
+<!-- Información y apariencia de mfs. API popover nativa: se cierra con Esc o al pulsar fuera. -->
+<div id="mfsInfo" popover class="mfs-info">
+  <div class="mfs-info-head">
+    <span class="mfs-info-title engraved">m f s</span>
+    <span class="mfs-info-version" id="infoVersion"></span>
+  </div>
+  <div class="mfs-info-clock">
+    <span class="mfs-info-time" id="infoTime"></span>
+    <span class="muted" id="infoDate"></span>
+  </div>
+  <!-- Preferencias de este navegador: color de acento e inactividad -->
+  <div class="mfs-info-prefs">
+    <div>
+      <div class="mfs-info-section">APARIENCIA</div>
+      <div class="accent-picker" id="accentPicker" role="radiogroup" aria-label="Color de acento (se guarda en este navegador)">
+        <button class="accent-swatch" data-accent="violeta" role="radio" title="Violeta" aria-label="Violeta" style="--sw:#b4a7f5"><span class="sw-dot"></span></button>
+        <button class="accent-swatch" data-accent="verde" role="radio" title="Verde neón" aria-label="Verde neón" style="--sw:#3dff9e"><span class="sw-dot"></span></button>
+        <button class="accent-swatch" data-accent="cian" role="radio" title="Cian" aria-label="Cian" style="--sw:#4de1ff"><span class="sw-dot"></span></button>
+        <button class="accent-swatch" data-accent="rosa" role="radio" title="Rosa" aria-label="Rosa" style="--sw:#ff7ad1"><span class="sw-dot"></span></button>
+        <button class="accent-swatch" data-accent="rojo" role="radio" title="Rojo" aria-label="Rojo" style="--sw:#ff5a4e"><span class="sw-dot"></span></button>
+        <button class="accent-swatch" data-accent="blanco" role="radio" title="Blanco (grafito en tema claro)" aria-label="Blanco" style="--sw:#f2f4f8"><span class="sw-dot"></span></button>
+      </div>
+    </div>
+    <div>
+      <div class="mfs-info-section">INACTIVIDAD</div>
+      <label class="idle-pref" title="Tiempo sin mover el ratón ni teclear antes de mostrar el aviso. Se guarda en este navegador.">
+        <select id="idleMinutes" aria-label="Aviso de inactividad">
+          <option value="0">Desactivado</option>
+          <option value="5">5 min</option>
+          <option value="15">15 min</option>
+          <option value="30">30 min</option>
+          <option value="60">60 min</option>
+          <option value="120">120 min</option>
+        </select>
+      </label>
+    </div>
+    <div class="mfs-info-wide">
+      <div class="mfs-info-section">JORNADA</div>
+      <div class="work-pref" title="La ilustración del pie del panel se apaga a medida que avanza la jornada. Se guarda en este navegador.">
+        <label>Inicio <input type="time" id="workStart" value="09:00"></label>
+        <label>Horas
+          <select id="workHours">
+            <option value="0">Desactivada</option>
+            <option value="4">4 h</option><option value="5">5 h</option><option value="6">6 h</option><option value="7">7 h</option>
+            <option value="8">8 h</option><option value="9">9 h</option><option value="10">10 h</option><option value="12">12 h</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="mfs-info-wide">
+      <div class="mfs-info-section">AVISOS</div>
+      <label class="work-pref notify-pref" title="Con la pestaña del panel en segundo plano: notificación del sistema y contador en el título cuando un repo termina, falla o queda listo.">
+        <input type="checkbox" id="notifyToggle"> Avisar cuando un repo termine, falle o esté listo (con el panel en segundo plano)
+      </label>
+    </div>
+    <div class="mfs-info-wide">
+      <div class="mfs-info-section">DECORACIÓN</div>
+      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista.">
+        <input type="checkbox" id="listArtToggle"> Mostrar Ilustración
+      </label>
+    </div>
+  </div>
+  <dl class="mfs-info-list" id="infoList"></dl>
+  <div class="mfs-info-section">COMANDOS PARA GIT BASH</div>
+  <ul class="mfs-info-cmds" id="infoCmds"></ul>
+</div>
+
 <main>
-  <section class="list" id="repos"></section>
+  <!-- Panel de repos: filtro (atajo "/") + lista. El filtro queda fuera de #repos para que render() no lo borre -->
+  <div class="list-panel glass">
+    <div class="list-filter" role="search">
+      <input type="text" id="repoFilter" placeholder="Filtrar repos: nombre, rama, grupo o estado  ( / )   ·   Ctrl+K comandos" spellcheck="false" autocomplete="off" aria-label="Filtrar repos">
+      <span class="log-count" id="repoFilterCount" aria-live="polite"></span>
+      <!-- Controles de vista de la lista: contraer/expandir grupos (solo si hay grupos) y vista compacta -->
+      <button class="sm icon-only" id="toggleGroups" hidden></button>
+      <button class="sm icon-only" id="compactToggle" aria-pressed="false" title="Vista compacta: una fila por repo" aria-label="Vista compacta"></button>
+    </div>
+    <!-- Resumen clicable: filtra por estado (js/repos.js) -->
+    <div class="repo-summary" id="repoSummary" hidden></div>
+    <section class="list" id="repos"></section>
+  </div>
+  <!-- Divisor arrastrable entre la lista y el log (js/splitter.js); doble clic restablece -->
+  <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Ajustar el ancho de la lista (← →, doble clic restablece)" tabindex="0"></div>
   <section class="logpane glass">
     <div class="head">
       <strong id="logTitle">Selecciona un repo para ver su log</strong>
       <label class="field" title="Desplaza el log automáticamente a la última línea. Desmárcalo para leer líneas anteriores sin que la vista se mueva."><input type="checkbox" id="follow" checked> Seguir</label>
       <button class="sm" id="clearLog">Limpiar vista</button>
+      <button class="sm" id="logDownload" title="Descargar el log de este repo como .txt">Descargar</button>
     </div>
-    <pre class="log" id="log"></pre>
+    <!-- Buscar en el log (Ctrl+F con el foco en el panel): Enter / Shift+Enter para moverse entre coincidencias -->
+    <div class="log-search" role="search">
+      <input type="text" id="logSearch" placeholder="Buscar en el log…" spellcheck="false" autocomplete="off" aria-label="Buscar en el log">
+      <span class="log-count" id="logCount" aria-live="polite"></span>
+      <button class="sm" id="logPrev" title="Anterior (Shift+Enter)" aria-label="Coincidencia anterior" disabled>↑</button>
+      <button class="sm" id="logNext" title="Siguiente (Enter)" aria-label="Coincidencia siguiente" disabled>↓</button>
+    </div>
+    <!-- "M F S" grabado detrás de la consola: fijo (no se desplaza con el log) y sin capturar clics -->
+    <div class="log-wrap">
+      <span class="log-mark" aria-hidden="true">MFS >_</span>
+      <pre class="log" id="log" tabindex="0"></pre>
+    </div>
   </section>
 </main>
 </div>
@@ -235,12 +367,14 @@
   </div>
   <p class="muted m0">Base64 codifica datos; no los cifra ni protege.</p>
   <label class="codec-field" for="codecInput">Entrada
-    <textarea id="codecInput" spellcheck="false" placeholder="Pega texto o una cadena Base64"></textarea>
+    <textarea id="codecInput" spellcheck="false" placeholder="Pega texto, una cadena Base64 o un JSON para formatear"></textarea>
   </label>
   <div class="row codec-actions">
     <button class="primary" data-codec-action="encode">Codificar</button>
     <button data-codec-action="decode">Decodificar</button>
     <button data-codec-action="decodeJson">Decodificar JSON</button>
+    <span class="sep"></span>
+    <button data-codec-action="formatJson" title="Ordena e indenta un JSON pegado tal cual (sin Base64), p. ej. una respuesta copiada de la consola">Formatear JSON</button>
   </div>
   <label class="codec-field" for="codecOutput">Resultado
     <textarea id="codecOutput" readonly spellcheck="false" placeholder="El resultado aparecerá aquí"></textarea>
@@ -263,6 +397,96 @@
     <button class="primary" id="askOk">Aceptar</button>
   </div>
 </dialog>
+
+<dialog id="curlDialog">
+  <div class="row dlg-head">
+    <strong>cURL</strong>
+    <span class="row">
+      <select id="curlHistory" title="Últimos 10 comandos (guardados en este navegador, con sus tokens y cookies)"><option value="">Historial…</option></select>
+      <details class="menu curl-export" id="curlExport">
+        <summary class="sm" title="Descargar el historial como .txt">Exportar ▾</summary>
+        <div class="menu-list" role="menu">
+          <button role="menuitem" data-export="full" title="Los comandos tal cual, listos para volver a ejecutarlos">Completo (con tokens)</button>
+          <button role="menuitem" data-export="redacted" title="Authorization, Cookie, api keys, -u y -b pasan a ***">Ocultando credenciales</button>
+          <span class="menu-note">Los tokens que van en la URL no se ocultan.</span>
+        </div>
+      </details>
+      <button class="sm" id="curlImport" title="Cargar comandos desde un .txt (exportado o escrito a mano, un curl por bloque)">Importar…</button>
+      <input type="file" id="curlImportFile" accept=".txt,text/plain" hidden>
+      <button class="sm" id="curlHistoryClear" title="Borrar el historial de este navegador">Borrar historial</button>
+    </span>
+  </div>
+  <p class="muted m0">Pega un comando curl (bash, cmd o PowerShell; también "Copiar como cURL" del navegador). Lo ejecuta el panel en esta máquina. El historial se guarda en este navegador tal cual, con tokens incluidos.</p>
+  <textarea id="curlInput" spellcheck="false" placeholder="curl 'https://api.ejemplo.com/items' -H 'accept: application/json'"></textarea>
+  <div class="row curl-actions">
+    <button class="primary" id="curlRun" title="Ctrl+Enter">Ejecutar</button>
+    <button id="curlClear">Limpiar</button>
+    <span class="curl-meta" id="curlMeta" role="status" aria-live="polite"></span>
+  </div>
+  <div class="curl-result" id="curlResult" hidden>
+    <div class="row curl-tabs" role="tablist">
+      <button class="curl-tab" role="tab" data-tab="body" aria-selected="true">Respuesta</button>
+      <button class="curl-tab" role="tab" data-tab="headers" aria-selected="false">Cabeceras</button>
+      <button class="curl-tab" role="tab" data-tab="raw" aria-selected="false">Crudo</button>
+      <span class="row-end">
+        <button class="sm" id="curlView" title="Alternar entre árbol plegable y texto formateado">Ver texto</button>
+        <button class="sm" id="curlExpand" title="Expandir todo el árbol">Expandir todo</button>
+        <button class="sm" id="curlCopy">Copiar</button>
+      </span>
+    </div>
+    <div class="curl-out" id="curlOut"></div>
+  </div>
+  <div class="row dlg-foot">
+    <button id="curlClose">Cerrar</button>
+  </div>
+</dialog>
+
+<!-- Ayuda de atajos de teclado ("?") -->
+<dialog id="keysHelp" class="keys-help" aria-label="Atajos de teclado">
+  <div class="row dlg-head"><strong>Atajos de teclado</strong><button id="keysHelpClose">Cerrar</button></div>
+  <table class="keys-table">
+    <tr><th colspan="2">En la lista de repos (con una tarjeta enfocada)</th></tr>
+    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>k</kbd> <kbd>j</kbd></td><td>Repo anterior / siguiente (<kbd>Inicio</kbd> <kbd>Fin</kbd>: primero / último)</td></tr>
+    <tr><td><kbd>Enter</kbd></td><td>Ver su log</td></tr>
+    <tr><td><kbd>Espacio</kbd></td><td>Marcar / desmarcar</td></tr>
+    <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
+    <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
+    <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
+    <tr><th colspan="2">En todo el panel</th></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Paleta de comandos</td></tr>
+    <tr><td><kbd>/</kbd></td><td>Filtrar repos (<kbd>Esc</kbd> limpia)</td></tr>
+    <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Buscar en el log (con el foco en el log)</td></tr>
+    <tr><td><kbd>?</kbd></td><td>Esta ayuda</td></tr>
+  </table>
+</dialog>
+
+<!-- Paleta de comandos (Ctrl+K, js/palette.js) -->
+<dialog id="cmdPalette" class="cmd-palette" aria-label="Paleta de comandos">
+  <input type="text" id="cmdInput" placeholder="Escribe un comando…  (↑ ↓ para elegir, Enter para ejecutar, Esc para cerrar)" spellcheck="false" autocomplete="off" aria-label="Buscar comando">
+  <ul class="cmd-list" id="cmdList" role="listbox"></ul>
+</dialog>
+
+<!-- Aviso de inactividad (js/idle.js): se cierra al hacer clic fuera de la tarjeta o con Esc -->
+<div class="idle-overlay" id="idleOverlay" hidden>
+  <div class="idle-card" id="idleCard" role="dialog" aria-modal="true" aria-label="Aviso de inactividad" tabindex="-1">
+    <!-- Taza de café: grabada en reposo, neón al pasar el ratón; el vapor (.idle-steam) se anima.
+         Se puede cambiar por otro SVG con stroke/fill="currentColor". -->
+    <svg class="idle-art" viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="currentColor"
+         stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <path class="idle-steam" d="M30 27c-4-4 4-8 0-12s4-8 0-12"/>
+      <path class="idle-steam s2" d="M42 27c-4-4 4-8 0-12s4-8 0-12"/>
+      <path d="M18 34h40v18a14 14 0 0 1-14 14h-12a14 14 0 0 1-14-14z"/>
+      <path d="M58 40h4a7 7 0 0 1 0 14h-4"/>
+      <path d="M12 74h56"/>
+    </svg>
+    <!-- El texto lo rellena js/idle.js con uno de IDLE_MESSAGES (rota en cada aparición) -->
+    <div class="idle-l1 engraved" id="idleL1">ERROR</div>
+    <div class="idle-big engraved" id="idleBig">404</div>
+    <div class="idle-l2 engraved" id="idleL2">HUMAN NOT FOUND</div>
+    <div class="idle-l3 engraved" id="idleL3">SORRY!</div>
+    <p class="idle-hint">Haz clic fuera o pulsa Esc para volver</p>
+  </div>
+</div>
 
 <div class="toast" id="toast"></div>
 </body>

@@ -239,6 +239,24 @@ mfs ui --port 5000 --no-open     # puerto distinto, sin abrir el navegador
 - El campo **Lista** acepta cualquier `.txt`: relativo (`../listas/otra.txt`), `C:\ruta\lista.txt` o `/c/ruta/lista.txt`. Recuerda las últimas usadas.
 - **📂 Buscar…** abre un explorador para navegar carpetas y unidades (`C:`, `D:`…), buscar `.txt` por nombre en subcarpetas (ignora `node_modules` y `.git`), usar el archivo como lista, editarlo o crear uno nuevo.
 - Cada repo corre como un proceso independiente, con su propio log en el panel y su botón **Detener**. Los repos marcados con `#NEW` siguen abriendo su propia ventana, como en `mfs run`.
+- Al hacer **Run**, la tarjeta muestra *compilando…* hasta que el servidor está **listo**, y entonces activa el enlace `localhost:PUERTO`. Se reconoce por los mensajes de webpack, Angular, Vite, Next o Nest, o por "listening on 3000". Si el servidor no muestra ninguno de esos mensajes (por ejemplo, un Express o un mock con `node server.js`), el panel lo da por listo cuando el puerto acepta conexiones.
+- Mientras se cargan los repos, el panel muestra una taza de café humeante en lugar de quedarse en blanco.
+- **Health check** (opcional): una línea `#> health: /health` debajo de un repo en el `.txt` hace que el panel consulte esa ruta cada 15 s mientras el repo corre (`http://localhost:PUERTO/health`, o una URL completa). La tarjeta muestra un punto verde (responde 2xx) o rojo (no responde o devuelve error). La terminal trata esa línea como un comentario.
+  ```
+  https://github.com/org/api-mock.git npm run dev
+  #> health: /health
+  ```
+- **Filtro de repos**: la caja sobre la lista filtra por nombre, rama, grupo, estado (`run`, `error`, `listo`…) o comando. Atajo `/`, y Esc para limpiarlo. Se recuerda por lista.
+- **Barra de resumen** sobre la lista: "N en ejecución · N con cambios · N con error · N sin clonar · N bloqueados". Al pulsar una píldora, la lista se filtra por ese estado; al volver a pulsarla se quita el filtro.
+- **Vista compacta** (botón junto al filtro): una fila por repo con nombre, estado, puerto y las acciones básicas. Útil con listas largas. Se recuerda en el navegador.
+- **Divisor** entre la lista y el log: arrástralo para dar más espacio a uno u otro (también con ← → si tiene el foco). Doble clic vuelve al ancho por defecto. Se recuerda en el navegador.
+- **Tiempo** en cada tarjeta: "⏱ arriba 1 h 12 min" mientras corre un Run, o "pull ok en 8 s · hace 3 min" al terminar.
+- Botones **VS Code** y **Carpeta** en cada tarjeta: abren el repo en VS Code (necesita el comando `code` en el PATH; en VS Code: Ctrl+Shift+P → "Shell Command: Install 'code' command in PATH") o en el explorador de archivos.
+- **Atajos en la lista** (con una tarjeta enfocada): ↑/↓ o j/k para moverse, Enter abre su log, Espacio la marca, R/P/I hacen Run/Pull/Install, D la detiene y O la abre en VS Code. Con `?` se ven todos los atajos.
+- **Ctrl+K** abre una paleta de comandos: Pull, Run, Detener todo, acciones git, herramientas, cambiar de lista, ver el log de un repo… Se escribe para filtrar, ↑/↓ para elegir y Enter para ejecutar.
+- **Log**: buscador con contador y resaltado (Enter/Shift+Enter para moverse, Ctrl+F con el foco en el log), líneas `ERROR` en rojo y `WARN` en ámbar, y botón **Descargar** para guardar el log como `.txt`.
+- **Avisos** (LAUNCH PAD → Avisos): con el panel en segundo plano, notificación del sistema y contador en el título de la pestaña cuando un repo termina, falla o queda listo. Al pulsar la notificación se abre el log de ese repo.
+- **Colores**: en la tarjeta de LAUNCH PAD → Apariencia hay violeta, verde neón, cian, rosa, rojo y blanco. En tema claro, el blanco se muestra como grafito.
 - **Git**: los botones *Ver cambios*, *Commit…*, *Push*, *Checkout* y *Nueva rama* actúan sobre los repos seleccionados, y cada tarjeta tiene además *Cambios*, *Commit* y *Push*. *Nueva rama* pide el nombre y permite elegir una base común; por defecto parte de la rama actual de cada repo.
   - Las tarjetas muestran `● N cambios`, `↑N` (commits por subir) y `↓N` (commits por traer).
   - Commit solo actúa sobre los repos con cambios. Antes de confirmar, el diálogo muestra los archivos de cada repo y el resumen de líneas (`git diff --stat`). Push y checkout piden confirmación con la lista de repos y su rama.
@@ -255,7 +273,8 @@ mfs ui --port 5000 --no-open     # puerto distinto, sin abrir el navegador
 - **Procesos Node** equivale a `mfs ps` / `mfs kill`, pero solo termina los procesos que marques (**Matar seleccionados**, con confirmación). Los paneles mfs abiertos aparecen señalados y no se pueden marcar.
 - **Editar lista** permite importar repos de una organización o usuario de GitHub, o insertar la plantilla de ejemplo (equivale a `mfs list`).
 - **Ayuda** muestra este README (equivale a `mfs help`).
-- **Base64** permite codificar texto UTF-8, decodificarlo o formatearlo como JSON desde una ventana del panel; no requiere `jq`.
+- **Base64** permite codificar texto UTF-8, decodificarlo o formatearlo como JSON desde una ventana del panel; no requiere `jq`. **Formatear JSON** indenta un JSON pegado tal cual (sin Base64), como una respuesta copiada de la consola; también acepta JSON escapado como texto (`"{\"a\":1}"`) y texto antes o después del JSON.
+- **cURL** ejecuta un comando `curl` pegado (formato bash, cmd o PowerShell, también "Copiar como cURL" del navegador) con el curl de esta máquina, sin pasar por un shell. Muestra el código HTTP, el tiempo, las cabeceras y la respuesta; si es JSON, como árbol plegable o texto formateado. No admite las opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `--trace`, `-K`). Guarda los últimos 10 comandos en el navegador, con tokens incluidos (botón **Borrar historial**). **Exportar** descarga el historial como `.txt`, completo u ocultando credenciales (`Authorization`, `Cookie`, api keys, `-u`, `-b`; los tokens en la URL no se ocultan). **Importar** carga un `.txt` exportado o uno escrito a mano, con un curl por bloque separado por líneas en blanco.
 - `mfs border` y `mfs uninstall_manager` siguen disponibles solo en la terminal.
 - Una tarjeta por repo con su estado, rama actual, dependencias y puerto detectado.
 - Botones globales y por repo para **Pull / Install / Updeps / Run / Detener**, y un log en vivo por repo.
