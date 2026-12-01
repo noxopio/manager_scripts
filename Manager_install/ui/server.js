@@ -1025,8 +1025,8 @@ const server = http.createServer(async (req, res) => {
     // Botón "Cerrar panel": equivalente a Ctrl+C. Responde antes de empezar a cerrar.
     if (req.method === 'POST' && p === '/api/shutdown') {
       const running = [...jobs.entries()].filter(([, j]) => j.status === 'running').map(([name]) => name);
-      send(res, 200, { stopping: running, graceMs: running.length ? SHUTDOWN_MAX_MS : 0 });
-      setTimeout(() => shutdown('Panel cerrado desde la interfaz.'), 200); // deja salir la respuesta
+      send(res, 200, { stopping: running, graceMs: SHUTDOWN_UI_DELAY_MS, maxMs: SHUTDOWN_MAX_MS });
+      setTimeout(() => shutdown('Panel cerrado desde la interfaz.', SHUTDOWN_UI_DELAY_MS), 200); // deja salir la respuesta
       return;
     }
 
@@ -1094,24 +1094,62 @@ function openBrowser(url) {
 }
 
 // Cierre del panel (Ctrl+C, SIGTERM o botón "Cerrar panel"): detiene los procesos lanzados
-// y sale cuando todos están detenidos, con un tope por si algún kill no termina nunca.
-const SHUTDOWN_MAX_MS = 8000;
+// y sale cuando todos están detenidos. Si alguno no confirma su cierre, espera hasta un tope,
+// lo mata a la fuerza y avisa (consola y modal) de los que no confirmaron.
+const SHUTDOWN_MAX_MS = 30000;
+// El botón "Cerrar panel" espera al menos 10 s antes de salir: da tiempo a la cuenta atrás
+// del modal y el cierre no resulta brusco. No afecta a Ctrl+C.
+const SHUTDOWN_UI_DELAY_MS = 10000;
 let shuttingDown = false;
-function shutdown(reason) {
+
+const pendingJobs = () => [...jobs.entries()].filter(([, j]) => j.status === 'stopping' || j.status === 'running');
+
+// Último recurso al agotar el tope: mata el árbol del bash raíz sin pasar por "ps" (que puede ser
+// lo que se ha quedado colgado) en Windows, o SIGKILL al grupo en Linux/macOS.
+function forceKill(job) {
+  const pid = job.child && job.child.pid;
+  if (!pid) return Promise.resolve();
+  if (!IS_WIN) {
+    try { process.kill(-pid, 'SIGKILL'); } catch { try { job.child.kill('SIGKILL'); } catch {} }
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 2000);
+    execFile('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true }, () => { clearTimeout(timer); resolve(); });
+  });
+}
+
+function shutdown(reason, minMs = 0) {
   if (shuttingDown) return;
   shuttingDown = true;
   if (reason) console.log(`\n  ${reason}`);
   const n = stopAll();
-  const deadline = Date.now() + SHUTDOWN_MAX_MS;
+  const exitAfter = Date.now() + minMs;
+  const deadline = Date.now() + Math.max(minMs, SHUTDOWN_MAX_MS);
   const exit = () => {
     for (const res of sseClients) { try { res.end(); } catch {} }
     server.close();
     process.exit(0);
   };
-  if (!n) return exit();
-  const tick = setInterval(() => {
-    const busy = [...jobs.values()].some((j) => j.status === 'stopping' || j.status === 'running');
-    if (!busy || Date.now() > deadline) { clearInterval(tick); exit(); }
+  if (!n && !minMs) return exit();
+  let waiting = false;
+  const tick = setInterval(async () => {
+    const pending = pendingJobs();
+    const now = Date.now();
+    if (!pending.length && now >= exitAfter) { clearInterval(tick); return exit(); }
+    if (pending.length && now >= exitAfter && !waiting) {
+      // Prórroga: el modal pasa a "Esperando a que terminen…"
+      waiting = true;
+      broadcast({ type: 'shutdown', phase: 'waiting', pending: pending.map(([name]) => name), remainingMs: deadline - now });
+    }
+    if (now > deadline) {
+      clearInterval(tick);
+      const names = pending.map(([name]) => name);
+      console.log(`  [aviso] no confirmaron el cierre: ${names.join(', ')} — se fuerza; revisa "mfs ps"`);
+      await Promise.all(pending.map(([, job]) => forceKill(job)));
+      broadcast({ type: 'shutdown', phase: 'forced', pending: names });
+      setTimeout(exit, 300); // deja salir el aviso por el SSE
+    }
   }, 200);
 }
 
