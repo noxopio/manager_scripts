@@ -254,6 +254,7 @@ mfs ui --port 5000 --no-open     # puerto distinto, sin abrir el navegador
 - Botones **VS Code** y **Carpeta** en cada tarjeta: abren el repo en VS Code (necesita el comando `code` en el PATH; en VS Code: Ctrl+Shift+P → "Shell Command: Install 'code' command in PATH") o en el explorador de archivos.
 - **Atajos en la lista** (con una tarjeta enfocada): ↑/↓ o j/k para moverse, Enter abre su log, Espacio la marca, R/P/I hacen Run/Pull/Install, D la detiene y O la abre en VS Code. Con `?` se ven todos los atajos.
 - **Ctrl+K** abre una paleta de comandos: Pull, Run, Detener todo, acciones git, herramientas, cambiar de lista, ver el log de un repo… Se escribe para filtrar, ↑/↓ para elegir y Enter para ejecutar.
+- Botón **Cerrar panel** (⏻, arriba a la derecha): lo mismo que Ctrl+C en la terminal de `mfs ui`. Pide confirmación, detiene los procesos lanzados desde el panel con una cuenta atrás y apaga el servidor; después ya se puede cerrar la pestaña.
 - **Log**: buscador con contador y resaltado (Enter/Shift+Enter para moverse, Ctrl+F con el foco en el log), líneas `ERROR` en rojo y `WARN` en ámbar, y botón **Descargar** para guardar el log como `.txt`.
 - **Avisos** (LAUNCH PAD → Avisos): con el panel en segundo plano, notificación del sistema y contador en el título de la pestaña cuando un repo termina, falla o queda listo. Al pulsar la notificación se abre el log de ese repo.
 - **Colores**: en la tarjeta de LAUNCH PAD → Apariencia hay violeta, verde neón, cian, rosa, rojo y blanco. En tema claro, el blanco se muestra como grafito.

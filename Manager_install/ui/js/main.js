@@ -14,12 +14,14 @@ import './workday.js';
 import { clearLog } from './logview.js';
 import './palette.js';
 import './splitter.js';
+import './shutdown.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));
 $('#sidebarToggle').append(icon('menu'));
 $('header [data-action=run]').prepend(icon('play'));
 $('#stopAll').prepend(icon('stop'));
+$('#shutdownBtn').append(icon('power'));
 setGroupsBtn(false);
 
 // ── Eventos ──
