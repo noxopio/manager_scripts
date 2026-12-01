@@ -65,6 +65,16 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 #askMsg { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow: auto; }
 #askInput { width: 100%; margin-top: 10px; }
 
+/* Cerrar panel: cuenta atrás mientras se detienen los procesos */
+.shutdown-dialog { width: min(420px, 92vw); text-align: center; }
+.shutdown-count { margin: 14px 0 6px; font-size: 56px; font-weight: 700; line-height: 1; color: var(--err); font-variant-numeric: tabular-nums; }
+.shutdown-msg { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.shutdown-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; text-align: left; max-height: 40vh; overflow: auto; }
+.shutdown-list li { display: flex; align-items: center; gap: 6px; }
+.shutdown-list .dot { background: var(--run, var(--muted)); animation: pulse 1.2s infinite; }
+.shutdown-list li.done { color: var(--muted); text-decoration: line-through; }
+.shutdown-list li.done .dot { background: var(--ok); animation: none; }
+
 /* Nueva rama */
 #newBranchDialog { width: min(660px, 95vw); }
 .branch-field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; color: var(--muted); font-size: 13px; }

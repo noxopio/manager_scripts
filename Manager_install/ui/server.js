@@ -1022,6 +1022,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { stopped: stopJob(String(body.repo || '')) ? 1 : 0 });
     }
 
+    // Botón "Cerrar panel": equivalente a Ctrl+C. Responde antes de empezar a cerrar.
+    if (req.method === 'POST' && p === '/api/shutdown') {
+      const running = [...jobs.entries()].filter(([, j]) => j.status === 'running').map(([name]) => name);
+      send(res, 200, { stopping: running, graceMs: running.length ? SHUTDOWN_MAX_MS : 0 });
+      setTimeout(() => shutdown('Panel cerrado desde la interfaz.'), 200); // deja salir la respuesta
+      return;
+    }
+
     if (req.method === 'POST' && p === '/api/open') {
       const body = await readBody(req);
       const target = body.target === 'folder' ? 'folder' : 'code';
@@ -1085,9 +1093,26 @@ function openBrowser(url) {
   try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
 }
 
-function shutdown() {
+// Cierre del panel (Ctrl+C, SIGTERM o botón "Cerrar panel"): detiene los procesos lanzados
+// y sale cuando todos están detenidos, con un tope por si algún kill no termina nunca.
+const SHUTDOWN_MAX_MS = 8000;
+let shuttingDown = false;
+function shutdown(reason) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (reason) console.log(`\n  ${reason}`);
   const n = stopAll();
-  setTimeout(() => process.exit(0), n ? 3000 : 0); // dar tiempo a que taskkill termine
+  const deadline = Date.now() + SHUTDOWN_MAX_MS;
+  const exit = () => {
+    for (const res of sseClients) { try { res.end(); } catch {} }
+    server.close();
+    process.exit(0);
+  };
+  if (!n) return exit();
+  const tick = setInterval(() => {
+    const busy = [...jobs.values()].some((j) => j.status === 'stopping' || j.status === 'running');
+    if (!busy || Date.now() > deadline) { clearInterval(tick); exit(); }
+  }, 200);
 }
 
 function main() {
@@ -1119,8 +1144,8 @@ function main() {
 
   server.listen(PORT, HOST);
   process.on('exit', unregisterPanel);
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown());
+  process.on('SIGTERM', () => shutdown());
 }
 
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.

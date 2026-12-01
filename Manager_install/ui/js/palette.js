@@ -32,6 +32,7 @@ function commands() {
     { label: 'Vista compacta (activar o desactivar)', hint: 'Vista', run: click('#compactToggle') },
     { label: 'Restablecer el ancho de la lista', hint: 'Vista', run: () => $('#splitter').dispatchEvent(new MouseEvent('dblclick')) },
     { label: 'Atajos de teclado', hint: '?', run: () => $('#keysHelp').showModal() },
+    { label: 'Cerrar panel (como Ctrl+C)', hint: 'Panel', run: click('#shutdownBtn') },
   ];
   if (!$('#toggleGroups').hidden) cmds.push({ label: 'Plegar o desplegar los grupos', hint: 'Vista', run: click('#toggleGroups') });
   for (const r of state.repos) cmds.push({ label: `Ver log: ${r.name}`, hint: r.group || 'Repo', run: () => import('./repos.js').then((m) => m.selectRepo(r.name)) });
