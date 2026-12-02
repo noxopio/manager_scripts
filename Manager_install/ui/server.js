@@ -636,17 +636,23 @@ async function fetchGithubRepos(owner, token) {
   const headers = { 'User-Agent': 'mfs-ui', Accept: 'application/vnd.github+json' };
   if (token) headers.Authorization = `token ${token}`;
   for (const kind of ['orgs', 'users']) {
-    const urls = [];
+    const byUrl = new Map();
     let ok = true;
     for (let page = 1; page <= 50; page++) {
       const res = await fetch(`https://api.github.com/${kind}/${owner}/repos?per_page=100&page=${page}`, { headers });
       if (res.status === 404) { ok = false; break; }
       if (!res.ok) throw new Error(`GitHub respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const items = await res.json();
-      urls.push(...items.map((r) => r.html_url));
+      // Datos para filtrar y mostrar en "Importar de GitHub" (todo viene ya en esta respuesta)
+      for (const r of items) {
+        byUrl.set(r.html_url, {
+          url: r.html_url, name: r.name, description: r.description || '', archived: !!r.archived,
+          fork: !!r.fork, private: !!r.private, pushedAt: r.pushed_at || null, language: r.language || '',
+        });
+      }
       if (items.length < 100) break;
     }
-    if (ok) return [...new Set(urls)].sort();
+    if (ok) return [...byUrl.values()].sort((a, b) => a.url.localeCompare(b.url));
   }
   throw new Error(`No se encontró la organización o usuario "${owner}" (o el token no tiene permisos).`);
 }
@@ -893,8 +899,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/github') {
       const body = await readBody(req);
-      const urls = await fetchGithubRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
-      return send(res, 200, { urls });
+      const repos = await fetchGithubRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
+      return send(res, 200, { repos, urls: repos.map((r) => r.url) });
     }
 
     if (req.method === 'GET' && p === '/api/readme') {
