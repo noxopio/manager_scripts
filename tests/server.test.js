@@ -449,6 +449,63 @@ test('repo-filter: antigüedad del último push', async () => {
   assert.equal(fmtAgo(null, now), '');
 });
 
+// Guía: markdown.js (README renderizado) y guide-diagrams.js
+test('markdown: escapa el HTML del .md y solo enlaza http(s) y anclas', async () => {
+  const { renderMarkdown, inline } = await import('../Manager_install/ui/js/markdown.js');
+  const { html } = renderMarkdown('Hola <script>alert(1)</script> <img src=x onerror=alert(1)>');
+  assert.ok(!html.includes('<script') && !html.includes('<img'));
+  assert.match(html, /&lt;script&gt;/);
+  assert.equal(inline('[web](https://a.dev) [ir](#requisitos) [archivo](VERSION) [js](javascript:alert(1))'),
+    '<a href="https://a.dev" target="_blank" rel="noopener noreferrer">web</a> <a href="#requisitos" data-anchor="requisitos">ir</a> archivo js');
+  assert.equal(inline('`**no**` **sí** *cursiva* `a*b*c`'), '<code>**no**</code> <strong>sí</strong> <em>cursiva</em> <code>a*b*c</code>');
+});
+
+test('markdown: títulos con id e índice, listas, código, tablas y avisos', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = [
+    '# Título', '## Archivo de Repositorios (`listRep.txt`)', '### Instalación', '## Instalación',
+    '1. **Uno**:', '   - a', '   - b', '', '2. Dos:', '   ```bash', '   chmod +x *.sh', '   ```',
+    '', '| Comando | Descripción |', '|---|---|', '| `mfs pull` | Clona |',
+    '', '>[!WARNING]', '> Cuidado con `mfs kill`.', '', '>[!TIP] Notas', '- suelta',
+  ].join('\n');
+  const { html, toc } = renderMarkdown(md);
+  assert.deepEqual(toc.map((t) => t.id), ['archivo-de-repositorios-listreptxt', 'instalacion', 'instalacion-1']);
+  assert.equal((html.match(/<ol>/g) || []).length, 1); // "1." y "2." separados por una línea en blanco: una sola lista
+  assert.match(html, /<li><strong>Uno<\/strong>:\n<ul><li>a<\/li><li>b<\/li><\/ul><\/li>/);
+  assert.match(html, /<pre class="md-code" data-lang="bash"><code>chmod \+x \*\.sh<\/code><\/pre>/);
+  assert.match(html, /<td><code>mfs pull<\/code><\/td><td>Clona<\/td>/);
+  assert.match(html, /<div class="md-alert md-warning"><p class="md-alert-title">Atención<\/p><p>Cuidado con <code>mfs kill<\/code>\.<\/p><\/div>/);
+  assert.match(html, /md-tip"><p class="md-alert-title">Notas<\/p><\/div>\n<ul><li>suelta<\/li><\/ul>/);
+});
+
+test('markdown: el readme.md real se renderiza entero', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = require('node:fs').readFileSync(path.join(__dirname, '../Manager_install/readme.md'), 'utf8');
+  const { html, toc } = renderMarkdown(md);
+  let inFence = false; // los "## Grupo" del ejemplo de lista van dentro de un bloque de código: no son títulos
+  const h2 = md.split('\n').filter((l) => { if (/^\s*```/.test(l)) inFence = !inFence; return !inFence && /^## /.test(l); }).length;
+  assert.equal(toc.filter((t) => t.level === 2).length, h2);
+  assert.ok(!/^&gt;/m.test(html), 'quedó una cita sin procesar');
+  assert.ok(!/```/.test(html), 'quedó un bloque de código sin procesar');
+  // Los enlaces de "Ver en README" de la guía apuntan a títulos que existen
+  for (const id of ['instalacion-de-la-herramienta', 'archivo-de-repositorios-listreptxt', 'ejemplos-de-uso', 'panel-web-local-mfs-ui']) {
+    assert.ok(html.includes(`id="${id}"`), `falta el título ${id}`);
+  }
+});
+
+test('guide-diagrams: SVG accesibles y sin texto sin escapar', async () => {
+  const { DIAGRAMS } = await import('../Manager_install/ui/js/guide-diagrams.js');
+  assert.deepEqual(DIAGRAMS.map((d) => d.id), ['install', 'flow', 'both', 'states']);
+  for (const d of DIAGRAMS) {
+    const s = d.svg();
+    assert.match(s, /^<svg class="gd" viewBox="0 0 \d+ \d+" role="img" aria-labelledby=/);
+    assert.match(s, /<title id="gd-[a-z]+-t">/);
+    assert.ok(!s.includes('url(#MARK)'), `${d.id}: flecha sin marcador`);
+    assert.ok(!/<text[^>]*>[^<]*<(?!\/text)/.test(s), `${d.id}: texto con < sin escapar`);
+    assert.ok(d.intro && d.readme, `${d.id}: falta intro o enlace al README`);
+  }
+});
+
 test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
   const out = parseCurlOutput([
     'HTTP/1.1 301 Moved', 'Location: /b', '', 'HTTP/2 200', 'content-type: application/json', 'x-a: 1:2', '', '{"ok":true}',
