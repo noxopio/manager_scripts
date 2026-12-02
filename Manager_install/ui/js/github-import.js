@@ -1,18 +1,24 @@
-// "Importar de GitHub" (equivalente a mfs list) con filtro por nombre.
-// Se carga la organización una vez y el filtro se aplica aquí, al instante, sin más llamadas a GitHub.
+// "Importar repos" (equivalente a mfs list) con filtro por nombre: GitHub (organización/usuario) o Azure DevOps (URL).
+// Se carga la organización una vez y el filtro se aplica aquí, al instante, sin más llamadas a la API.
 import { $, el, api, toast } from './core.js';
 import { ask } from './dialogs.js';
 import { filterRepos, parseTerms, termMatches, appendToList, fmtAgo } from './repo-filter.js';
 
 const PREFS_KEY = 'mfs.ghImport';
-const gh = { repos: [], shown: [], unchecked: new Set() }; // unchecked: URLs desmarcadas a mano
+const gh = { repos: [], shown: [], unchecked: new Set(), provider: '' }; // unchecked: URLs desmarcadas a mano
+
+// Una URL pegada como https://usuario:token@dev.azure.com/... no debe guardar el token (ni en localStorage ni en el campo)
+function stripPassword(v) {
+  if (!/^https?:\/\/[^/]*:[^/]*@/i.test(v)) return v;
+  try { const u = new URL(v); u.password = ''; return u.toString(); } catch { return v; }
+}
 
 function loadPrefs() {
   try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; }
 }
 function savePrefs() {
   localStorage.setItem(PREFS_KEY, JSON.stringify({
-    org: $('#ghOrg').value.trim(), include: $('#ghInclude').value, exclude: $('#ghExclude').value,
+    org: stripPassword($('#ghOrg').value.trim()), include: $('#ghInclude').value, exclude: $('#ghExclude').value,
     skipArchived: $('#ghSkipArchived').checked, skipForks: $('#ghSkipForks').checked,
   }));
 }
@@ -57,7 +63,7 @@ function paintCount() {
   const sel = selected().length;
   const c = $('#ghCount'); c.textContent = '';
   if (gh.repos.length) {
-    c.append(el('strong', {}, String(sel)), ` de ${gh.repos.length} repos`);
+    c.append(el('strong', {}, String(sel)), ` de ${gh.repos.length} repos` + (gh.provider ? ` · ${gh.provider}` : ''));
     const off = gh.shown.length - sel;
     if (off) c.append(` (${off} ${off === 1 ? 'desmarcado' : 'desmarcados'})`);
   }
@@ -70,7 +76,7 @@ function paintCount() {
 function render() {
   gh.shown = filterRepos(gh.repos, filters());
   const list = $('#ghList'); list.replaceChildren();
-  if (!gh.repos.length) list.append(el('div', { class: 'empty' }, 'Escribe la organización o usuario y pulsa Cargar.'));
+  if (!gh.repos.length) list.append(el('div', { class: 'empty' }, 'Escribe la organización o usuario de GitHub, o la URL de Azure DevOps, y pulsa Cargar.'));
   else if (!gh.shown.length) list.append(el('div', { class: 'empty' }, 'Ningún repo coincide con el filtro.'));
   else list.append(...gh.shown.map(row));
   paintCount();
@@ -80,14 +86,16 @@ let renderTimer = null;
 const renderSoon = () => { clearTimeout(renderTimer); renderTimer = setTimeout(() => { render(); savePrefs(); }, 150); };
 
 async function load() {
-  const org = $('#ghOrg').value.trim();
-  if (!org) return toast('Escribe la organización o usuario de GitHub');
+  const raw = $('#ghOrg').value.trim();
+  if (!raw) return toast('Escribe la organización o usuario de GitHub, o la URL de Azure DevOps');
+  const org = stripPassword(raw);
+  if (org !== raw) { $('#ghOrg').value = org; toast('Se quitó el token de la URL: usa el campo token.'); }
   const btn = $('#ghLoad');
   btn.disabled = true; btn.textContent = 'Cargando…';
   $('#ghList').replaceChildren(el('div', { class: 'empty' }, `Leyendo los repos de ${org}…`));
   try {
-    const { repos } = await api('/api/github', { method: 'POST', body: JSON.stringify({ org, token: $('#ghToken').value }) });
-    gh.repos = repos; gh.unchecked = new Set();
+    const { repos, providerLabel } = await api('/api/github', { method: 'POST', body: JSON.stringify({ org, token: $('#ghToken').value }) });
+    gh.repos = repos; gh.provider = providerLabel || ''; gh.unchecked = new Set();
     savePrefs(); render();
     $('#ghInclude').focus();
   } catch (e) { gh.repos = []; render(); toast(e.message); }
