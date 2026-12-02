@@ -148,6 +148,8 @@ https://github.com/usuario/repo4.git npm run dev #NEW
 >[!WARNING]
 > El comando `mfs list` sobrescribirá el contenido existente del archivo `listRep.txt`. Se recomienda realizar un respaldo si contiene información importante.
 
+`mfs list` pide, además del token, un **filtro opcional por nombre** para organizaciones grandes: "Contiene" (basta con una de las palabras) y "No contiene" (se descarta si tiene cualquiera). Las palabras van separadas por comas y `*` es comodín: `api-*` = empieza por `api-`, `*-test` = termina en `-test`. Ejemplo: Contiene `pagos, auth` · No contiene `test, poc`.
+
 ---
 
 ## Ejemplos de Uso
@@ -272,7 +274,7 @@ mfs ui --port 5000 --no-open     # puerto distinto, sin abrir el navegador
 - La consola vacía muestra una marca de agua MFS; los estados vacíos tienen iconos y las tarjetas usan acentos sutiles según su estado.
 - **Seguir** (en el panel de logs): desplaza el log automáticamente hasta la última línea. Desmárcalo para leer líneas anteriores sin que la salida nueva mueva la vista.
 - **Procesos Node** equivale a `mfs ps` / `mfs kill`, pero solo termina los procesos que marques (**Matar seleccionados**, con confirmación). Los paneles mfs abiertos aparecen señalados y no se pueden marcar.
-- **Editar lista** permite importar repos de una organización o usuario de GitHub, o insertar la plantilla de ejemplo (equivale a `mfs list`).
+- **Editar lista** permite insertar la plantilla de ejemplo o abrir **Importar de GitHub…** (equivale a `mfs list`, también desde Ctrl+K). Se carga una vez la organización o el usuario y después se filtra al instante por nombre: "Contiene" / "No contiene" (comas, `*` comodín), ocultar archivados (activado por defecto) y forks. Se ven el lenguaje y el último push de cada repo, y se pueden desmarcar repos sueltos. **Añadir al final** no pisa la lista actual, omite los repos que ya están y puede ponerlos bajo un `## Grupo`; **Reemplazar** pide confirmación. Recuerda la última organización y el filtro.
 - **Ayuda** muestra este README (equivale a `mfs help`).
 - **Base64** permite codificar texto UTF-8, decodificarlo o formatearlo como JSON desde una ventana del panel; no requiere `jq`. **Formatear JSON** indenta un JSON pegado tal cual (sin Base64), como una respuesta copiada de la consola; también acepta JSON escapado como texto (`"{\"a\":1}"`) y texto antes o después del JSON.
 - **cURL** ejecuta un comando `curl` pegado (formato bash, cmd o PowerShell, también "Copiar como cURL" del navegador) con el curl de esta máquina, sin pasar por un shell. Muestra el código HTTP, el tiempo, las cabeceras y la respuesta; si es JSON, como árbol plegable o texto formateado. No admite las opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `--trace`, `-K`). Guarda los últimos 10 comandos en el navegador, con tokens incluidos (botón **Borrar historial**). **Exportar** descarga el historial como `.txt`, completo u ocultando credenciales (`Authorization`, `Cookie`, api keys, `-u`, `-b`; los tokens en la URL no se ocultan). **Importar** carga un `.txt` exportado o uno escrito a mano, con un curl por bloque separado por líneas en blanco.

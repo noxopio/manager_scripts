@@ -130,6 +130,7 @@ read generate_empty
 case "$generate_empty" in
     [sS])
         generate_empty_file
+        exit 0 # sin esto seguía con la descarga y vaciaba la plantilla recién creada
         ;;
     *)
         get_org_name
@@ -140,16 +141,58 @@ esac
 
 show_org(){
 log_info "La organización es: $ORG_NAME"
-BASE_URL="https://api.github.com/orgs/$ORG_NAME/repos"
+BASE_URL="https://api.github.com/orgs/$ORG_NAME/repos?per_page=100"
 URL="$BASE_URL"
 }
+
+# Filtro opcional por nombre del repo (igual que en el panel: "Importar de GitHub").
+# Palabras separadas por comas o espacios; "*" es comodín (api-* = empieza por "api-").
+get_filters() {
+    log_info "Filtro opcional por nombre (palabras separadas por comas; * = comodín, ej: api-*)." "no-prefix"
+    printf "\t[Contiene, vacío = todos]: "
+    read INCLUDE_TERMS
+    printf "\t[No contiene, vacío = ninguno]: "
+    read EXCLUDE_TERMS
+}
+
+# 0 si el nombre coincide con algún término de la lista ($2). Sin "*": "contiene"; con "*": patrón completo.
+name_matches() {
+    local name="$1" term terms
+    # read -a no expande "*" contra los archivos de la carpeta (un for sobre $(...) sí lo haría)
+    read -r -a terms <<< "$(echo "$2" | tr ',;' '  ' | tr '[:upper:]' '[:lower:]')"
+    for term in "${terms[@]}"; do
+        if [[ "$term" == *"*"* ]]; then
+            [[ "$name" == $term ]] && return 0
+        else
+            [[ "$name" == *"$term"* ]] && return 0
+        fi
+    done
+    return 1
+}
+
+filter_urls() {
+    [ -z "$INCLUDE_TERMS$EXCLUDE_TERMS" ] && return
+    local before url name kept=()
+    before=$(wc -l < listRep.txt)
+    while IFS= read -r url; do
+        [ -z "$url" ] && continue
+        name=$(echo "${url##*/}" | tr '[:upper:]' '[:lower:]')
+        if [ -n "$INCLUDE_TERMS" ] && ! name_matches "$name" "$INCLUDE_TERMS"; then continue; fi
+        if [ -n "$EXCLUDE_TERMS" ] && name_matches "$name" "$EXCLUDE_TERMS"; then continue; fi
+        kept+=("$url")
+    done < listRep.txt
+    if [ ${#kept[@]} -gt 0 ]; then printf '%s\n' "${kept[@]}" > listRep.txt; else > listRep.txt; fi
+    log_info "Filtro aplicado: ${#kept[@]} de $before repos."
+}
+
 extract_urls() {
-     > listRep.txt
-    echo "$1" | grep -o '"html_url": "[^"]*' | sed 's/"html_url": "//' | sort | uniq
+    # Solo URLs de repo (github.com/dueño/repo): la respuesta también trae el html_url del dueño
+    echo "$1" | grep -o '"html_url": "[^"]*' | sed 's/"html_url": "//' | grep -E '^https://github\.com/[^/]+/[^/]+$' | sort | uniq
 }
 fetch_repositories() {
     local headers=()
     [ -n "$TOKEN" ] && headers=(-H "Authorization: token $TOKEN")
+    > listRep.txt # una sola vez: antes se vaciaba en cada página y solo quedaba la última
     while true; do
         response=$(curl "${headers[@]}" -s -I "$URL")
         body=$(curl "${headers[@]}" -s "$URL")
@@ -169,7 +212,10 @@ end_process() {
     sort -u listRep.txt -o listRep.txt
     local counter=$(wc -l < listRep.txt)
 
-    if [ "$counter" -eq 0 ]; then
+    if [ "$counter" -eq 0 ] && [ -n "$INCLUDE_TERMS$EXCLUDE_TERMS" ] && [ -n "$FETCHED_COUNT" ] && [ "$FETCHED_COUNT" -gt 0 ]; then
+        log_warning "Ningún repo de '$ORG_NAME' coincide con el filtro (se descargaron $FETCHED_COUNT)."
+        exit 1
+    elif [ "$counter" -eq 0 ]; then
         log_warning "No se encontraron repositorios para la organización '$ORG_NAME'."
         log_info "Posibles causas:"
         log_info "1. La organización no existe" "no-prefix"
@@ -186,8 +232,12 @@ main() {
     initialize_script
     message_empty_file
     show_org
+    get_token          # antes de descargar: antes se pedía después y el token nunca se usaba
+    get_filters
     fetch_repositories
-    get_token
+    sort -u listRep.txt -o listRep.txt
+    FETCHED_COUNT=$(wc -l < listRep.txt)
+    filter_urls
     end_process
 }
 main

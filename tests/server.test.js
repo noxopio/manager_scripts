@@ -388,6 +388,67 @@ test('list-art: ilustración del final de la lista al azar sin repetir la anteri
   }
 });
 
+// Importar de GitHub: filtro por nombre (repo-filter.js)
+const ghRepos = [
+  { url: 'https://github.com/o/api-pagos', name: 'api-pagos' },
+  { url: 'https://github.com/o/api-pagos-test', name: 'api-pagos-test' },
+  { url: 'https://github.com/o/core-Gestión', name: 'core-Gestión' },
+  { url: 'https://github.com/o/web-front', name: 'web-front', fork: true },
+  { url: 'https://github.com/o/api-legacy', name: 'api-legacy', archived: true },
+];
+const names = (rs) => rs.map((r) => r.name);
+
+test('repo-filter: contiene / no contiene, sin tildes ni mayúsculas', async () => {
+  const { filterRepos } = await import('../Manager_install/ui/js/repo-filter.js');
+  // Sin filtro: todos menos los archivados (ocultos por defecto)
+  assert.deepEqual(names(filterRepos(ghRepos)), ['api-pagos', 'api-pagos-test', 'core-Gestión', 'web-front']);
+  assert.equal(filterRepos(ghRepos, { skipArchived: false }).length, 5);
+  // Contiene: basta una palabra (OR), separadas por comas o espacios
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'pagos, gestion' })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'CORE' })), ['core-Gestión']);
+  // No contiene: descarta si coincide cualquiera, y gana sobre "contiene"
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api', exclude: 'test' })), ['api-pagos']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: 'api web' })), ['core-Gestión']);
+  // Forks
+  assert.deepEqual(names(filterRepos(ghRepos, { skipForks: true })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(filterRepos(ghRepos, { include: 'nada' }), []);
+});
+
+test('repo-filter: comodín *', async () => {
+  const { filterRepos, termMatches } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api-*' })), ['api-pagos', 'api-pagos-test']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: '*-test' })), ['api-pagos', 'core-Gestión', 'web-front']);
+  assert.equal(termMatches('*pag*', 'api-pagos'), true);
+  assert.equal(termMatches('pagos*', 'api-pagos'), false); // con comodín el patrón es completo
+  assert.equal(termMatches('a.i*', 'api-x'), false); // el punto es literal, no "cualquier carácter"
+});
+
+test('repo-filter: añadir a la lista sin duplicar y con grupo', async () => {
+  const { appendToList, urlKey } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.equal(urlKey('https://github.com/O/r.git npm run dev #NEW'), 'https://github.com/o/r');
+  const list = '## Grupo A\nhttps://github.com/o/a.git\nhttps://github.com/o/b #EXCLUDE';
+  const r = appendToList(list, ['https://github.com/o/a', 'https://github.com/o/b', 'https://github.com/o/c', 'https://github.com/o/c'], 'Pagos');
+  assert.equal(r.added, 1);
+  assert.equal(r.skipped, 3);
+  assert.equal(r.text, list + '\n\n## Pagos\nhttps://github.com/o/c\n');
+  // Nada nuevo: el texto no cambia
+  assert.deepEqual(appendToList(list, ['https://github.com/o/a/']), { text: list, added: 0, skipped: 1 });
+  // Lista vacía y "## " ya escrito en el grupo
+  assert.equal(appendToList('', ['https://github.com/o/x'], '## X').text, '## X\nhttps://github.com/o/x\n');
+});
+
+test('repo-filter: antigüedad del último push', async () => {
+  const { fmtAgo } = await import('../Manager_install/ui/js/repo-filter.js');
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  assert.equal(fmtAgo(ago(0.2), now), 'hoy');
+  assert.equal(fmtAgo(ago(1), now), 'ayer');
+  assert.equal(fmtAgo(ago(5), now), 'hace 5 días');
+  assert.equal(fmtAgo(ago(45), now), 'hace 1 mes');
+  assert.equal(fmtAgo(ago(400), now), 'hace 1 año');
+  assert.equal(fmtAgo(null, now), '');
+});
+
 test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
   const out = parseCurlOutput([
     'HTTP/1.1 301 Moved', 'Location: /b', '', 'HTTP/2 200', 'content-type: application/json', 'x-a: 1:2', '', '{"ok":true}',

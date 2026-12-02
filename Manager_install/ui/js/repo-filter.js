@@ -1,0 +1,68 @@
+// Filtro de "Importar de GitHub": qué repos de una organización pasan a la lista.
+// Módulo puro (sin DOM) para poder probarlo con node --test.
+
+// Minúsculas y sin tildes, para comparar "Pagos" con "pagos" o "Gestión" con "gestion".
+export const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+// "api, core  web" -> ['api', 'core', 'web']: separa por comas o espacios.
+export function parseTerms(text) {
+  return norm(text).split(/[\s,;]+/).filter(Boolean);
+}
+
+// Un término coincide si está contenido en el nombre. Con "*" se usa como comodín:
+// "api-*" = empieza por "api-", "*-test" = termina en "-test", "*pay*" = contiene "pay".
+export function termMatches(term, name) {
+  const n = norm(name);
+  if (!term.includes('*')) return n.includes(term);
+  const re = new RegExp('^' + term.split('*').map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+  return re.test(n);
+}
+
+// include: basta con que coincida UNA palabra (vacío = todos). exclude: descarta si coincide CUALQUIERA.
+export function filterRepos(repos, { include = '', exclude = '', skipArchived = true, skipForks = false } = {}) {
+  const inc = parseTerms(include), exc = parseTerms(exclude);
+  return repos.filter((r) => {
+    if (skipArchived && r.archived) return false;
+    if (skipForks && r.fork) return false;
+    if (inc.length && !inc.some((t) => termMatches(t, r.name))) return false;
+    if (exc.some((t) => termMatches(t, r.name))) return false;
+    return true;
+  });
+}
+
+// Antigüedad del último push: "hoy", "hace 3 días", "hace 2 meses", "hace 1 año".
+export function fmtAgo(iso, now = Date.now()) {
+  const t = Date.parse(iso || '');
+  if (!t) return '';
+  const days = Math.floor((now - t) / 86400000);
+  if (days < 1) return 'hoy';
+  if (days < 30) return days === 1 ? 'ayer' : `hace ${days} días`;
+  const months = Math.floor(days / 30);
+  if (months < 12) return `hace ${months} ${months === 1 ? 'mes' : 'meses'}`;
+  const years = Math.floor(days / 365);
+  return `hace ${years} ${years === 1 ? 'año' : 'años'}`;
+}
+
+// URL de una línea de lista (lo que va antes del primer espacio), normalizada para comparar
+// "https://github.com/o/r", "https://github.com/o/r.git" y "…/r/" como el mismo repo.
+export function urlKey(url) {
+  return String(url || '').trim().split(/\s+/)[0].replace(/\/+$/, '').replace(/\.git$/i, '').toLowerCase();
+}
+
+// Añade URLs al final del texto de una lista sin repetir las que ya están (activas o no).
+// group: si se indica, escribe "## group" antes de las nuevas. Devuelve { text, added, skipped }.
+export function appendToList(text, urls, group = '') {
+  const have = new Set();
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const l = line.trim();
+    if (/^https?:\/\//i.test(l)) have.add(urlKey(l)); // también las marcadas "#EXCLUDE" al final
+  }
+  const fresh = urls.filter((u) => { const k = urlKey(u); if (have.has(k)) return false; have.add(k); return true; });
+  if (!fresh.length) return { text, added: 0, skipped: urls.length };
+  let out = String(text || '');
+  if (out && !out.endsWith('\n')) out += '\n';
+  if (out.trim()) out += '\n';
+  if (group.trim()) out += `## ${group.trim().replace(/^#+\s*/, '')}\n`;
+  out += fresh.join('\n') + '\n';
+  return { text: out, added: fresh.length, skipped: urls.length - fresh.length };
+}
