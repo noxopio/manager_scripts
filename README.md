@@ -288,7 +288,7 @@ mfs ui --port 5000 --no-open     # puerto fijo, sin abrir el navegador
 - **Lista**:
   - El campo acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas.
   - **📂 Buscar…** abre un explorador para navegar carpetas y unidades, buscar `.txt` por nombre en subcarpetas, usar o editar una lista, o crear una nueva.
-- **Editar lista**: editor integrado, importación de repos desde una organización o usuario de GitHub, y plantilla de ejemplo (equivale a `mfs list`).
+- **Editar lista**: editor integrado, importación de repos desde una organización o usuario de GitHub o desde un proyecto de Azure DevOps (URL + token PAT), y plantilla de ejemplo (equivale a `mfs list`).
 - **Token git**: token para repos privados, guardado solo en la memoria del panel mientras está abierto (nunca en disco).
 - **Procesos Node**: equivale a `mfs ps` / `mfs kill`. Indica cuáles son paneles mfs, y "Matar todos" no los cierra.
 - **Ayuda**: muestra el README.

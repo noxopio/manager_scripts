@@ -657,6 +657,103 @@ async function fetchGithubRepos(owner, token) {
   throw new Error(`No se encontró la organización o usuario "${owner}" (o el token no tiene permisos).`);
 }
 
+// ── Proveedores de "Importar": se elige por lo que se escribe (nombre de GitHub o URL de Azure DevOps).
+// Para añadir otro (GitLab, Bitbucket…), basta con otra entrada en REPO_PROVIDERS con su parse y su fetch.
+
+// GitHub: "octocat" o https://github.com/octocat[/repo…]
+function parseGithubSource(input) {
+  const s = String(input || '').trim();
+  if (/^[\w.-]{1,100}$/.test(s)) return { owner: s };
+  const m = s.match(/^https?:\/\/(?:[^@/]+@)?(?:www\.)?github\.com\/([\w.-]{1,100})(?:[/?#]|$)/i);
+  return m ? { owner: m[1] } : null;
+}
+
+// Azure DevOps. Acepta (la parte del repo y la contraseña se ignoran; el usuario se conserva):
+//   https://[usuario[:token]@]dev.azure.com/{org}[/{proyecto}[/_git/{repo}]]
+//   https://{org}.visualstudio.com[/{proyecto}[/_git/{repo}]]
+//   azure:{org}[/{proyecto}]
+const AZ_NAME_RE = /^[\w.\- ]{1,128}$/;
+function parseAzureSource(input) {
+  const s = String(input || '').trim();
+  let user = '', segs;
+  let org;
+  const short = s.match(/^azure:(.+)$/i);
+  if (short) {
+    segs = short[1].split('/').filter(Boolean);
+    org = segs.shift();
+  } else {
+    let u;
+    try { u = new URL(s); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const host = u.hostname.toLowerCase();
+    user = u.username ? decodeURIComponent(u.username) : '';
+    segs = u.pathname.split('/').filter(Boolean);
+    if (host === 'dev.azure.com') org = segs.shift();
+    else if (host.endsWith('.visualstudio.com')) {
+      org = host.slice(0, -'.visualstudio.com'.length);
+      if (segs[0] === 'DefaultCollection') segs.shift();
+    } else return null;
+  }
+  const dec = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+  org = dec(org || '');
+  let project = segs[0] && segs[0] !== '_git' ? dec(segs[0]) : '';
+  if (!AZ_NAME_RE.test(org)) throw new Error('Organización de Azure DevOps no válida');
+  if (project && !AZ_NAME_RE.test(project)) throw new Error('Proyecto de Azure DevOps no válido');
+  if (user && !/^[\w.@+-]{1,128}$/.test(user)) user = ''; // usuario raro: mejor sin él que romper la URL
+  return { org, project, user };
+}
+
+async function fetchAzureRepos({ org, project, user }, token) {
+  if (!token) throw new Error('Azure DevOps necesita un token (PAT con permiso Code: Read). Escríbelo en el campo token o en "Token git" del panel.');
+  const base = `https://dev.azure.com/${encodeURIComponent(org)}` + (project ? `/${encodeURIComponent(project)}` : '');
+  const res = await fetch(`${base}/_apis/git/repositories?api-version=7.1`, {
+    headers: { 'User-Agent': 'mfs-ui', Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(':' + token).toString('base64') },
+    redirect: 'manual', // sin token válido Azure redirige a la página de login
+  });
+  const where = project ? `${org}/${project}` : org;
+  if (res.status === 401 || res.status === 203 || (res.status >= 300 && res.status < 400)) {
+    throw new Error(`Azure DevOps rechazó el token para "${where}" (caducado o sin permiso Code: Read).`);
+  }
+  if (res.status === 404) throw new Error(`No se encontró "${where}" en Azure DevOps (o el token no tiene acceso).`);
+  if (!res.ok) throw new Error(`Azure DevOps respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  let data;
+  try { data = await res.json(); } catch { throw new Error('Azure DevOps no devolvió JSON (¿token inválido?).'); }
+  const byUrl = new Map();
+  for (const r of data.value || []) {
+    if (!r.remoteUrl) continue;
+    let url;
+    try {
+      const u = new URL(r.remoteUrl);
+      u.password = '';
+      u.username = user ? encodeURIComponent(user) : '';
+      url = u.toString();
+    } catch { continue; }
+    byUrl.set(url, {
+      url, name: r.name, description: r.project && !project ? r.project.name : '', archived: !!r.isDisabled,
+      fork: !!r.isFork, private: !r.project || r.project.visibility !== 'public', pushedAt: null, language: '',
+    });
+  }
+  return [...byUrl.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const REPO_PROVIDERS = [
+  { id: 'azure', label: 'Azure DevOps', parse: parseAzureSource, fetch: (src, token) => fetchAzureRepos(src, token) },
+  { id: 'github', label: 'GitHub', parse: parseGithubSource, fetch: (src, token) => fetchGithubRepos(src.owner, token) },
+];
+
+function detectRepoProvider(input) {
+  for (const p of REPO_PROVIDERS) {
+    const src = p.parse(input);
+    if (src) return { provider: p, src };
+  }
+  throw new Error('Formato no reconocido: escribe una organización/usuario de GitHub o una URL de Azure DevOps (https://dev.azure.com/org/proyecto).');
+}
+
+async function fetchRepos(input, token) {
+  const { provider, src } = detectRepoProvider(input);
+  return { provider: provider.id, providerLabel: provider.label, repos: await provider.fetch(src, token) };
+}
+
 // ── cURL (Herramientas → cURL) ──────────────────────────────────────────────
 // Se ejecuta el binario curl sin shell: el comando pegado se separa en argumentos aquí.
 
@@ -899,8 +996,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/github') {
       const body = await readBody(req);
-      const repos = await fetchGithubRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
-      return send(res, 200, { repos, urls: repos.map((r) => r.url) });
+      const out = await fetchRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
+      return send(res, 200, { ...out, urls: out.repos.map((r) => r.url) });
     }
 
     if (req.method === 'GET' && p === '/api/readme') {
@@ -1195,4 +1292,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

@@ -257,6 +257,8 @@ pre.log, div.log {
   opacity: 0; transform: translateY(6px); transition: opacity .2s, transform .2s; pointer-events: none;
 }
 .toast.show { opacity: 1; transform: none; }
+/* Como popover (top layer, encima de los diálogos): quitar el centrado y estilos por defecto del navegador */
+.toast[popover] { inset: auto 18px 18px auto; margin: 0; overflow: visible; max-width: min(560px, calc(100vw - 36px)); }
 
 /* ── Resumen de acciones en lote ── */
 .batch-bar { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 12px; border-radius: var(--radius-sm); font-size: 13px; background: color-mix(in srgb, var(--ok) 12%, var(--field-bg)); border: 1px solid color-mix(in srgb, var(--ok) 35%, transparent); box-shadow: var(--neu-in); }

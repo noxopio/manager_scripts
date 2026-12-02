@@ -26,7 +26,7 @@ function commands() {
     { id: 'git-checkout', label: 'Checkout a la rama del panel', group: 'Git', run: click('#sidebar [data-git=checkout]') },
     { id: 'git-newbranch', label: 'Nueva rama…', group: 'Git', run: click('#sidebar [data-git=newbranch]') },
     { id: 'list-edit', label: 'Editar lista', group: 'Lista', chord: 'l', run: click('#edit') },
-    { id: 'list-github', label: 'Importar de GitHub (con filtro)…', group: 'Lista', chord: 'i', run: () => import('./github-import.js').then((m) => m.openGithubImport()) },
+    { id: 'list-github', label: 'Importar repos de GitHub / Azure DevOps (con filtro)…', group: 'Lista', chord: 'i', run: () => import('./github-import.js').then((m) => m.openGithubImport()) },
     { id: 'list-browse', label: 'Buscar lista .txt…', group: 'Lista', chord: 'b', run: click('#browseBtn') },
     { id: 'repo-filter', label: 'Filtrar repos', group: 'Lista', keys: '/', run: () => { $('#repoFilter').focus(); $('#repoFilter').select(); } },
     { id: 'curl', label: 'cURL', group: 'Herramientas', chord: 'c', run: click('#curlBtn') },
