@@ -236,9 +236,17 @@ pre.log, div.log {
   filter: drop-shadow(1px 1px 0 var(--engrave-light)) drop-shadow(-1px -1px 0 var(--engrave-dark));
   transition: color .25s, filter .25s;
 }
-.list-tail:hover .list-art { color: var(--accent); filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 8px var(--accent-soft)); }
+/* La ilustración es un botón que abre los atajos de teclado: sin aspecto de botón, solo el grabado */
+.list-art-btn {
+  padding: 4px; border: 0; border-radius: var(--radius); background: none; box-shadow: none; cursor: pointer;
+  color: inherit; line-height: 0; transition: transform .12s;
+}
+.list-art-btn:hover, .list-art-btn:focus-visible { background: none; box-shadow: none; }
+.list-art-btn:focus-visible { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 4px; }
+.list-art-btn:active { transform: scale(.96); }
+.list-art-btn:hover .list-art, .list-art-btn:focus-visible .list-art { color: var(--accent); filter: drop-shadow(0 0 3px var(--accent)) drop-shadow(0 0 8px var(--accent-soft)); }
 .no-list-art .list-tail { display: none; }
-@media (prefers-reduced-motion: reduce) { .list-art { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .list-art, .list-art-btn { transition: none; } .list-art-btn:active { transform: none; } }
 .list > .empty-state { background: var(--field-bg); border-radius: var(--radius); box-shadow: var(--neu-in); }
 
 /* ── Toast ── */

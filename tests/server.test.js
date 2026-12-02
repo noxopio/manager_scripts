@@ -363,6 +363,51 @@ test('palette: filtro de comandos por palabras, sin tildes', async () => {
   assert.deepEqual(filterCommands(cmds, 'nada'), []);
 });
 
+test('palette: orden por relevancia y recientes', async () => {
+  const { rankCommands } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'log-search', label: 'Buscar en el log', group: 'Herramientas' },
+    { id: 'log:api', label: 'Ver log: api', group: 'Repos' },
+    { id: 'logo', label: 'Cambiar logotipo', group: 'Vista' },
+    { id: 'ps', label: 'Procesos Node', group: 'Herramientas' },
+  ];
+  const ids = (r) => r.map((c) => c.id);
+  // "log": al inicio de una palabra (Buscar en el log, Ver log) antes que dentro (logotipo empieza por "log" → prefijo de palabra también)
+  assert.deepEqual(ids(rankCommands(cmds, 'logo')), ['logo']);
+  assert.deepEqual(ids(rankCommands(cmds, 'proc')), ['ps']); // prefijo del texto
+  assert.deepEqual(ids(rankCommands(cmds, 'herramientas')), ['log-search', 'ps']); // solo en el grupo: se conserva el orden
+  assert.deepEqual(ids(rankCommands(cmds, 'node proc')), ['ps']); // todas las palabras, en cualquier orden
+  // Prefijo del texto gana a palabra interna
+  assert.deepEqual(ids(rankCommands([{ id: 'a', label: 'Ver cambios' }, { id: 'b', label: 'Cambiar rama' }], 'camb')), ['b', 'a']);
+  // Recientes suben con el mismo encaje
+  assert.deepEqual(ids(rankCommands(cmds, 'log', ['log:api'])), ['log:api', 'log-search', 'logo']);
+  assert.equal(rankCommands(cmds, '').length, 4);
+});
+
+test('palette: secciones con la caja vacía, @ para repos y categorías', async () => {
+  const { buildRows, parseQuery } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'run', label: 'Run en los marcados', group: 'Acciones' },
+    { id: 'git-push', label: 'Push', group: 'Git' },
+    { id: 'curl', label: 'cURL', group: 'Herramientas' },
+    { id: 'log:api-pagos', label: 'Ver log: api-pagos', group: 'Repos', hint: 'Pagos' },
+    { id: 'log:web', label: 'Ver log: web', group: 'Repos' },
+  ];
+  assert.deepEqual(parseQuery('  @api pagos'), { repoOnly: true, text: 'api pagos' });
+  assert.deepEqual(parseQuery('push'), { repoOnly: false, text: 'push' });
+  const shape = (rows) => rows.map((r) => (r.type === 'cmd' ? r.c.id : r.type === 'head' ? `head:${r.text}` : 'tip'));
+  // Vacía: Recientes primero (sin repetirse abajo), secciones y aviso de repos en lugar de listarlos
+  assert.deepEqual(shape(buildRows(cmds, '', { recent: ['curl', 'no-existe'] })),
+    ['head:Recientes', 'curl', 'head:Acciones', 'run', 'head:Git', 'git-push', 'tip']);
+  // @: solo repos; con texto, ordenados
+  assert.deepEqual(shape(buildRows(cmds, '@')), ['log:api-pagos', 'log:web']);
+  assert.deepEqual(shape(buildRows(cmds, '@pagos')), ['log:api-pagos']);
+  assert.deepEqual(shape(buildRows(cmds, 'pu')), ['git-push']); // al escribir, sin cabeceras
+  // Categoría
+  assert.deepEqual(shape(buildRows(cmds, '', { cat: 'Git' })), ['git-push']);
+  assert.deepEqual(shape(buildRows(cmds, 'ver', { cat: 'Repos' })), ['log:api-pagos', 'log:web']);
+});
+
 test('empty-art: personaje al azar sin repetir y frases suficientes', async () => {
   const { EMPTY_ARTS, pickEmptyArt, pickPhrase } = await import('../Manager_install/ui/js/empty-art.js');
   const ids = EMPTY_ARTS.map((a) => a.id);

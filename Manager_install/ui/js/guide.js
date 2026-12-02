@@ -34,8 +34,18 @@ $('.guide-tabs').addEventListener('keydown', (ev) => {
 
 // Abre la guía en una pestaña (o en la última usada; la primera vez, "Empezar")
 export function openGuide(tab) {
+  localStorage.setItem(SEEN_KEY, '1');
   showTab(tab || localStorage.getItem(TAB_KEY) || 'start');
   if (!dlg.open) dlg.showModal();
+}
+
+// Primera vez en este navegador: abre la guía en "Empezar" (una sola vez; luego queda en Herramientas → Guía).
+// No se abre encima de otro diálogo que ya esté abierto.
+const SEEN_KEY = 'mfs.guideSeen';
+export function openGuideFirstTime() {
+  if (localStorage.getItem(SEEN_KEY)) return;
+  if (document.querySelector('dialog[open]')) return;
+  openGuide('start');
 }
 $('#helpBtn').onclick = () => openGuide();
 $('#helpClose').onclick = () => dlg.close();
