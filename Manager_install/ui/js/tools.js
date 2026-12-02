@@ -48,12 +48,7 @@ $('#killNode').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-// Equivalente a "mfs help"
-$('#helpBtn').onclick = async () => {
-  $('#helpDialog').showModal();
-  try { $('#helpText').textContent = (await api('/api/readme')).content; } catch (e) { $('#helpText').textContent = e.message; }
-};
-$('#helpClose').onclick = () => $('#helpDialog').close();
+// "Guía" (equivalente a mfs help) está en guide.js
 
 // Codificador Base64 UTF-8, sin ejecutar comandos de shell ni enviar los datos al servidor.
 let codecOutputAvailable = false;

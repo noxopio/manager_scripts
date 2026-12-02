@@ -369,6 +369,8 @@ cd /proyectos/otro && mfs ui          # 4777 ocupado -> usa 4778 automáticament
 
 Los diagramas están en [`docs/`](docs/). Para verlos todos juntos, abre [`docs/diagramas.html`](docs/diagramas.html) en el navegador.
 
+Son la documentación **técnica** (arquitectura, procesos, seguridad). Para el usuario, el panel trae su propia **Guía** (Herramientas → Guía): primeros pasos, diagramas de uso y este README con índice y buscador. Sus diagramas están en `Manager_install/ui/js/guide-diagrams.js` y el README se renderiza con `Manager_install/ui/js/markdown.js`.
+
 ![Arquitectura de mfs](./docs/arquitectura.svg "Arquitectura de mfs")
 
 ![Flujo de una acción](./docs/flujo-accion.svg "Flujo de una acción")
