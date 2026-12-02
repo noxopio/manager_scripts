@@ -4,16 +4,6 @@ import { $, el, state } from './core.js';
 
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
-// "Importar de GitHub" vive dentro del editor de listas: se abre el editor y, cuando está abierto, el importador
-async function openGithubImport() {
-  if (!$('#editor').open) {
-    $('#edit').click();
-    for (let i = 0; i < 30 && !$('#editor').open; i++) await new Promise((r) => setTimeout(r, 100));
-    if (!$('#editor').open) return;
-  }
-  $('#ghImport').click();
-}
-
 // Comandos disponibles ahora mismo (se recalculan al abrir: dependen de los repos y de qué está visible)
 function commands() {
   const click = (sel) => () => document.querySelector(sel)?.click();
@@ -31,10 +21,12 @@ function commands() {
     { label: 'cURL', hint: 'Herramientas', run: click('#curlBtn') },
     { label: 'Base64 / Formatear JSON', hint: 'Herramientas', run: click('#codecBtn') },
     { label: 'Procesos Node', hint: 'Herramientas', run: click('#psBtn') },
-    { label: 'Ayuda (README)', hint: 'Herramientas', run: click('#helpBtn') },
+    { label: 'Guía: empezar', hint: 'Guía', run: () => import('./guide.js').then((m) => m.openGuide('start')) },
+    { label: 'Guía: diagramas', hint: 'Guía', run: () => import('./guide.js').then((m) => m.openGuide('diagrams')) },
+    { label: 'Guía: README completo', hint: 'Guía', run: () => import('./guide.js').then((m) => m.openGuide('readme')) },
     { label: 'Buscar lista .txt…', hint: 'Lista', run: click('#browseBtn') },
     { label: 'Editar lista', hint: 'Lista', run: click('#edit') },
-    { label: 'Importar de GitHub (con filtro)…', hint: 'Lista', run: openGithubImport },
+    { label: 'Importar de GitHub (con filtro)…', hint: 'Lista', run: () => import('./github-import.js').then((m) => m.openGithubImport()) },
     { label: 'Recargar estado', hint: 'Lista', run: click('#refresh') },
     { label: 'Filtrar repos', hint: '/', run: () => { $('#repoFilter').focus(); $('#repoFilter').select(); } },
     { label: 'Buscar en el log', hint: 'Log', run: () => { $('#logSearch').focus(); $('#logSearch').select(); } },

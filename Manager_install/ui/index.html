@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/curl.css">
 <link rel="stylesheet" href="css/sidebar.css">
 <link rel="stylesheet" href="css/idle.css">
+<link rel="stylesheet" href="css/guide.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
         <button id="psBtn" role="menuitem" title="Equivalente a mfs ps / mfs kill">Procesos Node</button>
         <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
         <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64">Base64</button>
-        <button id="helpBtn" role="menuitem" title="Equivalente a mfs help">Ayuda</button>
+        <button id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help)">Guía</button>
       </div>
     </details>
     <span class="sep"></span>
@@ -388,11 +389,32 @@
   </div>
 </dialog>
 
-<dialog id="helpDialog">
-  <div class="row dlg-head">
-    <strong>Ayuda · README</strong><button id="helpClose">Cerrar</button>
+<!-- Guía (equivale a mfs help): Empezar · Diagramas · README. Contenido en js/guide.js -->
+<dialog id="helpDialog" class="guide-dialog" aria-labelledby="guideTitle">
+  <div class="guide-head">
+    <strong id="guideTitle" class="guide-brand engraved">Guía</strong>
+    <div class="guide-tabs" role="tablist" aria-label="Secciones de la guía">
+      <button role="tab" id="guideTab-start" data-tab="start" aria-controls="guidePane-start" aria-selected="false" tabindex="-1">Empezar</button>
+      <button role="tab" id="guideTab-diagrams" data-tab="diagrams" aria-controls="guidePane-diagrams" aria-selected="false" tabindex="-1">Diagramas</button>
+      <button role="tab" id="guideTab-readme" data-tab="readme" aria-controls="guidePane-readme" aria-selected="false" tabindex="-1">README</button>
+    </div>
+    <button id="helpClose">Cerrar</button>
   </div>
-  <pre class="log" id="helpText"></pre>
+  <section class="guide-pane" role="tabpanel" id="guidePane-start" aria-labelledby="guideTab-start" hidden></section>
+  <section class="guide-pane guide-split" role="tabpanel" id="guidePane-diagrams" aria-labelledby="guideTab-diagrams" hidden>
+    <nav class="guide-side" id="guideDiagramNav" aria-label="Diagramas"></nav>
+    <div class="guide-main" id="guideDiagram"></div>
+  </section>
+  <section class="guide-pane guide-split" role="tabpanel" id="guidePane-readme" aria-labelledby="guideTab-readme" hidden>
+    <aside class="guide-side">
+      <div class="guide-search">
+        <input type="text" id="readmeSearch" placeholder="Buscar en el README" spellcheck="false" autocomplete="off" aria-label="Buscar en el README">
+        <span class="guide-hits" id="readmeHits" aria-live="polite"></span>
+      </div>
+      <nav class="guide-toc" id="readmeToc" aria-label="Índice del README"></nav>
+    </aside>
+    <article class="guide-main md-body" id="readmeBody" tabindex="-1"></article>
+  </section>
 </dialog>
 
 <dialog id="codecDialog" class="codec-dialog">
