@@ -112,6 +112,10 @@ export function buildRows(cmds, query, { cat = 'Todo', recent = [], limit = 60 }
   return rows;
 }
 
+// Abre la paleta desde otros módulos (la Guía) sin simular teclas
+let openFn = null;
+export function openPalette() { openFn?.(); }
+
 // ── Interfaz ──
 if (typeof document !== 'undefined' && $('#cmdPalette')) {
   const dlg = $('#cmdPalette'), input = $('#cmdInput'), list = $('#cmdList'), cats = $('#cmdCats');
@@ -175,6 +179,7 @@ if (typeof document !== 'undefined' && $('#cmdPalette')) {
     all = commands(); cat = 'Todo'; active = -1; input.value = '';
     paint(); dlg.showModal(); input.focus();
   }
+  openFn = open;
 
   input.addEventListener('input', () => { active = -1; paint(); });
   input.addEventListener('keydown', (ev) => {

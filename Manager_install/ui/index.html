@@ -29,7 +29,7 @@
         <button id="psBtn" role="menuitem" title="Equivalente a mfs ps / mfs kill">Procesos Node</button>
         <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
         <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64">Base64</button>
-        <button id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help)">Guía</button>
+        <button id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help) · Ctrl+K abre la paleta de comandos">Guía</button>
       </div>
     </details>
     <span class="sep"></span>
@@ -398,6 +398,8 @@
       <button role="tab" id="guideTab-diagrams" data-tab="diagrams" aria-controls="guidePane-diagrams" aria-selected="false" tabindex="-1">Diagramas</button>
       <button role="tab" id="guideTab-readme" data-tab="readme" aria-controls="guidePane-readme" aria-selected="false" tabindex="-1">README</button>
     </div>
+    <!-- Atajos a la vista en las tres pestañas (js/guide.js) -->
+    <div class="guide-keys" id="guideKeys" role="group" aria-label="Atajos de teclado"></div>
     <button id="helpClose">Cerrar</button>
   </div>
   <section class="guide-pane" role="tabpanel" id="guidePane-start" aria-labelledby="guideTab-start" hidden></section>

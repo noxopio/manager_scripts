@@ -62,8 +62,12 @@ const STEPS = [
   },
   {
     title: 'Prepara tu lista', text: 'listRep.txt dice qué repos gestionar: una URL por línea, un comando opcional detrás y ## Grupo para agruparlos en el panel.',
-    cmds: ['mfs list   # desde GitHub, con filtro por nombre'],
-    panel: [['Editar lista', () => $('#edit').click()], ['Importar de GitHub…', () => import('./github-import.js').then((m) => m.openGithubImport())]],
+    // Ejemplo real y público: la cuenta octocat de GitHub, quedándose con los repos que contienen "hello"
+    cmds: ['mfs list', '# Organización o usuario: octocat', '# Token: (vacío)', '# Contiene: hello   ·   No contiene: (vacío)'],
+    panel: [
+      ['Probar: octocat + hello', () => import('./github-import.js').then((m) => m.openGithubImport({ org: 'octocat', include: 'hello', exclude: '', load: true }))],
+      ['Editar lista', () => $('#edit').click()],
+    ],
     diagram: 'flow', readme: 'archivo-de-repositorios-listreptxt',
   },
   {
@@ -73,8 +77,8 @@ const STEPS = [
     diagram: 'flow', readme: 'ejemplos-de-uso',
   },
   {
-    title: 'Terminal o panel', text: 'Los dos usan la misma lógica. El panel añade logs en vivo, estado por repo, git y herramientas. Ctrl+K abre la paleta de comandos y ? los atajos.',
-    cmds: ['mfs ui   # desde la carpeta de tu lista'],
+    title: 'Terminal o panel', text: 'Los dos usan la misma lógica. El panel añade logs en vivo, estado por repo, git y herramientas.',
+    cmds: ['mfs ui                    # desde la carpeta de tu lista', 'mfs ui otra-lista.txt     # el panel con otra lista', 'mfs run otra-lista.txt    # lo mismo en la terminal (y pull, install…)'],
     diagram: 'both', readme: 'panel-web-local-mfs-ui',
   },
 ];
@@ -88,6 +92,9 @@ function copyBtn(text) {
   return b;
 }
 
+// Las URLs largas se parten tras cada "/" y no a mitad de palabra (<wbr> no añade nada al copiar)
+const breakable = (text) => text.split('/').flatMap((part, i) => (i ? ['/', el('wbr'), part] : [part]));
+
 function renderStart() {
   const pane = $('#guidePane-start');
   const cards = STEPS.map((s, i) => {
@@ -97,7 +104,7 @@ function renderStart() {
       el('div', { class: 'guide-step-body' },
         el('h3', {}, s.title),
         el('p', {}, s.text),
-        el('div', { class: 'guide-cmd' }, el('pre', {}, el('code', {}, code)), copyBtn(code.replace(/\s+#.*$/gm, ''))),
+        el('div', { class: 'guide-cmd' }, el('pre', {}, el('code', {}, ...breakable(code))), copyBtn(code.replace(/\s+#.*$/gm, ''))),
         el('div', { class: 'guide-links' },
           ...(s.panel || []).map(([label, fn]) => el('button', { class: 'sm primary', onclick: inPanel(fn) }, label)),
           el('button', { class: 'sm', onclick: () => showDiagram(s.diagram, true) }, 'Ver diagrama'),
@@ -106,6 +113,20 @@ function renderStart() {
   pane.replaceChildren(
     el('p', { class: 'guide-lead' }, 'mfs gestiona muchos repos y microfrontends a la vez desde una lista. Funciona en la terminal y, si quieres, desde este panel. Cuatro pasos para empezar:'),
     el('div', { class: 'guide-steps' }, ...cards));
+}
+
+// Atajos a la vista (y pulsables) junto a las pestañas: sin esto, Ctrl+K y compañía solo los encuentra
+// quien ya conoce la convención. "?" lleva a la tabla completa, "g + letra" incluido.
+const IS_MAC = /mac/i.test(navigator.userAgentData?.platform || navigator.platform || '');
+function renderKeys() {
+  const kbds = (...ks) => ks.map((k) => (k === '+' ? '+' : el('kbd', {}, k))); // "+" = teclas a la vez
+  const pill = (cls, keys, title, tip, onclick) => el('button', { type: 'button', class: `guide-key ${cls}`, title: tip, onclick },
+    el('span', { class: 'guide-key-k' }, ...keys), el('span', { class: 'guide-key-t' }, title));
+  $('#guideKeys').replaceChildren(
+    pill('main', kbds(IS_MAC ? '⌘' : 'Ctrl', '+', 'K'), 'Paleta', 'Paleta de comandos: todo el panel, buscando por nombre',
+      inPanel(() => import('./palette.js').then((m) => m.openPalette()))),
+    pill('', kbds('?'), 'Atajos', 'Todos los atajos de teclado, también los de "g + letra"', () => $('#keysHelp').showModal()),
+    pill('', kbds('/'), 'Filtrar', 'Filtrar la lista de repos', inPanel(() => { $('#repoFilter').focus(); $('#repoFilter').select(); })));
 }
 
 // ── Diagramas ──
@@ -218,5 +239,6 @@ $('#readmeSearch').addEventListener('keydown', (ev) => {
 });
 
 renderStart();
+renderKeys();
 renderDiagramNav();
 showDiagram(localStorage.getItem(DIAGRAM_KEY) || DIAGRAMS[0].id);

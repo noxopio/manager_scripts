@@ -80,7 +80,7 @@ fi
 # Función para solicitar el nombre de la organización
 get_org_name() {
     while true; do
-        log_info "Ingrese el nombre de la organización: " "no-prefix"
+        log_info "Ingrese la organización o el usuario de GitHub (ej: octocat): " "no-prefix"
         printf "\t[ORG_NAME]: "
         read ORG_NAME
         if [[ -n "$ORG_NAME" ]]; then
@@ -139,10 +139,20 @@ esac
 }
 
 
+# Organización o usuario (como el panel): si /orgs/<nombre> no existe, se usan los repos del usuario.
+# Va después de get_token: con token, también se ven las organizaciones privadas.
 show_org(){
-log_info "La organización es: $ORG_NAME"
-BASE_URL="https://api.github.com/orgs/$ORG_NAME/repos?per_page=100"
-URL="$BASE_URL"
+    log_info "La organización es: $ORG_NAME"
+    local headers=() code
+    [ -n "$TOKEN" ] && headers=(-H "Authorization: token $TOKEN")
+    code=$(curl "${headers[@]}" -s -o /dev/null -w '%{http_code}' "https://api.github.com/orgs/$ORG_NAME")
+    if [ "$code" = "404" ]; then
+        log_info "'$ORG_NAME' no es una organización: se usan los repos del usuario."
+        BASE_URL="https://api.github.com/users/$ORG_NAME/repos?per_page=100"
+    else
+        BASE_URL="https://api.github.com/orgs/$ORG_NAME/repos?per_page=100"
+    fi
+    URL="$BASE_URL"
 }
 
 # Filtro opcional por nombre del repo (igual que en el panel: "Importar de GitHub").
@@ -231,8 +241,8 @@ end_process() {
 main() {
     initialize_script
     message_empty_file
-    show_org
     get_token          # antes de descargar: antes se pedía después y el token nunca se usaba
+    show_org           # organización o usuario (necesita el token para orgs privadas)
     get_filters
     fetch_repositories
     sort -u listRep.txt -o listRep.txt
