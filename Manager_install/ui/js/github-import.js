@@ -128,6 +128,17 @@ $('#ghImport').onclick = () => {
   $('#ghDialog').showModal();
   (gh.repos.length ? $('#ghInclude') : $('#ghOrg')).focus();
 };
+// El importador vive dentro del editor de listas: abre el editor y, cuando está abierto, el importador
+// (lo usan la paleta Ctrl+K y la Guía)
+export async function openGithubImport() {
+  if (!$('#editor').open) {
+    $('#edit').click();
+    for (let i = 0; i < 30 && !$('#editor').open; i++) await new Promise((r) => setTimeout(r, 100));
+    if (!$('#editor').open) return;
+  }
+  $('#ghImport').click();
+}
+
 $('#ghLoad').onclick = load;
 $('#ghOrg').onkeydown = (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); load(); } };
 $('#ghOrg').oninput = () => { if (gh.repos.length) { gh.repos = []; render(); } }; // otra organización: hay que recargar

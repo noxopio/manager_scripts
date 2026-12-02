@@ -18,7 +18,7 @@ dialog[open] { animation: dlg-in .16s ease-out; }
 dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; }
 
 /* Áreas de contenido dentro de los diálogos: hundidas (el diálogo es el vidrio en relieve) */
-#commitRepos, #psList, #helpText, .fslist, .branch-preview { border: 1px solid transparent; box-shadow: var(--neu-in); }
+#commitRepos, #psList, .fslist, .branch-preview { border: 1px solid transparent; box-shadow: var(--neu-in); }
 
 /* Paleta de comandos (Ctrl+K): arriba, como en los editores */
 .cmd-palette { width: min(620px, 94vw); margin-top: 12vh; padding: 10px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
@@ -44,7 +44,6 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 
 /* Procesos / Ayuda */
 #psList { max-height: 50vh; min-height: 120px; border-radius: var(--radius-sm); }
-#helpText { max-height: 65vh; border-radius: var(--radius-sm); }
 .ps-row { display: flex; align-items: center; gap: 8px; white-space: pre; }
 .ps-row input:disabled + span { color: var(--muted); }
 

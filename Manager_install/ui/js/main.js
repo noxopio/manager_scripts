@@ -16,6 +16,7 @@ import './palette.js';
 import './splitter.js';
 import './shutdown.js';
 import './github-import.js';
+import './guide.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));
