@@ -15,6 +15,7 @@ import { clearLog } from './logview.js';
 import './palette.js';
 import './splitter.js';
 import './shutdown.js';
+import './github-import.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));

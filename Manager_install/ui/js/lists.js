@@ -17,23 +17,7 @@ export function rememberList(name) {
   localStorage.setItem('mfs.recentLists', JSON.stringify([name, ...recent].slice(0, 10)));
 }
 
-// Equivalente a "mfs list": importar de GitHub o plantilla
-$('#ghImport').onclick = async () => {
-  const org = $('#ghOrg').value.trim();
-  if (!org) return toast('Escribe la organización o usuario de GitHub');
-  if ($('#editorText').value.trim() && !(await ask({
-    title: 'Reemplazar contenido del editor',
-    message: 'La lista importada de GitHub reemplazará el contenido actual del editor.\nNo se guarda en disco hasta pulsar Guardar.',
-    okText: 'Importar',
-  }))) return;
-  $('#ghImport').disabled = true; $('#ghImport').textContent = 'Importando...';
-  try {
-    const { urls } = await api('/api/github', { method: 'POST', body: JSON.stringify({ org, token: $('#ghToken').value }) });
-    $('#editorText').value = urls.join('\n') + '\n';
-    toast(`${urls.length} repos importados. Revisa y pulsa Guardar.`);
-  } catch (e) { toast(e.message); }
-  finally { $('#ghImport').disabled = false; $('#ghImport').textContent = 'Importar de GitHub'; }
-};
+// Plantilla de ejemplo. "Importar de GitHub…" (equivalente a mfs list) está en github-import.js
 $('#tplBtn').onclick = async () => {
   if ($('#editorText').value.trim() && !(await ask({
     title: 'Reemplazar contenido del editor',
