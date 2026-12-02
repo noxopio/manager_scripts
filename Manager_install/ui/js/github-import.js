@@ -130,13 +130,19 @@ $('#ghImport').onclick = () => {
 };
 // El importador vive dentro del editor de listas: abre el editor y, cuando está abierto, el importador
 // (lo usan la paleta Ctrl+K y la Guía)
-export async function openGithubImport() {
+// Con valores iniciales opcionales (la Guía: { org: 'octocat', include: 'hello', load: true })
+export async function openGithubImport({ org, include, exclude, load: autoLoad = false } = {}) {
   if (!$('#editor').open) {
     $('#edit').click();
     for (let i = 0; i < 30 && !$('#editor').open; i++) await new Promise((r) => setTimeout(r, 100));
     if (!$('#editor').open) return;
   }
   $('#ghImport').click();
+  if (org != null && $('#ghOrg').value.trim() !== org) { $('#ghOrg').value = org; gh.repos = []; render(); }
+  if (include != null) $('#ghInclude').value = include;
+  if (exclude != null) $('#ghExclude').value = exclude;
+  if (autoLoad && !gh.repos.length) await load();
+  else render();
 }
 
 $('#ghLoad').onclick = load;
