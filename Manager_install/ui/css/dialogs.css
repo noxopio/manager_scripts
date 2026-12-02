@@ -17,18 +17,60 @@ dialog[open] { animation: dlg-in .16s ease-out; }
 
 dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Consolas, monospace; padding: 10px; }
 
+/* Áreas de contenido dentro de los diálogos: hundidas (el diálogo es el vidrio en relieve) */
+#commitRepos, #psList, .fslist, .branch-preview { border: 1px solid transparent; box-shadow: var(--neu-in); }
+
+/* Paleta de comandos (Ctrl+K): arriba, como en los editores */
+.cmd-palette { width: min(620px, 94vw); margin-top: 12vh; padding: 10px; border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+.cmd-palette #cmdInput { width: 100%; height: 42px; padding: 0 14px; font-size: 14px; border-radius: var(--radius); }
+.cmd-list { list-style: none; margin: 8px 0 0; padding: 4px; max-height: 50vh; overflow: auto; border-radius: var(--radius); background: var(--field-bg); box-shadow: var(--neu-in); }
+.cmd-item { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: var(--radius-sm); cursor: pointer; }
+.cmd-item.active { background: var(--accent-soft); color: var(--accent); box-shadow: var(--neu-in-sm); }
+.cmd-label { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cmd-hint { font-size: 11px; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; }
+.cmd-empty { padding: 12px; color: var(--muted); font-size: 12px; text-align: center; }
+/* Categorías (Tab / Shift+Tab): la activa en neón, como las pestañas de la Guía */
+.cmd-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.cmd-cat { padding: 3px 11px; font-size: 12px; border-radius: var(--radius-pill); background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
+.cmd-cat:hover { color: var(--text); background: var(--control-bg); }
+.cmd-cat[aria-pressed=true] { color: var(--accent); background: var(--field-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 12px var(--accent-soft); }
+/* Cabeceras de sección y aviso de repos */
+.cmd-head { padding: 10px 12px 4px; font-size: 10px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--muted); }
+.cmd-head:first-child { padding-top: 4px; }
+.cmd-tip { margin: 8px 6px 4px; padding: 8px 10px; font-size: 12px; color: var(--muted); border-radius: var(--radius-sm); border: 1px dashed var(--border); }
+.cmd-label mark { background: transparent; color: var(--accent); font-weight: 700; }
+.cmd-item.active .cmd-label mark { text-decoration: underline; text-underline-offset: 3px; }
+.cmd-keys { display: inline-flex; gap: 3px; }
+.cmd-keys kbd, .cmd-foot kbd { min-width: 18px; padding: 0 5px; font-size: 10.5px; line-height: 1.6; }
+.cmd-foot { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 8px; padding: 0 4px; font-size: 11px; color: var(--muted); }
+.cmd-foot span { display: inline-flex; align-items: center; gap: 3px; }
+/* "g …": esperando la segunda tecla de un atajo */
+.chord-badge {
+  position: fixed; right: 18px; bottom: 18px; z-index: 60; display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px;
+  font-size: 13px; color: var(--accent); border-radius: var(--radius-pill); background: var(--glass-bg-strong);
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: 0 0 16px var(--accent-soft), var(--glass-shadow);
+}
+.chord-badge[hidden] { display: none; }
+
+/* Ayuda de atajos de teclado */
+.keys-help { width: min(560px, 94vw); }
+.keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.keys-table th { text-align: left; padding: 12px 0 6px; font-size: 10.5px; letter-spacing: .25em; text-transform: uppercase; color: var(--muted); }
+.keys-table td { padding: 5px 8px 5px 0; vertical-align: top; }
+.keys-table td:first-child { white-space: nowrap; width: 1%; padding-right: 16px; }
+kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1.6 ui-monospace, Consolas, monospace; text-align: center; border-radius: 6px; background: var(--field-bg); box-shadow: var(--neu-out); border: 1px solid var(--control-border); }
+
 /* Commit */
 #commitMsg { height: 90px; }
 #commitRepos { max-height: 30vh; min-height: 60px; margin-top: 8px; border-radius: var(--radius-sm); }
 
 /* Procesos / Ayuda */
 #psList { max-height: 50vh; min-height: 120px; border-radius: var(--radius-sm); }
-#helpText { max-height: 65vh; border-radius: var(--radius-sm); }
 .ps-row { display: flex; align-items: center; gap: 8px; white-space: pre; }
 .ps-row input:disabled + span { color: var(--muted); }
 
 /* Explorador de listas */
-.fslist { border: 1px solid var(--control-border); border-radius: var(--radius-sm); height: 45vh; overflow: auto; background: var(--field-bg); padding: 4px; }
+.fslist { border-radius: var(--radius-sm); height: 45vh; overflow: auto; background: var(--field-bg); padding: 4px; }
 .fsitem { padding: 6px 10px; cursor: pointer; display: flex; gap: 8px; align-items: center; user-select: none; border-radius: 7px; }
 .fsitem > .icon { color: var(--muted); }
 .fsitem:hover { background: var(--control-bg-hover); }
@@ -36,6 +78,24 @@ dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Conso
 .fsitem.sel > .icon { color: inherit; }
 .fsitem .sub { color: var(--muted); font-size: 11px; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
 .fsitem.sel .sub { color: inherit; opacity: .8; }
+/* Importar de GitHub */
+.gh-dialog { width: min(760px, 95vw); }
+.gh-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+.gh-filters .branch-field { margin-top: 0; }
+.gh-filters .hint { display: inline; }
+.gh-opts { align-items: center; }
+.gh-count { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.gh-count strong { color: var(--accent); }
+.gh-list { height: 42vh; }
+.gh-row { cursor: default; }
+.gh-row input { flex: none; }
+.gh-row .gh-name { font-weight: 600; white-space: nowrap; }
+.gh-row .gh-desc { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.gh-row mark { background: var(--accent-soft); color: var(--accent); border-radius: 3px; padding: 0 1px; }
+.gh-row.off { opacity: .5; }
+.gh-tag { font-size: 10.5px; padding: 0 7px; border-radius: var(--radius-pill); background: var(--field-bg); color: var(--muted); box-shadow: var(--neu-in-sm); white-space: nowrap; }
+.gh-target { gap: 14px; margin-top: 8px; }
+@media (max-width: 640px) { .gh-filters { grid-template-columns: 1fr; } }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chips button { border-radius: var(--radius-pill); }
 
@@ -44,11 +104,82 @@ dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Conso
 #askMsg { margin: 8px 0 0; white-space: pre-wrap; word-break: break-word; font-family: inherit; font-size: 13px; line-height: 1.5; max-height: 50vh; overflow: auto; }
 #askInput { width: 100%; margin-top: 10px; }
 
+/* ── Tarjeta neón (misma estética que el aviso de inactividad): borde y halo en el color del tema ── */
+dialog.neon-card {
+  position: relative; overflow: hidden; text-align: center; padding: 26px 30px 20px;
+  background-color: color-mix(in srgb, var(--accent) 6%, var(--glass-bg-strong));
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: calc(var(--radius) + 6px);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 40px var(--accent-soft), 0 24px 60px rgba(0, 0, 0, .5), inset 0 1px 0 var(--glass-highlight);
+}
+dialog.neon-card::backdrop { background: color-mix(in srgb, var(--accent) 8%, rgba(5, 8, 14, .55)); }
+.neon-card > :not(.ask-bg) { position: relative; z-index: 1; }
+/* Título grabado con neón en los bordes */
+.neon-card .neon-title, .neon-card #askTitle {
+  display: block; font: italic 800 26px/1.1 var(--font-display); letter-spacing: .14em; text-transform: uppercase;
+  color: var(--engrave-fill); -webkit-text-stroke: 1px var(--accent);
+  text-shadow: 0 0 3px var(--accent), 0 0 10px var(--accent-soft), 0 0 24px var(--accent-soft);
+}
+
+/* Confirmación de cierre: icono de apagado grabado de fondo, con un pulso de neón muy suave */
+/* Sin título: el ⏻ arriba a la vista, mensaje y botones abajo */
+.shutdown-ask[open] { width: min(460px, 94vw); min-height: 320px; display: flex; flex-direction: column; }
+.ask-bg {
+  position: absolute; left: 50%; top: 38%; width: 170px; height: 170px; translate: -50% -50%;
+  z-index: 0; pointer-events: none; stroke-width: 2.4;
+  color: var(--engrave-fill);
+  filter: drop-shadow(2px 2px 0 var(--engrave-light)) drop-shadow(-2px -2px 0 var(--engrave-dark)) drop-shadow(0 0 14px var(--accent-soft));
+  animation: power-breathe 2.6s ease-in-out infinite;
+}
+@keyframes power-breathe {
+  0%, 100% { color: var(--engrave-fill); }
+  50% { color: color-mix(in srgb, var(--accent) 22%, var(--engrave-fill)); }
+}
+.shutdown-ask #askMsg {
+  margin-top: auto; padding: 10px 14px; text-align: center; border-radius: var(--radius);
+  background: color-mix(in srgb, var(--field-bg) 80%, transparent); box-shadow: var(--neu-in);
+}
+.shutdown-ask .dlg-foot { justify-content: center; margin-top: 16px; }
+
+/* Cuenta atrás: átomo dentro de un pozo hundido; órbitas grabadas con el trazo neón encima */
+.shutdown-dialog { width: min(440px, 94vw); }
+.atom-well {
+  position: relative; width: 236px; height: 236px; margin: 16px auto 12px; border-radius: 50%;
+  background: color-mix(in srgb, var(--field-bg) 85%, transparent); box-shadow: var(--neu-in), inset 0 0 30px var(--accent-soft);
+}
+.atom { display: block; width: 100%; height: 100%; overflow: visible; }
+.atom .orbit-groove { fill: none; stroke: var(--engrave-dark); stroke-width: 7; opacity: .55; }
+.atom .orbit { fill: none; stroke: var(--accent); stroke-width: 2; }
+.atom .electron { fill: color-mix(in srgb, var(--accent) 75%, #fff); }
+.atom .nucleus-halo { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.2; stroke-opacity: .6; }
+.atom .core-0 { stop-color: color-mix(in srgb, var(--accent) 35%, #fff); }
+.atom .core-1 { stop-color: var(--accent); }
+.atom .core-2 { stop-color: color-mix(in srgb, var(--accent) 70%, #000); }
+.atom-count {
+  position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none;
+  font: 800 34px/1 var(--font-display); font-variant-numeric: tabular-nums; color: var(--accent-text);
+  text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 40%, #fff);
+}
+/* Apagado: el átomo se detiene y pierde el neón */
+.shutdown-dialog.done .atom .orbit, .shutdown-dialog.done .atom .electron { opacity: .25; filter: none; }
+.shutdown-dialog.done .atom .nucleus-halo { opacity: .2; }
+.shutdown-dialog.done .atom-well { box-shadow: var(--neu-in); }
+.shutdown-msg { margin: 0; font-size: 13px; color: var(--muted); line-height: 1.5; white-space: pre-line; }
+/* Cierre con procesos que no confirmaron: núcleo y aviso en ámbar */
+.shutdown-dialog.warn .atom .nucleus { fill: var(--warn); }
+.shutdown-dialog.warn .atom-count { color: var(--accent-text); text-shadow: none; }
+.shutdown-dialog.warn .shutdown-msg { color: var(--warn); }
+@media (prefers-reduced-motion: reduce) { .ask-bg { animation: none; } }
+.shutdown-list { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 12.5px; text-align: left; max-height: 40vh; overflow: auto; }
+.shutdown-list li { display: flex; align-items: center; gap: 6px; }
+.shutdown-list .dot { background: var(--run, var(--muted)); animation: pulse 1.2s infinite; }
+.shutdown-list li.done { color: var(--muted); text-decoration: line-through; }
+.shutdown-list li.done .dot { background: var(--ok); animation: none; }
+
 /* Nueva rama */
 #newBranchDialog { width: min(660px, 95vw); }
 .branch-field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .branch-field input[type=text] { width: 100%; }
-.branch-preview { margin: 12px 0 0; padding: 10px; max-height: 32vh; overflow: auto; border: 1px solid var(--control-border); border-radius: var(--radius-sm); background: var(--field-bg); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+.branch-preview { margin: 12px 0 0; padding: 10px; max-height: 32vh; overflow: auto; border-radius: var(--radius-sm); background: var(--field-bg); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
 .branch-warning { color: var(--warn); }
 
 /* Base64 */

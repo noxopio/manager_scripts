@@ -288,11 +288,12 @@ mfs ui --port 5000 --no-open     # puerto fijo, sin abrir el navegador
 - **Lista**:
   - El campo acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas.
   - **📂 Buscar…** abre un explorador para navegar carpetas y unidades, buscar `.txt` por nombre en subcarpetas, usar o editar una lista, o crear una nueva.
-- **Editar lista**: editor integrado, importación de repos desde una organización o usuario de GitHub, y plantilla de ejemplo (equivale a `mfs list`).
+- **Editar lista**: editor integrado, importación de repos desde una organización o usuario de GitHub o desde un proyecto de Azure DevOps (URL + token PAT), y plantilla de ejemplo (equivale a `mfs list`).
 - **Token git**: token para repos privados, guardado solo en la memoria del panel mientras está abierto (nunca en disco).
 - **Procesos Node**: equivale a `mfs ps` / `mfs kill`. Indica cuáles son paneles mfs, y "Matar todos" no los cierra.
 - **Ayuda**: muestra el README.
-- **Base64**: codifica texto UTF-8, lo decodifica o lo formatea como JSON; la conversión ocurre en el navegador.
+- **Base64**: codifica texto UTF-8, lo decodifica o lo formatea como JSON; la conversión ocurre en el navegador. **Formatear JSON** indenta un JSON pegado directamente (por ejemplo, copiado de la consola), aunque venga escapado como texto o con texto alrededor.
+- **cURL**: ejecuta un comando `curl` pegado (bash, cmd, PowerShell o "Copiar como cURL" del navegador) y muestra código, tiempo, cabeceras y la respuesta, con el JSON como árbol plegable. No admite opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `--trace`, `-K`). Los últimos 10 comandos se guardan en el navegador, tokens incluidos; se pueden **exportar** a `.txt` (completos u ocultando credenciales) e **importar** desde un `.txt`.
 - Todas las confirmaciones usan diálogos propios del panel: Enter acepta y Esc cancela.
 
 ### Varios Paneles a la Vez
@@ -364,11 +365,25 @@ cd /proyectos/otro && mfs ui          # 4777 ocupado -> usa 4778 automáticament
 
 ----
 
+## Arquitectura
 
+Los diagramas están en [`docs/`](docs/). Para verlos todos juntos, abre [`docs/diagramas.html`](docs/diagramas.html) en el navegador.
 
->[!NOTE]Flujo de instalación 
+Son la documentación **técnica** (arquitectura, procesos, seguridad). Para el usuario, el panel trae su propia **Guía** (Herramientas → Guía): primeros pasos, diagramas de uso y este README con índice y buscador. Sus diagramas están en `Manager_install/ui/js/guide-diagrams.js` y el README se renderiza con `Manager_install/ui/js/markdown.js`.
+
+![Arquitectura de mfs](./docs/arquitectura.svg "Arquitectura de mfs")
+
+![Flujo de una acción](./docs/flujo-accion.svg "Flujo de una acción")
+
+Más detalle:
+- [Estados de un job del panel](docs/estados-job.svg)
+- [Árbol de procesos y parada](docs/procesos-parada.svg)
+- [Límites de seguridad del panel](docs/seguridad.svg)
+- [Secuencia de un run desde el panel](docs/secuencia-panel.svg)
+
+>[!NOTE]Flujo de instalación
 ><div align="center" >
 >
->![Diagrama del flujo de instalación](./bashFlujo.svg "Flujo de instalación")
+>![Instalación y actualización](./docs/instalacion.svg "Instalación y actualización")
 >
 ></div>

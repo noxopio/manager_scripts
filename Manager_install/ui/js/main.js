@@ -1,18 +1,29 @@
 // Punto de entrada: enlaza los eventos globales y arranca el panel.
 import { $, api, state, listName, loadCollapsed, saveCollapsed, saveRunCmd } from './core.js';
 import { icon } from './icons.js';
-import { loadRepos, render, runAction, stop, setGroupsBtn } from './repos.js';
+import { loadRepos, render, runAction, stop, setGroupsBtn, showLoader } from './repos.js';
 import './git.js';
-import { loadRunCmd, showTokenState } from './sidebar.js';
+import { loadRunCmd, showTokenState, renderMfsInfo } from './sidebar.js';
 import './tools.js';
+import './curl.js';
 import { loadLists, rememberList } from './lists.js';
 import { connectStream } from './stream.js';
+import { pickQuip } from './quips.js';
+import './idle.js';
+import './workday.js';
+import { clearLog } from './logview.js';
+import './palette.js';
+import './splitter.js';
+import './shutdown.js';
+import './github-import.js';
+import { openGuideFirstTime } from './guide.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));
 $('#sidebarToggle').append(icon('menu'));
 $('header [data-action=run]').prepend(icon('play'));
 $('#stopAll').prepend(icon('stop'));
+$('#shutdownBtn').append(icon('power'));
 setGroupsBtn(false);
 
 // ── Eventos ──
@@ -32,34 +43,24 @@ $('#toggleGroups').onclick = () => {
 };
 $('#list').addEventListener('change', loadRunCmd);
 $('#runCmd').addEventListener('change', saveRunCmd);
-$('#clearLog').onclick = () => { $('#log').textContent = ''; };
+$('#clearLog').onclick = clearLog;
 
-// Frase al azar en el tooltip del título 👾 (una por carga)
-const BRAND_QUIPS = [
-  'Ningún repo fue maltratado (casi)',
-  'Encodeado con lágrimas de dev',
-  'Push bajo su propia responsabilidad',
-  'Domando repos desde que git es git',
-  'Funciona en mi máquina™',
-  'node_modules: el agujero negro oficial',
-  'Hoy compila. Mañana, quién sabe',
-  'Commit temprano, commit a menudo, push con fe',
-  'Detener todo: el botón favorito de los viernes',
-  'Si no está en el .txt, no existe',
-  'Insert coin para hacer pull',
-];
-const brandQuip = BRAND_QUIPS[Math.floor(Math.random() * BRAND_QUIPS.length)];
-const brandTitle = (workDir) => brandQuip + (workDir ? '\nDirectorio de trabajo: ' + workDir : '');
+// Tooltip del 👾: frase según el estado del panel, nueva en cada hover (ver quips.js)
+let brandWorkDir = '';
+const brandTitle = () => pickQuip(state.repos) + (brandWorkDir ? '\nDirectorio de trabajo: ' + brandWorkDir : '');
+$('#brand').addEventListener('mouseenter', () => { $('#brand').title = brandTitle(); });
 
 (async function init() {
+  showLoader(); // taza de café hasta que lleguen los repos (antes se veía el panel en blanco)
   $('#branch').value = localStorage.getItem('mfs.branch') || '';
   $('#installCmd').value = localStorage.getItem('mfs.installCmd') || '';
   $('#brand').title = brandTitle();
   try {
     const info = await api('/api/info'); $('#workdir').textContent = info.workDir;
-    $('#brand').title = brandTitle(info.workDir);
+    brandWorkDir = info.workDir;
+    $('#brand').title = brandTitle();
     $('#list').title += '\nDirectorio de trabajo: ' + info.workDir;
-    $('#version').textContent = 'v' + info.version;
+    renderMfsInfo(info);
     showTokenState(info.hasToken);
     // "mfs ui otra/lista.txt" tiene prioridad; si no, la última lista usada
     $('#list').value = info.defaultList !== 'listRep.txt' ? info.defaultList : (localStorage.getItem('mfs.list') || 'listRep.txt');
@@ -68,4 +69,5 @@ const brandTitle = (workDir) => brandQuip + (workDir ? '\nDirectorio de trabajo:
   await loadLists();
   await loadRepos();
   connectStream();
+  openGuideFirstTime(); // después de cargar: la guía queda sobre el panel ya pintado
 })();

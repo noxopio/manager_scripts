@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  parseList, normalizePath, isInside, staticFile, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE,
+  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -37,6 +37,56 @@ test('parseList: nombre como git clone y sin credenciales en la URL', () => {
   assert.equal(r.name, 'mi-repo');
   assert.equal(r.url, 'https://dev.azure.com/org/proj/_git/mi-repo/');
   assert.equal(stripCreds('https://github.com/u/x.git'), 'https://github.com/u/x.git');
+});
+
+test('parseList: directiva "#> health:" bajo el repo', () => {
+  const [a, b, c] = parseList([
+    '#> health: /ignorada',              // sin repo anterior: se ignora
+    'https://github.com/u/api.git npm run dev',
+    '  #> health: /actuator/health  ',
+    'https://github.com/u/web.git',
+    '# comentario normal',
+    'https://github.com/u/otra.git',
+    '#> HEALTH: http://localhost:9000/ping',
+  ].join('\n'));
+  assert.equal(a.health, '/actuator/health');
+  assert.equal(a.command, 'npm run dev');
+  assert.equal(b.health, undefined);
+  assert.equal(c.health, 'http://localhost:9000/ping');
+});
+
+test('healthUrl: ruta relativa al puerto o URL completa', () => {
+  assert.equal(healthUrl('/health', 3000), 'http://localhost:3000/health');
+  assert.equal(healthUrl('health', 3000), 'http://localhost:3000/health');
+  assert.equal(healthUrl('https://api.dev/ping', null), 'https://api.dev/ping');
+  assert.equal(healthUrl('/health', null), null); // aún sin puerto
+  assert.equal(healthUrl(null, 3000), null);
+});
+
+test('resolveRepoDir: solo repos de la lista y dentro del directorio de trabajo', () => {
+  const wd = path.resolve('trabajo');
+  const repos = [{ name: 'api' }, { name: 'web' }];
+  assert.equal(resolveRepoDir('api', repos, wd), path.join(wd, 'api'));
+  assert.equal(resolveRepoDir('otro', repos, wd), null);          // no está en la lista
+  assert.equal(resolveRepoDir('../api', repos, wd), null);        // intento de salir
+  assert.equal(resolveRepoDir('..', [{ name: '..' }], wd), null);
+  assert.equal(resolveRepoDir('a/b', [{ name: 'a/b' }], wd), null);
+  assert.equal(resolveRepoDir('', repos, wd), null);
+});
+
+test('time: duraciones y texto de tiempo de la tarjeta', async () => {
+  const { fmtElapsed, elapsedText } = await import('../Manager_install/ui/js/time.js');
+  assert.equal(fmtElapsed(8000), '8 s');
+  assert.equal(fmtElapsed(3 * 60000 + 5000), '3 min');
+  assert.equal(fmtElapsed(72 * 60000), '1 h 12 min');
+  assert.equal(fmtElapsed(2 * 3600000), '2 h');
+  const t0 = Date.parse('2026-11-27T10:00:00Z');
+  const iso = (ms) => new Date(t0 + ms).toISOString();
+  assert.equal(elapsedText({ status: 'running', action: 'run', startedAt: iso(0) }, t0 + 72 * 60000), '⏱ arriba 1 h 12 min');
+  assert.equal(elapsedText({ status: 'running', action: 'pull', startedAt: iso(0) }, t0 + 25000), '⏱ 25 s');
+  assert.equal(elapsedText({ status: 'ok', action: 'pull', startedAt: iso(0), endedAt: iso(8000) }, t0 + 8000 + 180000), 'pull ok en 8 s · hace 3 min');
+  assert.equal(elapsedText({ status: 'error', action: 'install', startedAt: iso(0), endedAt: iso(41000) }, t0 + 41000), 'install con error en 41 s · hace 0 s');
+  assert.equal(elapsedText({ status: 'idle' }), '');
 });
 
 test('normalizePath: rutas relativas al directorio de trabajo', () => {
@@ -74,6 +124,20 @@ test('COMPILE_OK_RE / COMPILE_FAIL_RE', () => {
   assert.ok(!COMPILE_OK_RE.test('webpack 5.90.1 compiled with 2 errors in 900 ms'));
 });
 
+test('COMPILE_OK_RE / BUNDLER_RE: servidores Node sin empaquetador', () => {
+  assert.ok(COMPILE_OK_RE.test('[Nest] 1234  - LOG [NestApplication] Nest application successfully started +3ms'));
+  assert.ok(COMPILE_OK_RE.test(' ✓ Ready in 2.3s')); // Next
+  assert.ok(COMPILE_OK_RE.test('Server listening on port 3000'));
+  assert.ok(COMPILE_OK_RE.test('Listening on 8080'));
+  // Angular anuncia el puerto antes de terminar de compilar: no debe contar como listo
+  assert.ok(!COMPILE_OK_RE.test('** Angular Live Development Server is listening on localhost:4200 **'));
+  assert.ok(BUNDLER_RE.test('webpack 5.90.1 compiled successfully'));
+  assert.ok(BUNDLER_RE.test('Compiling...'));
+  assert.ok(BUNDLER_RE.test('  VITE v5.0.0  ready in 300 ms'));
+  assert.ok(!BUNDLER_RE.test('Server listening on port 3000'));
+  assert.ok(!BUNDLER_RE.test('$ mfs run  (api-mock)'));
+});
+
 test('staticFile: solo /css/*.css y /js/*.js dentro de ui/', () => {
   const root = path.resolve('ui-root');
   assert.deepEqual(staticFile('/js/main.js', root), { file: path.join(root, 'js', 'main.js'), type: 'text/javascript; charset=utf-8' });
@@ -84,4 +148,438 @@ test('staticFile: solo /css/*.css y /js/*.js dentro de ui/', () => {
   assert.equal(staticFile('/css/x.txt', root), null);
   assert.equal(staticFile('/server.js', root), null);
   assert.equal(staticFile('/js/sub/a.js', root), null);
+  assert.equal(staticFile('/assets/logo.svg', root), null); // el favicon se genera en js/favicon.js, no hay assets
+  assert.equal(staticFile('/css/logo.svg', root), null);
+});
+
+test('barcode: Code 128 B real de la versión', async () => {
+  const { CODE128, code128Values, code128B } = await import('../Manager_install/ui/js/barcode.js');
+  const sum = (p) => p.split('').reduce((a, b) => a + Number(b), 0);
+  assert.equal(CODE128.length, 107);
+  CODE128.slice(0, 106).forEach((p, i) => assert.equal(sum(p), 11, `patrón ${i}`));
+  assert.equal(sum(CODE128[106]), 13); // Stop
+  // Suma de comprobación calculada a mano con la fórmula del estándar:
+  // '8'=24 '.'=14 '1'=17 '6'=22 '.'=14 '0'=16 → 104 + 24·1 + 14·2 + 17·3 + 22·4 + 14·5 + 16·6 = 461 → 461 mod 103 = 49
+  assert.equal(code128Values('8.16.0').checksum, 49);
+  // 'PJJ123C': 104 + 48 + 42·2 + 42·3 + 17·4 + 18·5 + 19·6 + 35·7 = 879 → 879 mod 103 = 55
+  assert.equal(code128Values('PJJ123C').checksum, 55);
+  const w = code128B('8.16.0');
+  assert.equal(w.reduce((a, b) => a + b, 0), 11 * (1 + 6 + 1) + 13); // 101 módulos
+  assert.equal(w.length % 2, 1); // empieza y acaba en barra
+  // Decodificar las barras de vuelta (grupos de 6 anchos) → Start B, texto, checksum y Stop
+  const symbols = [];
+  for (let i = 0; i < w.length - 7; i += 6) symbols.push(CODE128.indexOf(w.slice(i, i + 6).join('')));
+  assert.deepEqual(symbols, [104, 24, 14, 17, 22, 14, 16, 49]);
+  assert.equal(w.slice(-7).join(''), CODE128[106]);
+  const decoded = symbols.slice(1, -1).map((v) => String.fromCharCode(v + 32)).join('');
+  assert.equal(decoded, '8.16.0');
+  assert.throws(() => code128B('ñ'), /no admite/);
+});
+
+test('favicon: hexágono con el color del tema y punto de aviso opcional', async () => {
+  const { faviconSvg } = await import('../Manager_install/ui/js/favicon.js');
+  const plain = faviconSvg('#b4a7f5', false);
+  assert.match(plain, /stroke="#b4a7f5"/);
+  assert.doesNotMatch(plain, /<circle/);
+  assert.doesNotMatch(plain, /<rect|white/); // sin fondo y sin líneas blancas: todo en el color del tema
+  const badge = faviconSvg('#3dff9e', true);
+  assert.match(badge, /stroke="#3dff9e"/);
+  assert.match(badge, /<circle[^>]+fill="#ff4d4f"/);
+  assert.match(faviconSvg('', false), /stroke="#78DC9B"/); // sin color: el verde del logo
+});
+
+test('parseCurl: bash multilínea, comillas y $\'…\' (Copiar como cURL de Chrome)', () => {
+  const { args } = parseCurl([
+    "curl 'https://api.example.com/items?a=1&b=2' \\",
+    "  -H 'accept: application/json' \\",
+    '  -H "Authorization: Bearer abc\\"x" \\',
+    "  --data-raw $'{\"name\":\"it\\'s\\n\"}'",
+  ].join('\n'));
+  assert.deepEqual(args, [
+    'https://api.example.com/items?a=1&b=2',
+    '-H', 'accept: application/json',
+    '-H', 'Authorization: Bearer abc"x',
+    '--data-raw', '{"name":"it\'s\n"}',
+  ]);
+});
+
+test('parseCurl: formato cmd de Chrome (^) y PowerShell (`)', () => {
+  const cmd = parseCurl('curl ^"https://x.dev/a^" ^\n  -H ^"accept: */*^" ^\n  --data-raw ^"^{\\^"k\\^":1^}^"');
+  assert.deepEqual(cmd.args, ['https://x.dev/a', '-H', 'accept: */*', '--data-raw', '{"k":1}']);
+  const ps = parseCurl('curl.exe https://x.dev `\n -X POST');
+  assert.deepEqual(ps.args, ['https://x.dev', '-X', 'POST']);
+});
+
+test('parseCurl: opciones cortas agrupadas, descartadas y bloqueadas', () => {
+  assert.deepEqual(parseCurl('curl -sSLk -XPOST -w "%{http_code}" -i https://x.dev').args, ['-Lk', '-X', 'POST', 'https://x.dev']);
+  assert.deepEqual(parseCurl('curl --silent --write-out=x --max-time 5 https://x.dev').args, ['--max-time', '5', 'https://x.dev']);
+  assert.equal(parseCurl('curl -m 5 https://x.dev').timeoutMs, 7000);
+  assert.throws(() => parseCurl('curl -o salida.json https://x.dev'), /-o no se admite/);
+  assert.throws(() => parseCurl('curl -sO https://x.dev/f.zip'), /-O no se admite/);
+  assert.throws(() => parseCurl('curl --output=f https://x.dev'), /--output no se admite/);
+  assert.throws(() => parseCurl('curl -H "x: 1"'), /URL/);
+  assert.throws(() => parseCurl("curl 'https://x.dev"), /comillas/);
+  assert.throws(() => parseCurl('  '), /Pega/);
+});
+
+test('readInstallDate: lee la fecha que escribe el instalador', () => {
+  assert.equal(readInstallDate('#!/bin/bash\n# Fecha de creación: 2025-02-27\n# Fecha de instalación: 2026-11-27 10:42:05\n# resto'), '2026-11-27 10:42:05');
+  assert.equal(readInstallDate('#!/bin/bash\n# sin instalar (repo de origen)\n'), null);
+  assert.equal(readInstallDate(''), null);
+});
+
+// Módulo del navegador (ES module): Node 22 lo carga con import() aunque sea .js
+const curlHistory = () => import('../Manager_install/ui/js/curl-history.js');
+
+test('curl-history: exportar e importar conserva los comandos', async () => {
+  const { formatHistory, parseHistoryText } = await curlHistory();
+  const cmds = [
+    "curl 'https://a.dev/x' \\\n  -H 'accept: application/json'",
+    "curl -X POST https://b.dev --data-raw $'{\\n\\n  \"k\": 1\\n}'",
+    "curl https://c.dev -d 'linea1\n\nlinea3'", // línea en blanco dentro del comando
+  ];
+  const txt = formatHistory(cmds, { version: '8.6.0', date: '2026-11-27 10:42' });
+  assert.match(txt, /^# Historial cURL · mfs 8\.6\.0 · exportado 2026-11-27 10:42/);
+  assert.match(txt, /# ── curl 3 ──/);
+  assert.deepEqual(parseHistoryText(txt), cmds);
+  assert.deepEqual(parseHistoryText(txt.replace(/\n/g, '\r\n')), cmds.map((c) => c.replace(/\n/g, '\n')));
+});
+
+test('curl-history: .txt escrito a mano, sin separadores', async () => {
+  const { parseHistoryText } = await curlHistory();
+  const txt = '﻿# mis curls\n\ncurl https://a.dev\n\n# login\ncurl -X POST https://b.dev \\\n  -d x=1\n\nesto no es un curl\n\ncurl https://a.dev\n';
+  assert.deepEqual(parseHistoryText(txt), ['curl https://a.dev', 'curl -X POST https://b.dev \\\n  -d x=1']);
+  assert.deepEqual(parseHistoryText(''), []);
+});
+
+test('curl-history: redactCurl oculta credenciales y deja lo demás', async () => {
+  const { redactCurl } = await curlHistory();
+  assert.equal(redactCurl("curl https://a.dev -H 'Authorization: Bearer abc.def' -H 'accept: application/json'"),
+    "curl https://a.dev -H 'Authorization: ***' -H 'accept: application/json'");
+  assert.equal(redactCurl('curl https://a.dev -H "cookie: a=b; c=d"'), 'curl https://a.dev -H "cookie: ***"');
+  assert.equal(redactCurl('curl -u user:pass https://a.dev'), 'curl -u *** https://a.dev');
+  assert.equal(redactCurl("curl --cookie='s=1' --user-agent 'x' https://a.dev"), "curl --cookie='***' --user-agent 'x' https://a.dev");
+  assert.equal(redactCurl('curl ^"https://a.dev^" -H ^"X-Api-Key: k1^" -b ^"s=1^"'), 'curl ^"https://a.dev^" -H ^"X-Api-Key: ***^" -b ^"***^"');
+  assert.equal(redactCurl('curl https://a.dev?token=abc'), 'curl https://a.dev?token=abc'); // la URL no se toca
+});
+
+test('quips: la frase del 👾 depende del estado del panel', async () => {
+  const { pickQuip, RANDOM_QUIPS } = await import('../Manager_install/ui/js/quips.js');
+  const r = (o) => ({ status: 'idle', cloned: true, changes: 0, locked: false, ...o });
+  // rand fijo 0.3: no cae en la frase al azar (≥ 0.25) y elige la frase 0 de las categorías de 3 y la 1 de las de 4
+  const at = (v) => () => v;
+  assert.equal(pickQuip([], at(0.5)), 'Sin repos a la vista. ¿Editar lista?');
+  // Prioridad: bloqueado gana a cambios sin commit; error gana a en ejecución
+  assert.equal(pickQuip([r({ locked: true, changes: 2 })], at(0.3)), '1 repo con index.lock. Git está en huelga');
+  assert.equal(pickQuip([r({ status: 'error' }), r({ status: 'running' })], at(0.3)), '1 error. Respira, lee el log, vuelve a intentar');
+  assert.equal(pickQuip([r({ status: 'running' }), r({ status: 'running' }), r({ status: 'stopping' })], at(0.3)), '3 procesos corriendo: el ventilador lo sabe');
+  assert.equal(pickQuip([r({ status: 'running' })], at(0.3)), '1 proceso corriendo: el ventilador lo sabe'); // singular
+  assert.equal(pickQuip([r({ changes: 4 }), r({ changes: 1 })], at(0.6)), '2 repos piden un commit con buen mensaje');
+  assert.equal(pickQuip([r({ cloned: false })], at(0.3)), '1 repo esperando su primer pull');
+  assert.equal(pickQuip([r(), r()], at(0.3)), 'Working tree clean. Disfruta el momento');
+  // Por debajo de 0.25: frase al azar aunque haya categoría
+  assert.equal(pickQuip([r({ status: 'running' })], at(0)), RANDOM_QUIPS[0]);
+});
+
+test('idle: aviso de inactividad tras N minutos', async () => {
+  const { isIdle } = await import('../Manager_install/ui/js/idle.js');
+  const t0 = 1_000_000;
+  assert.equal(isIdle(t0, t0 + 10 * 3600000, 0), false); // desactivado
+  assert.equal(isIdle(t0, t0 + 30 * 60000 - 1000, 30), false); // 29:59
+  assert.equal(isIdle(t0, t0 + 30 * 60000, 30), true); // 30:00
+  assert.equal(isIdle(t0, t0 + 3000, 0.05), true); // 0.05 min = 3 s
+  assert.equal(isIdle(t0, t0 + 2999, 0.05), false);
+});
+
+test('idle: los mensajes rotan sin repetir el anterior', async () => {
+  const { pickIdleMessage, IDLE_MESSAGES } = await import('../Manager_install/ui/js/idle.js');
+  const n = IDLE_MESSAGES.length;
+  for (const m of IDLE_MESSAGES) for (const k of ['l1', 'big', 'l2', 'l3']) assert.ok(m[k] && m[k].trim(), `falta ${k}`);
+  assert.notEqual(pickIdleMessage(0, () => 0), 0);
+  for (let prev = -1; prev < n; prev++) {
+    for (const r of [0, 0.25, 0.5, 0.75, 0.9999]) {
+      const i = pickIdleMessage(prev, () => r);
+      assert.ok(i >= 0 && i < n, `fuera de rango: ${i}`);
+      assert.notEqual(i, prev);
+    }
+  }
+  assert.equal(pickIdleMessage(0, () => 0.5, 1), 0); // un solo mensaje: siempre ese
+});
+
+test('workday: estado y avance de la jornada', async () => {
+  const { workProgress, fmtRemaining } = await import('../Manager_install/ui/js/workday.js');
+  const at = (h, m = 0) => new Date(2026, 10, 27, h, m);
+  assert.equal(workProgress(at(13), '09:00', 0).state, 'off');
+  assert.equal(workProgress(at(8), '09:00', 8).state, 'before');
+  const mid = workProgress(at(13), '09:00', 8);
+  assert.equal(mid.state, 'during');
+  assert.equal(mid.progress, 0.5);
+  assert.equal(fmtRemaining(mid.remainingMs), '4 h 00 min');
+  assert.equal(workProgress(at(17, 30), '09:00', 8).state, 'after');
+  // Turno nocturno: 22:00 + 8 h, a las 02:00 del día siguiente va por la mitad
+  const night = workProgress(at(2), '22:00', 8);
+  assert.equal(night.state, 'during');
+  assert.equal(night.progress, 0.5);
+  assert.equal(workProgress(at(21), '22:00', 8).state, 'before');
+  assert.equal(fmtRemaining(45 * 60000), '45 min');
+});
+
+test('logview: color de las líneas del log', async () => {
+  const { lineClass: cls } = await import('../Manager_install/ui/js/logview.js');
+  assert.equal(cls('[ERROR] No se pudo clonar'), 'err');
+  assert.equal(cls('npm ERR! code ENOENT'), 'err');
+  assert.equal(cls('TypeError: Exception in thread'), 'err');
+  assert.equal(cls('fatal: not a git repository'), 'err');
+  assert.equal(cls('webpack compiled with 2 errors'), 'err');
+  assert.equal(cls('[WARNING] Rama inexistente'), 'warn');
+  assert.equal(cls('WARN deprecated package'), 'warn');
+  assert.equal(cls('Found 0 errors. Watching for file changes.'), '');
+  assert.equal(cls('[INFO] Procesando app'), '');
+});
+
+test('notify: qué cambios de estado generan aviso', async () => {
+  const { notifyKind } = await import('../Manager_install/ui/js/notify.js');
+  const run = (compile) => ({ status: 'running', action: 'run', compile });
+  assert.equal(notifyKind(run('compiling'), run('ready')), 'ready');
+  assert.equal(notifyKind(run('ready'), run('ready')), null); // sin repetir
+  assert.equal(notifyKind(run('compiling'), run('failed')), 'failed');
+  assert.equal(notifyKind({ status: 'running', action: 'pull' }, { status: 'ok', action: 'pull' }), 'ok');
+  assert.equal(notifyKind({ status: 'running', action: 'install' }, { status: 'error', action: 'install' }), 'error');
+  assert.equal(notifyKind({ status: 'stopping', action: 'run' }, { status: 'stopped', action: 'run' }), null); // detener no avisa
+  assert.equal(notifyKind({ status: 'idle' }, { status: 'running', action: 'pull' }), null);
+});
+
+test('palette: filtro de comandos por palabras, sin tildes', async () => {
+  const { filterCommands } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { label: 'Run en los marcados', hint: 'Acción' },
+    { label: 'Nueva rama…', hint: 'Git' },
+    { label: 'Ver log: api-pagos', hint: 'APIs' },
+  ];
+  assert.deepEqual(filterCommands(cmds, '').length, 3);
+  assert.deepEqual(filterCommands(cmds, 'accion').map((c) => c.label), ['Run en los marcados']);
+  assert.deepEqual(filterCommands(cmds, 'git rama').map((c) => c.label), ['Nueva rama…']);
+  assert.deepEqual(filterCommands(cmds, 'LOG pagos').map((c) => c.label), ['Ver log: api-pagos']);
+  assert.deepEqual(filterCommands(cmds, 'nada'), []);
+});
+
+test('palette: orden por relevancia y recientes', async () => {
+  const { rankCommands } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'log-search', label: 'Buscar en el log', group: 'Herramientas' },
+    { id: 'log:api', label: 'Ver log: api', group: 'Repos' },
+    { id: 'logo', label: 'Cambiar logotipo', group: 'Vista' },
+    { id: 'ps', label: 'Procesos Node', group: 'Herramientas' },
+  ];
+  const ids = (r) => r.map((c) => c.id);
+  // "log": al inicio de una palabra (Buscar en el log, Ver log) antes que dentro (logotipo empieza por "log" → prefijo de palabra también)
+  assert.deepEqual(ids(rankCommands(cmds, 'logo')), ['logo']);
+  assert.deepEqual(ids(rankCommands(cmds, 'proc')), ['ps']); // prefijo del texto
+  assert.deepEqual(ids(rankCommands(cmds, 'herramientas')), ['log-search', 'ps']); // solo en el grupo: se conserva el orden
+  assert.deepEqual(ids(rankCommands(cmds, 'node proc')), ['ps']); // todas las palabras, en cualquier orden
+  // Prefijo del texto gana a palabra interna
+  assert.deepEqual(ids(rankCommands([{ id: 'a', label: 'Ver cambios' }, { id: 'b', label: 'Cambiar rama' }], 'camb')), ['b', 'a']);
+  // Recientes suben con el mismo encaje
+  assert.deepEqual(ids(rankCommands(cmds, 'log', ['log:api'])), ['log:api', 'log-search', 'logo']);
+  assert.equal(rankCommands(cmds, '').length, 4);
+});
+
+test('palette: secciones con la caja vacía, @ para repos y categorías', async () => {
+  const { buildRows, parseQuery } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'run', label: 'Run en los marcados', group: 'Acciones' },
+    { id: 'git-push', label: 'Push', group: 'Git' },
+    { id: 'curl', label: 'cURL', group: 'Herramientas' },
+    { id: 'log:api-pagos', label: 'Ver log: api-pagos', group: 'Repos', hint: 'Pagos' },
+    { id: 'log:web', label: 'Ver log: web', group: 'Repos' },
+  ];
+  assert.deepEqual(parseQuery('  @api pagos'), { repoOnly: true, text: 'api pagos' });
+  assert.deepEqual(parseQuery('push'), { repoOnly: false, text: 'push' });
+  const shape = (rows) => rows.map((r) => (r.type === 'cmd' ? r.c.id : r.type === 'head' ? `head:${r.text}` : 'tip'));
+  // Vacía: Recientes primero (sin repetirse abajo), secciones y aviso de repos en lugar de listarlos
+  assert.deepEqual(shape(buildRows(cmds, '', { recent: ['curl', 'no-existe'] })),
+    ['head:Recientes', 'curl', 'head:Acciones', 'run', 'head:Git', 'git-push', 'tip']);
+  // @: solo repos; con texto, ordenados
+  assert.deepEqual(shape(buildRows(cmds, '@')), ['log:api-pagos', 'log:web']);
+  assert.deepEqual(shape(buildRows(cmds, '@pagos')), ['log:api-pagos']);
+  assert.deepEqual(shape(buildRows(cmds, 'pu')), ['git-push']); // al escribir, sin cabeceras
+  // Categoría
+  assert.deepEqual(shape(buildRows(cmds, '', { cat: 'Git' })), ['git-push']);
+  assert.deepEqual(shape(buildRows(cmds, 'ver', { cat: 'Repos' })), ['log:api-pagos', 'log:web']);
+});
+
+test('empty-art: personaje al azar sin repetir y frases suficientes', async () => {
+  const { EMPTY_ARTS, pickEmptyArt, pickPhrase } = await import('../Manager_install/ui/js/empty-art.js');
+  const ids = EMPTY_ARTS.map((a) => a.id);
+  assert.deepEqual(ids, ['pulpo', 'gato', 'astronauta', 'terminal']);
+  for (const a of EMPTY_ARTS) assert.ok(a.phrases.length >= 3, `${a.id}: pocas frases`);
+  for (const prev of [null, ...ids]) {
+    for (const r of [0, 0.3, 0.6, 0.9999]) {
+      const id = pickEmptyArt(prev, () => r);
+      assert.ok(ids.includes(id)); assert.notEqual(id, prev);
+    }
+  }
+  assert.ok(EMPTY_ARTS[1].phrases.includes(pickPhrase('gato', () => 0.5)));
+});
+
+test('list-art: ilustración del final de la lista al azar sin repetir la anterior', async () => {
+  const { LIST_ARTS, pickListArt } = await import('../Manager_install/ui/js/list-art.js');
+  assert.deepEqual(LIST_ARTS, ['audifonos', 'auriculares', 'cerebro']);
+  for (const prev of [null, ...LIST_ARTS]) {
+    for (const r of [0, 0.5, 0.9999]) {
+      const id = pickListArt(prev, () => r);
+      assert.ok(LIST_ARTS.includes(id)); assert.notEqual(id, prev);
+    }
+  }
+});
+
+// Importar de GitHub: filtro por nombre (repo-filter.js)
+const ghRepos = [
+  { url: 'https://github.com/o/api-pagos', name: 'api-pagos' },
+  { url: 'https://github.com/o/api-pagos-test', name: 'api-pagos-test' },
+  { url: 'https://github.com/o/core-Gestión', name: 'core-Gestión' },
+  { url: 'https://github.com/o/web-front', name: 'web-front', fork: true },
+  { url: 'https://github.com/o/api-legacy', name: 'api-legacy', archived: true },
+];
+const names = (rs) => rs.map((r) => r.name);
+
+test('repo-filter: contiene / no contiene, sin tildes ni mayúsculas', async () => {
+  const { filterRepos } = await import('../Manager_install/ui/js/repo-filter.js');
+  // Sin filtro: todos menos los archivados (ocultos por defecto)
+  assert.deepEqual(names(filterRepos(ghRepos)), ['api-pagos', 'api-pagos-test', 'core-Gestión', 'web-front']);
+  assert.equal(filterRepos(ghRepos, { skipArchived: false }).length, 5);
+  // Contiene: basta una palabra (OR), separadas por comas o espacios
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'pagos, gestion' })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'CORE' })), ['core-Gestión']);
+  // No contiene: descarta si coincide cualquiera, y gana sobre "contiene"
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api', exclude: 'test' })), ['api-pagos']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: 'api web' })), ['core-Gestión']);
+  // Forks
+  assert.deepEqual(names(filterRepos(ghRepos, { skipForks: true })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(filterRepos(ghRepos, { include: 'nada' }), []);
+});
+
+test('repo-filter: comodín *', async () => {
+  const { filterRepos, termMatches } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api-*' })), ['api-pagos', 'api-pagos-test']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: '*-test' })), ['api-pagos', 'core-Gestión', 'web-front']);
+  assert.equal(termMatches('*pag*', 'api-pagos'), true);
+  assert.equal(termMatches('pagos*', 'api-pagos'), false); // con comodín el patrón es completo
+  assert.equal(termMatches('a.i*', 'api-x'), false); // el punto es literal, no "cualquier carácter"
+});
+
+test('repo-filter: añadir a la lista sin duplicar y con grupo', async () => {
+  const { appendToList, urlKey } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.equal(urlKey('https://github.com/O/r.git npm run dev #NEW'), 'https://github.com/o/r');
+  const list = '## Grupo A\nhttps://github.com/o/a.git\nhttps://github.com/o/b #EXCLUDE';
+  const r = appendToList(list, ['https://github.com/o/a', 'https://github.com/o/b', 'https://github.com/o/c', 'https://github.com/o/c'], 'Pagos');
+  assert.equal(r.added, 1);
+  assert.equal(r.skipped, 3);
+  assert.equal(r.text, list + '\n\n## Pagos\nhttps://github.com/o/c\n');
+  // Nada nuevo: el texto no cambia
+  assert.deepEqual(appendToList(list, ['https://github.com/o/a/']), { text: list, added: 0, skipped: 1 });
+  // Lista vacía y "## " ya escrito en el grupo
+  assert.equal(appendToList('', ['https://github.com/o/x'], '## X').text, '## X\nhttps://github.com/o/x\n');
+});
+
+test('repo-filter: antigüedad del último push', async () => {
+  const { fmtAgo } = await import('../Manager_install/ui/js/repo-filter.js');
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  assert.equal(fmtAgo(ago(0.2), now), 'hoy');
+  assert.equal(fmtAgo(ago(1), now), 'ayer');
+  assert.equal(fmtAgo(ago(5), now), 'hace 5 días');
+  assert.equal(fmtAgo(ago(45), now), 'hace 1 mes');
+  assert.equal(fmtAgo(ago(400), now), 'hace 1 año');
+  assert.equal(fmtAgo(null, now), '');
+});
+
+// Guía: markdown.js (README renderizado) y guide-diagrams.js
+test('markdown: escapa el HTML del .md y solo enlaza http(s) y anclas', async () => {
+  const { renderMarkdown, inline } = await import('../Manager_install/ui/js/markdown.js');
+  const { html } = renderMarkdown('Hola <script>alert(1)</script> <img src=x onerror=alert(1)>');
+  assert.ok(!html.includes('<script') && !html.includes('<img'));
+  assert.match(html, /&lt;script&gt;/);
+  assert.equal(inline('[web](https://a.dev) [ir](#requisitos) [archivo](VERSION) [js](javascript:alert(1))'),
+    '<a href="https://a.dev" target="_blank" rel="noopener noreferrer">web</a> <a href="#requisitos" data-anchor="requisitos">ir</a> archivo js');
+  assert.equal(inline('`**no**` **sí** *cursiva* `a*b*c`'), '<code>**no**</code> <strong>sí</strong> <em>cursiva</em> <code>a*b*c</code>');
+});
+
+test('markdown: títulos con id e índice, listas, código, tablas y avisos', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = [
+    '# Título', '## Archivo de Repositorios (`listRep.txt`)', '### Instalación', '## Instalación',
+    '1. **Uno**:', '   - a', '   - b', '', '2. Dos:', '   ```bash', '   chmod +x *.sh', '   ```',
+    '', '| Comando | Descripción |', '|---|---|', '| `mfs pull` | Clona |',
+    '', '>[!WARNING]', '> Cuidado con `mfs kill`.', '', '>[!TIP] Notas', '- suelta',
+  ].join('\n');
+  const { html, toc } = renderMarkdown(md);
+  assert.deepEqual(toc.map((t) => t.id), ['archivo-de-repositorios-listreptxt', 'instalacion', 'instalacion-1']);
+  assert.equal((html.match(/<ol>/g) || []).length, 1); // "1." y "2." separados por una línea en blanco: una sola lista
+  assert.match(html, /<li><strong>Uno<\/strong>:\n<ul><li>a<\/li><li>b<\/li><\/ul><\/li>/);
+  assert.match(html, /<pre class="md-code" data-lang="bash"><code>chmod \+x \*\.sh<\/code><\/pre>/);
+  assert.match(html, /<td><code>mfs pull<\/code><\/td><td>Clona<\/td>/);
+  assert.match(html, /<div class="md-alert md-warning"><p class="md-alert-title">Atención<\/p><p>Cuidado con <code>mfs kill<\/code>\.<\/p><\/div>/);
+  assert.match(html, /md-tip"><p class="md-alert-title">Notas<\/p><\/div>\n<ul><li>suelta<\/li><\/ul>/);
+});
+
+test('markdown: el readme.md real se renderiza entero', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = require('node:fs').readFileSync(path.join(__dirname, '../Manager_install/readme.md'), 'utf8');
+  const { html, toc } = renderMarkdown(md);
+  let inFence = false; // los "## Grupo" del ejemplo de lista van dentro de un bloque de código: no son títulos
+  const h2 = md.split('\n').filter((l) => { if (/^\s*```/.test(l)) inFence = !inFence; return !inFence && /^## /.test(l); }).length;
+  assert.equal(toc.filter((t) => t.level === 2).length, h2);
+  assert.ok(!/^&gt;/m.test(html), 'quedó una cita sin procesar');
+  assert.ok(!/```/.test(html), 'quedó un bloque de código sin procesar');
+  // Los enlaces de "Ver en README" de la guía apuntan a títulos que existen
+  for (const id of ['instalacion-de-la-herramienta', 'archivo-de-repositorios-listreptxt', 'ejemplos-de-uso', 'panel-web-local-mfs-ui']) {
+    assert.ok(html.includes(`id="${id}"`), `falta el título ${id}`);
+  }
+});
+
+test('guide-diagrams: SVG accesibles y sin texto sin escapar', async () => {
+  const { DIAGRAMS } = await import('../Manager_install/ui/js/guide-diagrams.js');
+  assert.deepEqual(DIAGRAMS.map((d) => d.id), ['install', 'flow', 'both', 'states']);
+  for (const d of DIAGRAMS) {
+    const s = d.svg();
+    assert.match(s, /^<svg class="gd" viewBox="0 0 \d+ \d+" role="img" aria-labelledby=/);
+    assert.match(s, /<title id="gd-[a-z]+-t">/);
+    assert.ok(!s.includes('url(#MARK)'), `${d.id}: flecha sin marcador`);
+    assert.ok(!/<text[^>]*>[^<]*<(?!\/text)/.test(s), `${d.id}: texto con < sin escapar`);
+    assert.ok(d.intro && d.readme, `${d.id}: falta intro o enlace al README`);
+  }
+});
+
+test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
+  const out = parseCurlOutput([
+    'HTTP/1.1 301 Moved', 'Location: /b', '', 'HTTP/2 200', 'content-type: application/json', 'x-a: 1:2', '', '{"ok":true}',
+  ].join('\r\n') + '\n__MFS_CURL__200 0.123 11 application/json');
+  assert.equal(out.status, 200);
+  assert.equal(out.timeMs, 123);
+  assert.equal(out.size, 11);
+  assert.equal(out.contentType, 'application/json');
+  assert.deepEqual(out.headers, [['content-type', 'application/json'], ['x-a', '1:2']]);
+  assert.equal(out.body, '{"ok":true}');
+});
+
+test('parseAzureSource: URL de un repo con usuario:token → org + proyecto, sin token', () => {
+  const src = parseAzureSource('https://usuario:secreto@dev.azure.com/org/proyecto/_git/portal-app-branch-office');
+  assert.deepEqual(src, { org: 'org', project: 'proyecto', user: 'usuario' });
+});
+
+test('parseAzureSource: solo org, proyecto con espacios, visualstudio.com y forma corta', () => {
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg'), { org: 'miorg', project: '', user: '' });
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg/Mi%20Proyecto/'), { org: 'miorg', project: 'Mi Proyecto', user: '' });
+  assert.deepEqual(parseAzureSource('https://miorg.visualstudio.com/DefaultCollection/Proy/_git/r'), { org: 'miorg', project: 'Proy', user: '' });
+  assert.deepEqual(parseAzureSource('azure:miorg/Proy'), { org: 'miorg', project: 'Proy', user: '' });
+});
+
+test('detectRepoProvider: GitHub por nombre o URL, Azure por URL, resto rechazado', () => {
+  assert.equal(parseAzureSource('octocat'), null);
+  assert.equal(parseAzureSource('https://github.com/octocat'), null);
+  assert.equal(detectRepoProvider('octocat').provider.id, 'github');
+  assert.deepEqual(parseGithubSource('https://github.com/octocat/hello'), { owner: 'octocat' });
+  assert.equal(detectRepoProvider('https://dev.azure.com/o/p').provider.id, 'azure');
+  assert.throws(() => detectRepoProvider('https://gitlab.com/grupo'), /Formato no reconocido/);
 });
