@@ -211,7 +211,7 @@
     </div>
     <div class="mfs-info-wide">
       <div class="mfs-info-section">DECORACIÓN</div>
-      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista.">
+      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista. Al pulsarla muestra los atajos de teclado (?).">
         <input type="checkbox" id="listArtToggle"> Mostrar Ilustración
       </label>
     </div>
@@ -549,18 +549,17 @@
     <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
     <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
     <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
-    <tr><th colspan="2">En todo el panel</th></tr>
-    <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Paleta de comandos</td></tr>
-    <tr><td><kbd>/</kbd></td><td>Filtrar repos (<kbd>Esc</kbd> limpia)</td></tr>
-    <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Buscar en el log (con el foco en el log)</td></tr>
-    <tr><td><kbd>?</kbd></td><td>Esta ayuda</td></tr>
+    <!-- El resto (todo el panel y "g + letra") lo genera js/palette.js desde los comandos -->
+    <tbody id="keysGlobal"></tbody>
   </table>
 </dialog>
 
 <!-- Paleta de comandos (Ctrl+K, js/palette.js) -->
 <dialog id="cmdPalette" class="cmd-palette" aria-label="Paleta de comandos">
-  <input type="text" id="cmdInput" placeholder="Escribe un comando…  (↑ ↓ para elegir, Enter para ejecutar, Esc para cerrar)" spellcheck="false" autocomplete="off" aria-label="Buscar comando">
-  <ul class="cmd-list" id="cmdList" role="listbox"></ul>
+  <input type="text" id="cmdInput" placeholder="Busca un comando  ·  @ repos  ·  Tab categorías" spellcheck="false" autocomplete="off" aria-label="Buscar comando" role="combobox" aria-controls="cmdList" aria-expanded="true">
+  <div class="cmd-cats" id="cmdCats" aria-label="Categorías (Tab / Shift+Tab)"></div>
+  <ul class="cmd-list" id="cmdList" role="listbox" aria-label="Comandos"></ul>
+  <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> elegir</span><span><kbd>Enter</kbd> ejecutar</span><span><kbd>Tab</kbd> categoría</span><span><kbd>@</kbd> repos</span><span><kbd>Esc</kbd> cerrar</span></div>
 </dialog>
 
 <!-- Aviso de inactividad (js/idle.js): se cierra al hacer clic fuera de la tarjeta o con Esc -->
