@@ -14,12 +14,16 @@ import './workday.js';
 import { clearLog } from './logview.js';
 import './palette.js';
 import './splitter.js';
+import './shutdown.js';
+import './github-import.js';
+import { openGuideFirstTime } from './guide.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));
 $('#sidebarToggle').append(icon('menu'));
 $('header [data-action=run]').prepend(icon('play'));
 $('#stopAll').prepend(icon('stop'));
+$('#shutdownBtn').append(icon('power'));
 setGroupsBtn(false);
 
 // ── Eventos ──
@@ -65,4 +69,5 @@ $('#brand').addEventListener('mouseenter', () => { $('#brand').title = brandTitl
   await loadLists();
   await loadRepos();
   connectStream();
+  openGuideFirstTime(); // después de cargar: la guía queda sobre el panel ya pintado
 })();

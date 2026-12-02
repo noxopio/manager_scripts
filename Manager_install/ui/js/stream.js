@@ -4,8 +4,12 @@ import { render, scheduleRefresh, runAction } from './repos.js';
 import { appendLog } from './logview.js';
 import { notifyStatus } from './notify.js';
 
+let es = null;
+// Al cerrar el panel: corta el SSE para que el navegador no intente reconectar a un servidor apagado.
+export function closeStream() { if (es) { es.close(); es = null; } }
+
 export function connectStream() {
-  const es = new EventSource('/api/stream');
+  es = new EventSource('/api/stream');
   es.onmessage = (ev) => {
     const msg = JSON.parse(ev.data);
     const r = state.repos.find((x) => x.name === msg.repo);
@@ -17,7 +21,10 @@ export function connectStream() {
       r.startedAt = msg.startedAt; r.endedAt = msg.endedAt;
       try { notifyStatus(r.name, prev, msg); } catch (e) { console.warn('Aviso no mostrado:', e.message); } // nunca impide repintar
       render();
+      document.dispatchEvent(new CustomEvent('mfs:status', { detail: msg }));
       if (msg.status !== 'running' && msg.status !== 'stopping') scheduleRefresh();
+    } else if (msg.type === 'shutdown') {
+      document.dispatchEvent(new CustomEvent('mfs:shutdown', { detail: msg })); // ver shutdown.js
     } else if (msg.type === 'batch') {
       showBatch(msg);
     }

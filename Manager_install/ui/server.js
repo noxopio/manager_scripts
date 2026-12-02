@@ -636,19 +636,122 @@ async function fetchGithubRepos(owner, token) {
   const headers = { 'User-Agent': 'mfs-ui', Accept: 'application/vnd.github+json' };
   if (token) headers.Authorization = `token ${token}`;
   for (const kind of ['orgs', 'users']) {
-    const urls = [];
+    const byUrl = new Map();
     let ok = true;
     for (let page = 1; page <= 50; page++) {
       const res = await fetch(`https://api.github.com/${kind}/${owner}/repos?per_page=100&page=${page}`, { headers });
       if (res.status === 404) { ok = false; break; }
       if (!res.ok) throw new Error(`GitHub respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
       const items = await res.json();
-      urls.push(...items.map((r) => r.html_url));
+      // Datos para filtrar y mostrar en "Importar de GitHub" (todo viene ya en esta respuesta)
+      for (const r of items) {
+        byUrl.set(r.html_url, {
+          url: r.html_url, name: r.name, description: r.description || '', archived: !!r.archived,
+          fork: !!r.fork, private: !!r.private, pushedAt: r.pushed_at || null, language: r.language || '',
+        });
+      }
       if (items.length < 100) break;
     }
-    if (ok) return [...new Set(urls)].sort();
+    if (ok) return [...byUrl.values()].sort((a, b) => a.url.localeCompare(b.url));
   }
   throw new Error(`No se encontró la organización o usuario "${owner}" (o el token no tiene permisos).`);
+}
+
+// ── Proveedores de "Importar": se elige por lo que se escribe (nombre de GitHub o URL de Azure DevOps).
+// Para añadir otro (GitLab, Bitbucket…), basta con otra entrada en REPO_PROVIDERS con su parse y su fetch.
+
+// GitHub: "octocat" o https://github.com/octocat[/repo…]
+function parseGithubSource(input) {
+  const s = String(input || '').trim();
+  if (/^[\w.-]{1,100}$/.test(s)) return { owner: s };
+  const m = s.match(/^https?:\/\/(?:[^@/]+@)?(?:www\.)?github\.com\/([\w.-]{1,100})(?:[/?#]|$)/i);
+  return m ? { owner: m[1] } : null;
+}
+
+// Azure DevOps. Acepta (la parte del repo y la contraseña se ignoran; el usuario se conserva):
+//   https://[usuario[:token]@]dev.azure.com/{org}[/{proyecto}[/_git/{repo}]]
+//   https://{org}.visualstudio.com[/{proyecto}[/_git/{repo}]]
+//   azure:{org}[/{proyecto}]
+const AZ_NAME_RE = /^[\w.\- ]{1,128}$/;
+function parseAzureSource(input) {
+  const s = String(input || '').trim();
+  let user = '', segs;
+  let org;
+  const short = s.match(/^azure:(.+)$/i);
+  if (short) {
+    segs = short[1].split('/').filter(Boolean);
+    org = segs.shift();
+  } else {
+    let u;
+    try { u = new URL(s); } catch { return null; }
+    if (!/^https?:$/.test(u.protocol)) return null;
+    const host = u.hostname.toLowerCase();
+    user = u.username ? decodeURIComponent(u.username) : '';
+    segs = u.pathname.split('/').filter(Boolean);
+    if (host === 'dev.azure.com') org = segs.shift();
+    else if (host.endsWith('.visualstudio.com')) {
+      org = host.slice(0, -'.visualstudio.com'.length);
+      if (segs[0] === 'DefaultCollection') segs.shift();
+    } else return null;
+  }
+  const dec = (x) => { try { return decodeURIComponent(x); } catch { return x; } };
+  org = dec(org || '');
+  let project = segs[0] && segs[0] !== '_git' ? dec(segs[0]) : '';
+  if (!AZ_NAME_RE.test(org)) throw new Error('Organización de Azure DevOps no válida');
+  if (project && !AZ_NAME_RE.test(project)) throw new Error('Proyecto de Azure DevOps no válido');
+  if (user && !/^[\w.@+-]{1,128}$/.test(user)) user = ''; // usuario raro: mejor sin él que romper la URL
+  return { org, project, user };
+}
+
+async function fetchAzureRepos({ org, project, user }, token) {
+  if (!token) throw new Error('Azure DevOps necesita un token (PAT con permiso Code: Read). Escríbelo en el campo token o en "Token git" del panel.');
+  const base = `https://dev.azure.com/${encodeURIComponent(org)}` + (project ? `/${encodeURIComponent(project)}` : '');
+  const res = await fetch(`${base}/_apis/git/repositories?api-version=7.1`, {
+    headers: { 'User-Agent': 'mfs-ui', Accept: 'application/json', Authorization: 'Basic ' + Buffer.from(':' + token).toString('base64') },
+    redirect: 'manual', // sin token válido Azure redirige a la página de login
+  });
+  const where = project ? `${org}/${project}` : org;
+  if (res.status === 401 || res.status === 203 || (res.status >= 300 && res.status < 400)) {
+    throw new Error(`Azure DevOps rechazó el token para "${where}" (caducado o sin permiso Code: Read).`);
+  }
+  if (res.status === 404) throw new Error(`No se encontró "${where}" en Azure DevOps (o el token no tiene acceso).`);
+  if (!res.ok) throw new Error(`Azure DevOps respondió ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  let data;
+  try { data = await res.json(); } catch { throw new Error('Azure DevOps no devolvió JSON (¿token inválido?).'); }
+  const byUrl = new Map();
+  for (const r of data.value || []) {
+    if (!r.remoteUrl) continue;
+    let url;
+    try {
+      const u = new URL(r.remoteUrl);
+      u.password = '';
+      u.username = user ? encodeURIComponent(user) : '';
+      url = u.toString();
+    } catch { continue; }
+    byUrl.set(url, {
+      url, name: r.name, description: r.project && !project ? r.project.name : '', archived: !!r.isDisabled,
+      fork: !!r.isFork, private: !r.project || r.project.visibility !== 'public', pushedAt: null, language: '',
+    });
+  }
+  return [...byUrl.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
+
+const REPO_PROVIDERS = [
+  { id: 'azure', label: 'Azure DevOps', parse: parseAzureSource, fetch: (src, token) => fetchAzureRepos(src, token) },
+  { id: 'github', label: 'GitHub', parse: parseGithubSource, fetch: (src, token) => fetchGithubRepos(src.owner, token) },
+];
+
+function detectRepoProvider(input) {
+  for (const p of REPO_PROVIDERS) {
+    const src = p.parse(input);
+    if (src) return { provider: p, src };
+  }
+  throw new Error('Formato no reconocido: escribe una organización/usuario de GitHub o una URL de Azure DevOps (https://dev.azure.com/org/proyecto).');
+}
+
+async function fetchRepos(input, token) {
+  const { provider, src } = detectRepoProvider(input);
+  return { provider: provider.id, providerLabel: provider.label, repos: await provider.fetch(src, token) };
 }
 
 // ── cURL (Herramientas → cURL) ──────────────────────────────────────────────
@@ -893,8 +996,8 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/github') {
       const body = await readBody(req);
-      const urls = await fetchGithubRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
-      return send(res, 200, { urls });
+      const out = await fetchRepos(String(body.org || '').trim(), String(body.token || '').trim() || gitToken);
+      return send(res, 200, { ...out, urls: out.repos.map((r) => r.url) });
     }
 
     if (req.method === 'GET' && p === '/api/readme') {
@@ -1022,6 +1125,14 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { stopped: stopJob(String(body.repo || '')) ? 1 : 0 });
     }
 
+    // Botón "Cerrar panel": equivalente a Ctrl+C. Responde antes de empezar a cerrar.
+    if (req.method === 'POST' && p === '/api/shutdown') {
+      const running = [...jobs.entries()].filter(([, j]) => j.status === 'running').map(([name]) => name);
+      send(res, 200, { stopping: running, graceMs: SHUTDOWN_UI_DELAY_MS, maxMs: SHUTDOWN_MAX_MS });
+      setTimeout(() => shutdown('Panel cerrado desde la interfaz.', SHUTDOWN_UI_DELAY_MS), 200); // deja salir la respuesta
+      return;
+    }
+
     if (req.method === 'POST' && p === '/api/open') {
       const body = await readBody(req);
       const target = body.target === 'folder' ? 'folder' : 'code';
@@ -1085,9 +1196,64 @@ function openBrowser(url) {
   try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
 }
 
-function shutdown() {
+// Cierre del panel (Ctrl+C, SIGTERM o botón "Cerrar panel"): detiene los procesos lanzados
+// y sale cuando todos están detenidos. Si alguno no confirma su cierre, espera hasta un tope,
+// lo mata a la fuerza y avisa (consola y modal) de los que no confirmaron.
+const SHUTDOWN_MAX_MS = 30000;
+// El botón "Cerrar panel" espera al menos 10 s antes de salir: da tiempo a la cuenta atrás
+// del modal y el cierre no resulta brusco. No afecta a Ctrl+C.
+const SHUTDOWN_UI_DELAY_MS = 10000;
+let shuttingDown = false;
+
+const pendingJobs = () => [...jobs.entries()].filter(([, j]) => j.status === 'stopping' || j.status === 'running');
+
+// Último recurso al agotar el tope: mata el árbol del bash raíz sin pasar por "ps" (que puede ser
+// lo que se ha quedado colgado) en Windows, o SIGKILL al grupo en Linux/macOS.
+function forceKill(job) {
+  const pid = job.child && job.child.pid;
+  if (!pid) return Promise.resolve();
+  if (!IS_WIN) {
+    try { process.kill(-pid, 'SIGKILL'); } catch { try { job.child.kill('SIGKILL'); } catch {} }
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, 2000);
+    execFile('taskkill', ['/T', '/F', '/PID', String(pid)], { windowsHide: true }, () => { clearTimeout(timer); resolve(); });
+  });
+}
+
+function shutdown(reason, minMs = 0) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  if (reason) console.log(`\n  ${reason}`);
   const n = stopAll();
-  setTimeout(() => process.exit(0), n ? 3000 : 0); // dar tiempo a que taskkill termine
+  const exitAfter = Date.now() + minMs;
+  const deadline = Date.now() + Math.max(minMs, SHUTDOWN_MAX_MS);
+  const exit = () => {
+    for (const res of sseClients) { try { res.end(); } catch {} }
+    server.close();
+    process.exit(0);
+  };
+  if (!n && !minMs) return exit();
+  let waiting = false;
+  const tick = setInterval(async () => {
+    const pending = pendingJobs();
+    const now = Date.now();
+    if (!pending.length && now >= exitAfter) { clearInterval(tick); return exit(); }
+    if (pending.length && now >= exitAfter && !waiting) {
+      // Prórroga: el modal pasa a "Esperando a que terminen…"
+      waiting = true;
+      broadcast({ type: 'shutdown', phase: 'waiting', pending: pending.map(([name]) => name), remainingMs: deadline - now });
+    }
+    if (now > deadline) {
+      clearInterval(tick);
+      const names = pending.map(([name]) => name);
+      console.log(`  [aviso] no confirmaron el cierre: ${names.join(', ')} — se fuerza; revisa "mfs ps"`);
+      await Promise.all(pending.map(([, job]) => forceKill(job)));
+      broadcast({ type: 'shutdown', phase: 'forced', pending: names });
+      setTimeout(exit, 300); // deja salir el aviso por el SSE
+    }
+  }, 200);
 }
 
 function main() {
@@ -1119,11 +1285,11 @@ function main() {
 
   server.listen(PORT, HOST);
   process.on('exit', unregisterPanel);
-  process.on('SIGINT', shutdown);
-  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', () => shutdown());
+  process.on('SIGTERM', () => shutdown());
 }
 
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

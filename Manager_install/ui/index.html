@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="css/curl.css">
 <link rel="stylesheet" href="css/sidebar.css">
 <link rel="stylesheet" href="css/idle.css">
+<link rel="stylesheet" href="css/guide.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
         <button id="psBtn" role="menuitem" title="Equivalente a mfs ps / mfs kill">Procesos Node</button>
         <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
         <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64">Base64</button>
-        <button id="helpBtn" role="menuitem" title="Equivalente a mfs help">Ayuda</button>
+        <button id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help) · Ctrl+K abre la paleta de comandos">Guía</button>
       </div>
     </details>
     <span class="sep"></span>
@@ -52,6 +53,7 @@
       </div>
       <!-- A la derecha: aparecer/desaparecer no desplaza el resto de la barra -->
       <button class="icon-btn" id="refresh" title="Recargar estado" aria-label="Recargar estado"></button>
+      <button class="icon-btn danger" id="shutdownBtn" title="Cerrar el panel detiene los procesos lanzados desde aquí" aria-label="Cerrar panel"></button>
     </span>
   </div>
   <div class="batch-bar" id="batchBar" role="status" aria-live="polite" hidden>
@@ -209,7 +211,7 @@
     </div>
     <div class="mfs-info-wide">
       <div class="mfs-info-section">DECORACIÓN</div>
-      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista.">
+      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista. Al pulsarla muestra los atajos de teclado (?).">
         <input type="checkbox" id="listArtToggle"> Mostrar Ilustración
       </label>
     </div>
@@ -264,16 +266,50 @@
     <span class="muted">Una URL por línea · <code>#EXCLUDE</code> excluye · <code>#NEW</code> abre ventana externa · comando opcional tras la URL · <code>## Grupo</code> agrupa los repos de debajo</span>
   </div>
   <div class="row dlg-row">
-    <span class="muted">Importar (como <code>mfs list</code>):</span>
-    <input type="text" id="ghOrg" placeholder="organización o usuario GitHub" class="w-220">
-    <input type="password" id="ghToken" placeholder="token (vacío = Token git del panel)" class="w-200">
-    <button id="ghImport">Importar de GitHub</button>
+    <button id="ghImport" title="Como mfs list: trae los repos de una organización o usuario de GitHub, o de un proyecto de Azure DevOps, con filtro por nombre">Importar repos…</button>
     <button id="tplBtn">Plantilla de ejemplo</button>
   </div>
   <textarea id="editorText" spellcheck="false"></textarea>
   <div class="row dlg-foot">
     <button id="editorCancel">Cancelar</button>
     <button class="primary" id="editorSave">Guardar</button>
+  </div>
+</dialog>
+
+<!-- Importar de GitHub (como "mfs list") con filtro por nombre: se carga una vez y se filtra aquí -->
+<dialog id="ghDialog" class="gh-dialog">
+  <div class="row dlg-head">
+    <strong>Importar repos · GitHub / Azure DevOps</strong>
+    <span class="muted">GitHub: organización o usuario · Azure DevOps: URL del proyecto o de un repo · el filtro solo mira el nombre</span>
+  </div>
+  <div class="row dlg-row">
+    <input type="text" id="ghOrg" placeholder="octocat  ·  https://dev.azure.com/org/proyecto" class="grow" spellcheck="false" autocomplete="off">
+    <input type="password" id="ghToken" placeholder="token (opcional)" title="Para repos privados. Vacío = el Token git del panel" class="w-200" autocomplete="off">
+    <button class="primary" id="ghLoad">Cargar</button>
+  </div>
+  <div class="gh-filters">
+    <label class="branch-field">Contiene <span class="hint">(alguna de las palabras; vacío = todos)</span>
+      <input type="text" id="ghInclude" placeholder="api, core, pay*" spellcheck="false" autocomplete="off">
+    </label>
+    <label class="branch-field">No contiene <span class="hint">(se descarta si tiene cualquiera)</span>
+      <input type="text" id="ghExclude" placeholder="test, poc, *-old" spellcheck="false" autocomplete="off">
+    </label>
+  </div>
+  <div class="row dlg-row gh-opts">
+    <label class="field"><input type="checkbox" id="ghSkipArchived" checked> Ocultar archivados</label>
+    <label class="field"><input type="checkbox" id="ghSkipForks"> Ocultar forks</label>
+    <span class="gh-count" id="ghCount" aria-live="polite"></span>
+    <button class="sm" id="ghToggleAll" disabled>Marcar ninguno</button>
+  </div>
+  <div class="fslist gh-list" id="ghList"></div>
+  <div class="row dlg-row gh-target">
+    <label class="field">Grupo <input type="text" id="ghGroup" placeholder="opcional: ## Nombre" class="w-200" spellcheck="false"></label>
+    <label class="field"><input type="radio" name="ghMode" value="append" checked> Añadir al final</label>
+    <label class="field"><input type="radio" name="ghMode" value="replace"> Reemplazar la lista</label>
+  </div>
+  <div class="row dlg-foot">
+    <button id="ghCancel">Cancelar</button>
+    <button class="primary" id="ghAdd" disabled>Añadir a la lista</button>
   </div>
 </dialog>
 
@@ -353,11 +389,34 @@
   </div>
 </dialog>
 
-<dialog id="helpDialog">
-  <div class="row dlg-head">
-    <strong>Ayuda · README</strong><button id="helpClose">Cerrar</button>
+<!-- Guía (equivale a mfs help): Empezar · Diagramas · README. Contenido en js/guide.js -->
+<dialog id="helpDialog" class="guide-dialog" aria-labelledby="guideTitle">
+  <div class="guide-head">
+    <strong id="guideTitle" class="guide-brand engraved">Guía</strong>
+    <div class="guide-tabs" role="tablist" aria-label="Secciones de la guía">
+      <button role="tab" id="guideTab-start" data-tab="start" aria-controls="guidePane-start" aria-selected="false" tabindex="-1">Empezar</button>
+      <button role="tab" id="guideTab-diagrams" data-tab="diagrams" aria-controls="guidePane-diagrams" aria-selected="false" tabindex="-1">Diagramas</button>
+      <button role="tab" id="guideTab-readme" data-tab="readme" aria-controls="guidePane-readme" aria-selected="false" tabindex="-1">README</button>
+    </div>
+    <!-- Atajos a la vista en las tres pestañas (js/guide.js) -->
+    <div class="guide-keys" id="guideKeys" role="group" aria-label="Atajos de teclado"></div>
+    <button id="helpClose">Cerrar</button>
   </div>
-  <pre class="log" id="helpText"></pre>
+  <section class="guide-pane" role="tabpanel" id="guidePane-start" aria-labelledby="guideTab-start" hidden></section>
+  <section class="guide-pane guide-split" role="tabpanel" id="guidePane-diagrams" aria-labelledby="guideTab-diagrams" hidden>
+    <nav class="guide-side" id="guideDiagramNav" aria-label="Diagramas"></nav>
+    <div class="guide-main" id="guideDiagram"></div>
+  </section>
+  <section class="guide-pane guide-split" role="tabpanel" id="guidePane-readme" aria-labelledby="guideTab-readme" hidden>
+    <aside class="guide-side">
+      <div class="guide-search">
+        <input type="text" id="readmeSearch" placeholder="Buscar en el README" spellcheck="false" autocomplete="off" aria-label="Buscar en el README">
+        <span class="guide-hits" id="readmeHits" aria-live="polite"></span>
+      </div>
+      <nav class="guide-toc" id="readmeToc" aria-label="Índice del README"></nav>
+    </aside>
+    <article class="guide-main md-body" id="readmeBody" tabindex="-1"></article>
+  </section>
 </dialog>
 
 <dialog id="codecDialog" class="codec-dialog">
@@ -386,6 +445,46 @@
     <button id="codecCopy" disabled>Copiar resultado</button>
     <button id="codecClose">Cerrar</button>
   </div>
+</dialog>
+
+<dialog id="shutdownDialog" class="neon-card shutdown-dialog" aria-label="Cerrando el panel">
+  <!-- Átomo: tres órbitas que giran, un electrón en cada una y la cuenta atrás en el núcleo -->
+  <div class="atom-well">
+    <svg class="atom" id="shutdownAtom" viewBox="-120 -120 240 240" aria-hidden="true">
+      <defs>
+        <filter id="atomGlow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="3.2" result="b"/>
+          <feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+        <radialGradient id="atomCore">
+          <stop offset="0" class="core-0"/><stop offset=".55" class="core-1"/><stop offset="1" class="core-2"/>
+        </radialGradient>
+      </defs>
+      <g>
+        <animateTransform attributeName="transform" type="rotate" from="0" to="360" dur="26s" repeatCount="indefinite"/>
+        <g transform="rotate(0)">
+          <ellipse class="orbit-groove" rx="100" ry="34"/>
+          <ellipse class="orbit" rx="100" ry="34" filter="url(#atomGlow)"/>
+          <circle class="electron" r="6" filter="url(#atomGlow)"><animateMotion dur="2.6s" repeatCount="indefinite" path="M100,0 A100,34 0 1,1 -100,0 A100,34 0 1,1 100,0"/></circle>
+        </g>
+        <g transform="rotate(60)">
+          <ellipse class="orbit-groove" rx="100" ry="34"/>
+          <ellipse class="orbit" rx="100" ry="34" filter="url(#atomGlow)"/>
+          <circle class="electron" r="6" filter="url(#atomGlow)"><animateMotion dur="3.1s" begin="-1s" repeatCount="indefinite" path="M100,0 A100,34 0 1,1 -100,0 A100,34 0 1,1 100,0"/></circle>
+        </g>
+        <g transform="rotate(120)">
+          <ellipse class="orbit-groove" rx="100" ry="34"/>
+          <ellipse class="orbit" rx="100" ry="34" filter="url(#atomGlow)"/>
+          <circle class="electron" r="6" filter="url(#atomGlow)"><animateMotion dur="3.6s" begin="-2.2s" repeatCount="indefinite" path="M100,0 A100,34 0 1,1 -100,0 A100,34 0 1,1 100,0"/></circle>
+        </g>
+      </g>
+      <circle class="nucleus-halo" r="34" filter="url(#atomGlow)"><animate attributeName="r" values="30;37;30" dur="1s" repeatCount="indefinite"/></circle>
+      <circle class="nucleus" r="27" fill="url(#atomCore)"/>
+    </svg>
+    <div class="atom-count" id="shutdownCount" aria-live="polite"></div>
+  </div>
+  <p class="shutdown-msg" id="shutdownMsg"></p>
+  <ul class="shutdown-list" id="shutdownList"></ul>
 </dialog>
 
 <dialog id="askDialog">
@@ -452,18 +551,17 @@
     <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
     <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
     <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
-    <tr><th colspan="2">En todo el panel</th></tr>
-    <tr><td><kbd>Ctrl</kbd> + <kbd>K</kbd></td><td>Paleta de comandos</td></tr>
-    <tr><td><kbd>/</kbd></td><td>Filtrar repos (<kbd>Esc</kbd> limpia)</td></tr>
-    <tr><td><kbd>Ctrl</kbd> + <kbd>F</kbd></td><td>Buscar en el log (con el foco en el log)</td></tr>
-    <tr><td><kbd>?</kbd></td><td>Esta ayuda</td></tr>
+    <!-- El resto (todo el panel y "g + letra") lo genera js/palette.js desde los comandos -->
+    <tbody id="keysGlobal"></tbody>
   </table>
 </dialog>
 
 <!-- Paleta de comandos (Ctrl+K, js/palette.js) -->
 <dialog id="cmdPalette" class="cmd-palette" aria-label="Paleta de comandos">
-  <input type="text" id="cmdInput" placeholder="Escribe un comando…  (↑ ↓ para elegir, Enter para ejecutar, Esc para cerrar)" spellcheck="false" autocomplete="off" aria-label="Buscar comando">
-  <ul class="cmd-list" id="cmdList" role="listbox"></ul>
+  <input type="text" id="cmdInput" placeholder="Busca un comando  ·  @ repos  ·  Tab categorías" spellcheck="false" autocomplete="off" aria-label="Buscar comando" role="combobox" aria-controls="cmdList" aria-expanded="true">
+  <div class="cmd-cats" id="cmdCats" aria-label="Categorías (Tab / Shift+Tab)"></div>
+  <ul class="cmd-list" id="cmdList" role="listbox" aria-label="Comandos"></ul>
+  <div class="cmd-foot"><span><kbd>↑</kbd><kbd>↓</kbd> elegir</span><span><kbd>Enter</kbd> ejecutar</span><span><kbd>Tab</kbd> categoría</span><span><kbd>@</kbd> repos</span><span><kbd>Esc</kbd> cerrar</span></div>
 </dialog>
 
 <!-- Aviso de inactividad (js/idle.js): se cierra al hacer clic fuera de la tarjeta o con Esc -->
@@ -488,6 +586,6 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>
 </html>

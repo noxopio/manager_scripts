@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -363,6 +363,51 @@ test('palette: filtro de comandos por palabras, sin tildes', async () => {
   assert.deepEqual(filterCommands(cmds, 'nada'), []);
 });
 
+test('palette: orden por relevancia y recientes', async () => {
+  const { rankCommands } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'log-search', label: 'Buscar en el log', group: 'Herramientas' },
+    { id: 'log:api', label: 'Ver log: api', group: 'Repos' },
+    { id: 'logo', label: 'Cambiar logotipo', group: 'Vista' },
+    { id: 'ps', label: 'Procesos Node', group: 'Herramientas' },
+  ];
+  const ids = (r) => r.map((c) => c.id);
+  // "log": al inicio de una palabra (Buscar en el log, Ver log) antes que dentro (logotipo empieza por "log" → prefijo de palabra también)
+  assert.deepEqual(ids(rankCommands(cmds, 'logo')), ['logo']);
+  assert.deepEqual(ids(rankCommands(cmds, 'proc')), ['ps']); // prefijo del texto
+  assert.deepEqual(ids(rankCommands(cmds, 'herramientas')), ['log-search', 'ps']); // solo en el grupo: se conserva el orden
+  assert.deepEqual(ids(rankCommands(cmds, 'node proc')), ['ps']); // todas las palabras, en cualquier orden
+  // Prefijo del texto gana a palabra interna
+  assert.deepEqual(ids(rankCommands([{ id: 'a', label: 'Ver cambios' }, { id: 'b', label: 'Cambiar rama' }], 'camb')), ['b', 'a']);
+  // Recientes suben con el mismo encaje
+  assert.deepEqual(ids(rankCommands(cmds, 'log', ['log:api'])), ['log:api', 'log-search', 'logo']);
+  assert.equal(rankCommands(cmds, '').length, 4);
+});
+
+test('palette: secciones con la caja vacía, @ para repos y categorías', async () => {
+  const { buildRows, parseQuery } = await import('../Manager_install/ui/js/palette.js');
+  const cmds = [
+    { id: 'run', label: 'Run en los marcados', group: 'Acciones' },
+    { id: 'git-push', label: 'Push', group: 'Git' },
+    { id: 'curl', label: 'cURL', group: 'Herramientas' },
+    { id: 'log:api-pagos', label: 'Ver log: api-pagos', group: 'Repos', hint: 'Pagos' },
+    { id: 'log:web', label: 'Ver log: web', group: 'Repos' },
+  ];
+  assert.deepEqual(parseQuery('  @api pagos'), { repoOnly: true, text: 'api pagos' });
+  assert.deepEqual(parseQuery('push'), { repoOnly: false, text: 'push' });
+  const shape = (rows) => rows.map((r) => (r.type === 'cmd' ? r.c.id : r.type === 'head' ? `head:${r.text}` : 'tip'));
+  // Vacía: Recientes primero (sin repetirse abajo), secciones y aviso de repos en lugar de listarlos
+  assert.deepEqual(shape(buildRows(cmds, '', { recent: ['curl', 'no-existe'] })),
+    ['head:Recientes', 'curl', 'head:Acciones', 'run', 'head:Git', 'git-push', 'tip']);
+  // @: solo repos; con texto, ordenados
+  assert.deepEqual(shape(buildRows(cmds, '@')), ['log:api-pagos', 'log:web']);
+  assert.deepEqual(shape(buildRows(cmds, '@pagos')), ['log:api-pagos']);
+  assert.deepEqual(shape(buildRows(cmds, 'pu')), ['git-push']); // al escribir, sin cabeceras
+  // Categoría
+  assert.deepEqual(shape(buildRows(cmds, '', { cat: 'Git' })), ['git-push']);
+  assert.deepEqual(shape(buildRows(cmds, 'ver', { cat: 'Repos' })), ['log:api-pagos', 'log:web']);
+});
+
 test('empty-art: personaje al azar sin repetir y frases suficientes', async () => {
   const { EMPTY_ARTS, pickEmptyArt, pickPhrase } = await import('../Manager_install/ui/js/empty-art.js');
   const ids = EMPTY_ARTS.map((a) => a.id);
@@ -388,6 +433,124 @@ test('list-art: ilustración del final de la lista al azar sin repetir la anteri
   }
 });
 
+// Importar de GitHub: filtro por nombre (repo-filter.js)
+const ghRepos = [
+  { url: 'https://github.com/o/api-pagos', name: 'api-pagos' },
+  { url: 'https://github.com/o/api-pagos-test', name: 'api-pagos-test' },
+  { url: 'https://github.com/o/core-Gestión', name: 'core-Gestión' },
+  { url: 'https://github.com/o/web-front', name: 'web-front', fork: true },
+  { url: 'https://github.com/o/api-legacy', name: 'api-legacy', archived: true },
+];
+const names = (rs) => rs.map((r) => r.name);
+
+test('repo-filter: contiene / no contiene, sin tildes ni mayúsculas', async () => {
+  const { filterRepos } = await import('../Manager_install/ui/js/repo-filter.js');
+  // Sin filtro: todos menos los archivados (ocultos por defecto)
+  assert.deepEqual(names(filterRepos(ghRepos)), ['api-pagos', 'api-pagos-test', 'core-Gestión', 'web-front']);
+  assert.equal(filterRepos(ghRepos, { skipArchived: false }).length, 5);
+  // Contiene: basta una palabra (OR), separadas por comas o espacios
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'pagos, gestion' })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'CORE' })), ['core-Gestión']);
+  // No contiene: descarta si coincide cualquiera, y gana sobre "contiene"
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api', exclude: 'test' })), ['api-pagos']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: 'api web' })), ['core-Gestión']);
+  // Forks
+  assert.deepEqual(names(filterRepos(ghRepos, { skipForks: true })), ['api-pagos', 'api-pagos-test', 'core-Gestión']);
+  assert.deepEqual(filterRepos(ghRepos, { include: 'nada' }), []);
+});
+
+test('repo-filter: comodín *', async () => {
+  const { filterRepos, termMatches } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.deepEqual(names(filterRepos(ghRepos, { include: 'api-*' })), ['api-pagos', 'api-pagos-test']);
+  assert.deepEqual(names(filterRepos(ghRepos, { exclude: '*-test' })), ['api-pagos', 'core-Gestión', 'web-front']);
+  assert.equal(termMatches('*pag*', 'api-pagos'), true);
+  assert.equal(termMatches('pagos*', 'api-pagos'), false); // con comodín el patrón es completo
+  assert.equal(termMatches('a.i*', 'api-x'), false); // el punto es literal, no "cualquier carácter"
+});
+
+test('repo-filter: añadir a la lista sin duplicar y con grupo', async () => {
+  const { appendToList, urlKey } = await import('../Manager_install/ui/js/repo-filter.js');
+  assert.equal(urlKey('https://github.com/O/r.git npm run dev #NEW'), 'https://github.com/o/r');
+  const list = '## Grupo A\nhttps://github.com/o/a.git\nhttps://github.com/o/b #EXCLUDE';
+  const r = appendToList(list, ['https://github.com/o/a', 'https://github.com/o/b', 'https://github.com/o/c', 'https://github.com/o/c'], 'Pagos');
+  assert.equal(r.added, 1);
+  assert.equal(r.skipped, 3);
+  assert.equal(r.text, list + '\n\n## Pagos\nhttps://github.com/o/c\n');
+  // Nada nuevo: el texto no cambia
+  assert.deepEqual(appendToList(list, ['https://github.com/o/a/']), { text: list, added: 0, skipped: 1 });
+  // Lista vacía y "## " ya escrito en el grupo
+  assert.equal(appendToList('', ['https://github.com/o/x'], '## X').text, '## X\nhttps://github.com/o/x\n');
+});
+
+test('repo-filter: antigüedad del último push', async () => {
+  const { fmtAgo } = await import('../Manager_install/ui/js/repo-filter.js');
+  const now = Date.parse('2026-12-01T12:00:00Z');
+  const ago = (d) => new Date(now - d * 86400000).toISOString();
+  assert.equal(fmtAgo(ago(0.2), now), 'hoy');
+  assert.equal(fmtAgo(ago(1), now), 'ayer');
+  assert.equal(fmtAgo(ago(5), now), 'hace 5 días');
+  assert.equal(fmtAgo(ago(45), now), 'hace 1 mes');
+  assert.equal(fmtAgo(ago(400), now), 'hace 1 año');
+  assert.equal(fmtAgo(null, now), '');
+});
+
+// Guía: markdown.js (README renderizado) y guide-diagrams.js
+test('markdown: escapa el HTML del .md y solo enlaza http(s) y anclas', async () => {
+  const { renderMarkdown, inline } = await import('../Manager_install/ui/js/markdown.js');
+  const { html } = renderMarkdown('Hola <script>alert(1)</script> <img src=x onerror=alert(1)>');
+  assert.ok(!html.includes('<script') && !html.includes('<img'));
+  assert.match(html, /&lt;script&gt;/);
+  assert.equal(inline('[web](https://a.dev) [ir](#requisitos) [archivo](VERSION) [js](javascript:alert(1))'),
+    '<a href="https://a.dev" target="_blank" rel="noopener noreferrer">web</a> <a href="#requisitos" data-anchor="requisitos">ir</a> archivo js');
+  assert.equal(inline('`**no**` **sí** *cursiva* `a*b*c`'), '<code>**no**</code> <strong>sí</strong> <em>cursiva</em> <code>a*b*c</code>');
+});
+
+test('markdown: títulos con id e índice, listas, código, tablas y avisos', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = [
+    '# Título', '## Archivo de Repositorios (`listRep.txt`)', '### Instalación', '## Instalación',
+    '1. **Uno**:', '   - a', '   - b', '', '2. Dos:', '   ```bash', '   chmod +x *.sh', '   ```',
+    '', '| Comando | Descripción |', '|---|---|', '| `mfs pull` | Clona |',
+    '', '>[!WARNING]', '> Cuidado con `mfs kill`.', '', '>[!TIP] Notas', '- suelta',
+  ].join('\n');
+  const { html, toc } = renderMarkdown(md);
+  assert.deepEqual(toc.map((t) => t.id), ['archivo-de-repositorios-listreptxt', 'instalacion', 'instalacion-1']);
+  assert.equal((html.match(/<ol>/g) || []).length, 1); // "1." y "2." separados por una línea en blanco: una sola lista
+  assert.match(html, /<li><strong>Uno<\/strong>:\n<ul><li>a<\/li><li>b<\/li><\/ul><\/li>/);
+  assert.match(html, /<pre class="md-code" data-lang="bash"><code>chmod \+x \*\.sh<\/code><\/pre>/);
+  assert.match(html, /<td><code>mfs pull<\/code><\/td><td>Clona<\/td>/);
+  assert.match(html, /<div class="md-alert md-warning"><p class="md-alert-title">Atención<\/p><p>Cuidado con <code>mfs kill<\/code>\.<\/p><\/div>/);
+  assert.match(html, /md-tip"><p class="md-alert-title">Notas<\/p><\/div>\n<ul><li>suelta<\/li><\/ul>/);
+});
+
+test('markdown: el readme.md real se renderiza entero', async () => {
+  const { renderMarkdown } = await import('../Manager_install/ui/js/markdown.js');
+  const md = require('node:fs').readFileSync(path.join(__dirname, '../Manager_install/readme.md'), 'utf8');
+  const { html, toc } = renderMarkdown(md);
+  let inFence = false; // los "## Grupo" del ejemplo de lista van dentro de un bloque de código: no son títulos
+  const h2 = md.split('\n').filter((l) => { if (/^\s*```/.test(l)) inFence = !inFence; return !inFence && /^## /.test(l); }).length;
+  assert.equal(toc.filter((t) => t.level === 2).length, h2);
+  assert.ok(!/^&gt;/m.test(html), 'quedó una cita sin procesar');
+  assert.ok(!/```/.test(html), 'quedó un bloque de código sin procesar');
+  // Los enlaces de "Ver en README" de la guía apuntan a títulos que existen
+  for (const id of ['instalacion-de-la-herramienta', 'archivo-de-repositorios-listreptxt', 'ejemplos-de-uso', 'panel-web-local-mfs-ui']) {
+    assert.ok(html.includes(`id="${id}"`), `falta el título ${id}`);
+  }
+});
+
+test('guide-diagrams: SVG accesibles y sin texto sin escapar', async () => {
+  const { DIAGRAMS } = await import('../Manager_install/ui/js/guide-diagrams.js');
+  assert.deepEqual(DIAGRAMS.map((d) => d.id), ['install', 'flow', 'both', 'states']);
+  for (const d of DIAGRAMS) {
+    const s = d.svg();
+    assert.match(s, /^<svg class="gd" viewBox="0 0 \d+ \d+" role="img" aria-labelledby=/);
+    assert.match(s, /<title id="gd-[a-z]+-t">/);
+    assert.ok(!s.includes('url(#MARK)'), `${d.id}: flecha sin marcador`);
+    assert.ok(!/<text[^>]*>[^<]*<(?!\/text)/.test(s), `${d.id}: texto con < sin escapar`);
+    assert.ok(d.intro && d.readme, `${d.id}: falta intro o enlace al README`);
+  }
+});
+
 test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
   const out = parseCurlOutput([
     'HTTP/1.1 301 Moved', 'Location: /b', '', 'HTTP/2 200', 'content-type: application/json', 'x-a: 1:2', '', '{"ok":true}',
@@ -398,4 +561,25 @@ test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
   assert.equal(out.contentType, 'application/json');
   assert.deepEqual(out.headers, [['content-type', 'application/json'], ['x-a', '1:2']]);
   assert.equal(out.body, '{"ok":true}');
+});
+
+test('parseAzureSource: URL de un repo con usuario:token → org + proyecto, sin token', () => {
+  const src = parseAzureSource('https://usuario:secreto@dev.azure.com/org/proyecto/_git/portal-app-branch-office');
+  assert.deepEqual(src, { org: 'org', project: 'proyecto', user: 'usuario' });
+});
+
+test('parseAzureSource: solo org, proyecto con espacios, visualstudio.com y forma corta', () => {
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg'), { org: 'miorg', project: '', user: '' });
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg/Mi%20Proyecto/'), { org: 'miorg', project: 'Mi Proyecto', user: '' });
+  assert.deepEqual(parseAzureSource('https://miorg.visualstudio.com/DefaultCollection/Proy/_git/r'), { org: 'miorg', project: 'Proy', user: '' });
+  assert.deepEqual(parseAzureSource('azure:miorg/Proy'), { org: 'miorg', project: 'Proy', user: '' });
+});
+
+test('detectRepoProvider: GitHub por nombre o URL, Azure por URL, resto rechazado', () => {
+  assert.equal(parseAzureSource('octocat'), null);
+  assert.equal(parseAzureSource('https://github.com/octocat'), null);
+  assert.equal(detectRepoProvider('octocat').provider.id, 'github');
+  assert.deepEqual(parseGithubSource('https://github.com/octocat/hello'), { owner: 'octocat' });
+  assert.equal(detectRepoProvider('https://dev.azure.com/o/p').provider.id, 'azure');
+  assert.throws(() => detectRepoProvider('https://gitlab.com/grupo'), /Formato no reconocido/);
 });
