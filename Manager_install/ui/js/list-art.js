@@ -95,12 +95,15 @@ function currentArt() {
 
 export const listArtEnabled = () => localStorage.getItem(KEY) !== '0';
 
-// Se añade al final de #repos; margin-top:auto la lleva al espacio libre de abajo
+// Se añade al final de #repos; margin-top:auto la lleva al espacio libre de abajo.
+// La ilustración es un botón: al pulsarla (o Tab + Enter) muestra los atajos de teclado, como "?".
 export function listArtNode() {
   const id = currentArt();
   const t = document.createElement('template');
   t.innerHTML = SVGS[id];
-  return el('div', { class: `list-tail art-${id}`, 'data-art': id }, t.content.firstElementChild);
+  return el('div', { class: `list-tail art-${id}`, 'data-art': id },
+    el('button', { type: 'button', class: 'list-art-btn', title: 'Atajos de teclado (?)', 'aria-label': 'Ver los atajos de teclado' },
+      t.content.firstElementChild));
 }
 
 if (typeof document !== 'undefined') {
@@ -109,4 +112,10 @@ if (typeof document !== 'undefined') {
   toggle.checked = listArtEnabled();
   toggle.addEventListener('change', () => { localStorage.setItem(KEY, toggle.checked ? '1' : '0'); apply(); });
   apply();
+  // Un solo listener: la lista se repinta y el botón se crea de nuevo cada vez
+  document.querySelector('#repos').addEventListener('click', (ev) => {
+    if (!ev.target.closest('.list-art-btn')) return;
+    const help = document.querySelector('#keysHelp');
+    if (!help.open) help.showModal();
+  });
 }

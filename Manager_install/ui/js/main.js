@@ -16,7 +16,7 @@ import './palette.js';
 import './splitter.js';
 import './shutdown.js';
 import './github-import.js';
-import './guide.js';
+import { openGuideFirstTime } from './guide.js';
 
 $('#browseBtn').prepend(icon('folder'));
 $('#refresh').append(icon('refresh'));
@@ -69,4 +69,5 @@ $('#brand').addEventListener('mouseenter', () => { $('#brand').title = brandTitl
   await loadLists();
   await loadRepos();
   connectStream();
+  openGuideFirstTime(); // después de cargar: la guía queda sobre el panel ya pintado
 })();
