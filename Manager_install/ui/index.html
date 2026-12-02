@@ -265,16 +265,50 @@
     <span class="muted">Una URL por línea · <code>#EXCLUDE</code> excluye · <code>#NEW</code> abre ventana externa · comando opcional tras la URL · <code>## Grupo</code> agrupa los repos de debajo</span>
   </div>
   <div class="row dlg-row">
-    <span class="muted">Importar (como <code>mfs list</code>):</span>
-    <input type="text" id="ghOrg" placeholder="organización o usuario GitHub" class="w-220">
-    <input type="password" id="ghToken" placeholder="token (vacío = Token git del panel)" class="w-200">
-    <button id="ghImport">Importar de GitHub</button>
+    <button id="ghImport" title="Como mfs list: trae los repos de una organización o usuario, con filtro por nombre">Importar de GitHub…</button>
     <button id="tplBtn">Plantilla de ejemplo</button>
   </div>
   <textarea id="editorText" spellcheck="false"></textarea>
   <div class="row dlg-foot">
     <button id="editorCancel">Cancelar</button>
     <button class="primary" id="editorSave">Guardar</button>
+  </div>
+</dialog>
+
+<!-- Importar de GitHub (como "mfs list") con filtro por nombre: se carga una vez y se filtra aquí -->
+<dialog id="ghDialog" class="gh-dialog">
+  <div class="row dlg-head">
+    <strong>Importar de GitHub</strong>
+    <span class="muted">Repos de una organización o usuario · el filtro solo mira el nombre</span>
+  </div>
+  <div class="row dlg-row">
+    <input type="text" id="ghOrg" placeholder="organización o usuario" class="grow" spellcheck="false" autocomplete="off">
+    <input type="password" id="ghToken" placeholder="token (opcional)" title="Para repos privados. Vacío = el Token git del panel" class="w-200" autocomplete="off">
+    <button class="primary" id="ghLoad">Cargar</button>
+  </div>
+  <div class="gh-filters">
+    <label class="branch-field">Contiene <span class="hint">(alguna de las palabras; vacío = todos)</span>
+      <input type="text" id="ghInclude" placeholder="api, core, pay*" spellcheck="false" autocomplete="off">
+    </label>
+    <label class="branch-field">No contiene <span class="hint">(se descarta si tiene cualquiera)</span>
+      <input type="text" id="ghExclude" placeholder="test, poc, *-old" spellcheck="false" autocomplete="off">
+    </label>
+  </div>
+  <div class="row dlg-row gh-opts">
+    <label class="field"><input type="checkbox" id="ghSkipArchived" checked> Ocultar archivados</label>
+    <label class="field"><input type="checkbox" id="ghSkipForks"> Ocultar forks</label>
+    <span class="gh-count" id="ghCount" aria-live="polite"></span>
+    <button class="sm" id="ghToggleAll" disabled>Marcar ninguno</button>
+  </div>
+  <div class="fslist gh-list" id="ghList"></div>
+  <div class="row dlg-row gh-target">
+    <label class="field">Grupo <input type="text" id="ghGroup" placeholder="opcional: ## Nombre" class="w-200" spellcheck="false"></label>
+    <label class="field"><input type="radio" name="ghMode" value="append" checked> Añadir al final</label>
+    <label class="field"><input type="radio" name="ghMode" value="replace"> Reemplazar la lista</label>
+  </div>
+  <div class="row dlg-foot">
+    <button id="ghCancel">Cancelar</button>
+    <button class="primary" id="ghAdd" disabled>Añadir a la lista</button>
   </div>
 </dialog>
 
