@@ -266,7 +266,7 @@
     <span class="muted">Una URL por línea · <code>#EXCLUDE</code> excluye · <code>#NEW</code> abre ventana externa · comando opcional tras la URL · <code>## Grupo</code> agrupa los repos de debajo</span>
   </div>
   <div class="row dlg-row">
-    <button id="ghImport" title="Como mfs list: trae los repos de una organización o usuario, con filtro por nombre">Importar de GitHub…</button>
+    <button id="ghImport" title="Como mfs list: trae los repos de una organización o usuario de GitHub, o de un proyecto de Azure DevOps, con filtro por nombre">Importar repos…</button>
     <button id="tplBtn">Plantilla de ejemplo</button>
   </div>
   <textarea id="editorText" spellcheck="false"></textarea>
@@ -279,11 +279,11 @@
 <!-- Importar de GitHub (como "mfs list") con filtro por nombre: se carga una vez y se filtra aquí -->
 <dialog id="ghDialog" class="gh-dialog">
   <div class="row dlg-head">
-    <strong>Importar de GitHub</strong>
-    <span class="muted">Repos de una organización o usuario · el filtro solo mira el nombre</span>
+    <strong>Importar repos · GitHub / Azure DevOps</strong>
+    <span class="muted">GitHub: organización o usuario · Azure DevOps: URL del proyecto o de un repo · el filtro solo mira el nombre</span>
   </div>
   <div class="row dlg-row">
-    <input type="text" id="ghOrg" placeholder="organización o usuario" class="grow" spellcheck="false" autocomplete="off">
+    <input type="text" id="ghOrg" placeholder="octocat  ·  https://dev.azure.com/org/proyecto" class="grow" spellcheck="false" autocomplete="off">
     <input type="password" id="ghToken" placeholder="token (opcional)" title="Para repos privados. Vacío = el Token git del panel" class="w-200" autocomplete="off">
     <button class="primary" id="ghLoad">Cargar</button>
   </div>
@@ -586,6 +586,6 @@
   </div>
 </div>
 
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>
 </html>

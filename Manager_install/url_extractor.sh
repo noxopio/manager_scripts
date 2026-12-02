@@ -68,7 +68,8 @@ initialize_script() {
 
 show_help() {
     log_info "Uso: $0" "no-prefix"
-    log_info "Este script extrae las URLs de los repositorios de una organización de GitHub." "no-prefix"
+    log_info "Este script extrae las URLs de los repositorios de una organización de GitHub" "no-prefix"
+    log_info "o de un proyecto de Azure DevOps (pegando la URL: https://dev.azure.com/org/proyecto)." "no-prefix"
     exit 0
 }
 
@@ -80,10 +81,12 @@ fi
 # Función para solicitar el nombre de la organización
 get_org_name() {
     while true; do
-        log_info "Ingrese la organización o el usuario de GitHub (ej: octocat): " "no-prefix"
+        log_info "Ingrese la organización o usuario de GitHub (ej: octocat)" "no-prefix"
+        log_info "o la URL de Azure DevOps (ej: https://usuario@dev.azure.com/org/proyecto/_git/repo): " "no-prefix"
         printf "\t[ORG_NAME]: "
         read ORG_NAME
         if [[ -n "$ORG_NAME" ]]; then
+            parse_azure "$ORG_NAME"
             break
         else
             log_warning "El nombre de la organización no puede estar vacío. Inténtalo de nuevo."
@@ -91,13 +94,48 @@ get_org_name() {
     done
 }
 
+# Azure DevOps: de la URL se toman organización, proyecto y usuario. El repo y el token de la URL se ignoran
+# (el token se pide aparte y nunca se escribe en listRep.txt).
+#   https://[usuario[:token]@]dev.azure.com/{org}[/{proyecto}[/_git/{repo}]]
+#   https://{org}.visualstudio.com[/DefaultCollection][/{proyecto}…]
+#   azure:{org}[/{proyecto}]
+PROVIDER=github
+parse_azure() {
+    local in="$1" userinfo=""
+    AZ_ORG="" AZ_PROJECT="" AZ_USER=""
+    if [[ "$in" =~ ^https?://(([^@/]+)@)?dev\.azure\.com/([^/?#]+)(/([^/?#]+))? ]]; then
+        userinfo="${BASH_REMATCH[2]}"; AZ_ORG="${BASH_REMATCH[3]}"; AZ_PROJECT="${BASH_REMATCH[5]}"
+    elif [[ "$in" =~ ^https?://(([^@/]+)@)?([^./]+)\.visualstudio\.com(/DefaultCollection)?(/([^/?#]+))? ]]; then
+        userinfo="${BASH_REMATCH[2]}"; AZ_ORG="${BASH_REMATCH[3]}"; AZ_PROJECT="${BASH_REMATCH[6]}"
+    elif [[ "$in" =~ ^azure:([^/]+)(/([^/]+))? ]]; then
+        AZ_ORG="${BASH_REMATCH[1]}"; AZ_PROJECT="${BASH_REMATCH[3]}"
+    else
+        return 0
+    fi
+    [ "$AZ_PROJECT" = "_git" ] && AZ_PROJECT=""
+    AZ_USER="${userinfo%%:*}"
+    [[ "$AZ_USER" =~ ^[A-Za-z0-9._%+-]+$ ]] || AZ_USER="" # va dentro de un sed y de la URL: solo caracteres seguros
+    [[ "$userinfo" == *:* ]] && log_warning "La URL traía un token: se ignora (no se guarda en la lista). Escríbelo cuando se pida."
+    PROVIDER=azure
+    ORG_NAME="$AZ_ORG${AZ_PROJECT:+/$AZ_PROJECT}"
+    ORG_NAME="${ORG_NAME//%20/ }"
+}
+
 get_token() {
-    while true; do
-        log_info "Ingrese el token de acceso (deje vacío para acceso público): "
+    if [ "$PROVIDER" = "azure" ]; then
+        log_info "Azure DevOps necesita un token (PAT con permiso Code: Read). Vacío = usar MFS_GIT_TOKEN."
         printf "\t [TOKEN]: "
-        read TOKEN
-        break 
-    done
+        read -s TOKEN; echo
+        [ -z "$TOKEN" ] && TOKEN="$MFS_GIT_TOKEN"
+        if [ -z "$TOKEN" ]; then
+            log_warning "Sin token no se pueden listar los repos de Azure DevOps."
+            exit 1
+        fi
+        return
+    fi
+    log_info "Ingrese el token de acceso (deje vacío para acceso público): "
+    printf "\t [TOKEN]: "
+    read TOKEN
 }
 
 generate_empty_file() {
@@ -143,6 +181,7 @@ esac
 # Va después de get_token: con token, también se ven las organizaciones privadas.
 show_org(){
     log_info "La organización es: $ORG_NAME"
+    [ "$PROVIDER" = "azure" ] && return 0
     local headers=() code
     [ -n "$TOKEN" ] && headers=(-H "Authorization: token $TOKEN")
     code=$(curl "${headers[@]}" -s -o /dev/null -w '%{http_code}' "https://api.github.com/orgs/$ORG_NAME")
@@ -199,7 +238,28 @@ extract_urls() {
     # Solo URLs de repo (github.com/dueño/repo): la respuesta también trae el html_url del dueño
     echo "$1" | grep -o '"html_url": "[^"]*' | sed 's/"html_url": "//' | grep -E '^https://github\.com/[^/]+/[^/]+$' | sort | uniq
 }
+# Azure DevOps: un solo GET (este endpoint no pagina). Se guarda la remoteUrl con el usuario de la URL
+# pegada (o sin usuario), nunca con el token.
+fetch_azure_repositories() {
+    local org="${AZ_ORG// /%20}" project="${AZ_PROJECT// /%20}" out code body
+    local api="https://dev.azure.com/$org${project:+/$project}/_apis/git/repositories?api-version=7.1"
+    out=$(curl -s -u ":$TOKEN" -w $'\n%{http_code}' "$api")
+    code="${out##*$'\n'}"; body="${out%$'\n'*}"
+    > listRep.txt
+    case "$code" in
+        200) ;;
+        401|203|302) log_warning "Azure DevOps rechazó el token (caducado o sin permiso Code: Read)."; return ;;
+        404) log_warning "No se encontró '$ORG_NAME' en Azure DevOps (o el token no tiene acceso)."; return ;;
+        *) log_warning "Azure DevOps respondió $code."; return ;;
+    esac
+    echo "$body" | grep -o '"remoteUrl" *: *"[^"]*"' | sed -e 's/^"remoteUrl" *: *"//' -e 's/"$//' \
+        | sed -E 's#^(https?://)[^@/]*@#\1#' \
+        | if [ -n "$AZ_USER" ]; then sed -E "s#^(https?://)#\1$AZ_USER@#"; else cat; fi \
+        | sort -u >> listRep.txt
+}
+
 fetch_repositories() {
+    [ "$PROVIDER" = "azure" ] && { fetch_azure_repositories; return; }
     local headers=()
     [ -n "$TOKEN" ] && headers=(-H "Authorization: token $TOKEN")
     > listRep.txt # una sola vez: antes se vaciaba en cada página y solo quedaba la última

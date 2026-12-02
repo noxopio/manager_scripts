@@ -6,9 +6,20 @@ export const STATUS_LABEL = { idle: 'inactivo', running: 'en curso', ok: 'termin
 export const COMPILE_LABEL = { compiling: 'compilando…', ready: 'listo', failed: 'error de compilación' };
 export const ACTION_LABEL = { pull: 'pull', install: 'install', updeps: 'updeps', run: 'run', status: 'status', commit: 'commit', push: 'push', checkout: 'checkout', newbranch: 'nueva rama' };
 
+// El toast es un popover: así entra en la top layer, encima de los diálogos abiertos con showModal()
+// (ningún z-index los supera). Se reabre en cada aviso para quedar sobre el último modal abierto.
 export function toast(msg) {
-  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
-  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2600);
+  const t = $('#toast'); t.textContent = msg;
+  clearTimeout(toast.t); clearTimeout(toast.h);
+  if (t.showPopover) {
+    try { if (t.matches(':popover-open')) t.hidePopover(); t.showPopover(); } catch {}
+    requestAnimationFrame(() => t.classList.add('show'));
+  } else t.classList.add('show');
+  // Errores largos (p. ej. de una API) se quedan más tiempo
+  toast.t = setTimeout(() => {
+    t.classList.remove('show');
+    if (t.hidePopover) toast.h = setTimeout(() => { try { t.hidePopover(); } catch {} }, 220);
+  }, msg.length > 80 ? 5000 : 2600);
 }
 
 export async function api(path, opts = {}) {

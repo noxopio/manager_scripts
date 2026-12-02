@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -561,4 +561,25 @@ test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
   assert.equal(out.contentType, 'application/json');
   assert.deepEqual(out.headers, [['content-type', 'application/json'], ['x-a', '1:2']]);
   assert.equal(out.body, '{"ok":true}');
+});
+
+test('parseAzureSource: URL de un repo con usuario:token → org + proyecto, sin token', () => {
+  const src = parseAzureSource('https://carlos.camacho:secreto@dev.azure.com/AXAColpatriaInsurance/ARLSource/_git/txnportal-app-branch-office');
+  assert.deepEqual(src, { org: 'AXAColpatriaInsurance', project: 'ARLSource', user: 'carlos.camacho' });
+});
+
+test('parseAzureSource: solo org, proyecto con espacios, visualstudio.com y forma corta', () => {
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg'), { org: 'miorg', project: '', user: '' });
+  assert.deepEqual(parseAzureSource('https://dev.azure.com/miorg/Mi%20Proyecto/'), { org: 'miorg', project: 'Mi Proyecto', user: '' });
+  assert.deepEqual(parseAzureSource('https://miorg.visualstudio.com/DefaultCollection/Proy/_git/r'), { org: 'miorg', project: 'Proy', user: '' });
+  assert.deepEqual(parseAzureSource('azure:miorg/Proy'), { org: 'miorg', project: 'Proy', user: '' });
+});
+
+test('detectRepoProvider: GitHub por nombre o URL, Azure por URL, resto rechazado', () => {
+  assert.equal(parseAzureSource('octocat'), null);
+  assert.equal(parseAzureSource('https://github.com/octocat'), null);
+  assert.equal(detectRepoProvider('octocat').provider.id, 'github');
+  assert.deepEqual(parseGithubSource('https://github.com/octocat/hello'), { owner: 'octocat' });
+  assert.equal(detectRepoProvider('https://dev.azure.com/o/p').provider.id, 'azure');
+  assert.throws(() => detectRepoProvider('https://gitlab.com/grupo'), /Formato no reconocido/);
 });

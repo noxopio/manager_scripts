@@ -118,7 +118,7 @@ const both = {
   // Equivalencias, como tabla HTML debajo del diagrama
   table: [
     ['mfs pull / install / updeps / run', 'Pull · Install · Updeps · Run'],
-    ['mfs list', 'Editar lista → Importar de GitHub…'],
+    ['mfs list', 'Editar lista → Importar repos…'],
     ['mfs status · commit · push · checkout', 'sección Git (Ver cambios, Commit…, Push…)'],
     ['mfs -b rama newbranch', 'Nueva rama…'],
     ['mfs unlock', 'botón Desbloquear de la tarjeta'],
