@@ -148,7 +148,7 @@ https://github.com/usuario/repo4.git npm run dev #NEW
 >[!WARNING]
 > El comando `mfs list` sobrescribirá el contenido existente del archivo `listRep.txt`. Se recomienda realizar un respaldo si contiene información importante.
 
-`mfs list` pide, además del token, un **filtro opcional por nombre** para organizaciones grandes: "Contiene" (basta con una de las palabras) y "No contiene" (se descarta si tiene cualquiera). Las palabras van separadas por comas y `*` es comodín: `api-*` = empieza por `api-`, `*-test` = termina en `-test`. Ejemplo: Contiene `pagos, auth` · No contiene `test, poc`.
+`mfs list` acepta una **organización o un usuario** de GitHub (si no es organización, usa los repos del usuario). Pide, además del token, un **filtro opcional por nombre** para organizaciones grandes: "Contiene" (basta con una de las palabras) y "No contiene" (se descarta si tiene cualquiera). Las palabras van separadas por comas y `*` es comodín: `api-*` = empieza por `api-`, `*-test` = termina en `-test`. Ejemplo: Contiene `pagos, auth` · No contiene `test, poc`. Para probarlo con una cuenta pública: usuario `octocat`, Contiene `hello`.
 
 ---
 
