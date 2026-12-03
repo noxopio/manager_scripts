@@ -292,6 +292,28 @@ fi
 declare -A source_repos        # Almacenar URL → comando
 declare -A external_repos      # Almacenar URL → flag de ventana externa
 
+## Separa una línea de la lista en URL, comando y marca #NEW sin modificar el comando: conserva las comillas
+## y los espacios internos (antes "xargs" quitaba las comillas y "awk" juntaba los espacios, y fallaban
+## comandos como: node -e "console.log('a  b')"). Deja el resultado en repo_url, repo_command y repo_flag.
+parse_repo_line() {
+    local rest last
+    rest="${1#"${1%%[![:space:]]*}"}"            # sin espacios al inicio
+    rest="${rest%"${rest##*[![:space:]]}"}"      # ni al final
+    repo_url="${rest%%[[:space:]]*}"             # primera palabra
+    rest="${rest:${#repo_url}}"
+    rest="${rest#"${rest%%[![:space:]]*}"}"
+    repo_flag=""
+    if [[ -n "$rest" ]]; then
+        last="${rest##*[[:space:]]}"             # última palabra: "#NEW" (o "" vacío) no forma parte del comando
+        if [[ "$last" == *"#NEW"* || "$last" == '""' ]]; then
+            [[ "$last" == *"#NEW"* ]] && repo_flag="#NEW"
+            rest="${rest%"$last"}"
+            rest="${rest%"${rest##*[![:space:]]}"}"
+        fi
+    fi
+    repo_command="${rest:-npm run start}"        # sin comando: "npm run start"
+}
+
 # Leer el archivo y procesar las líneas
 while IFS= read -r line; do
     line="${line%$'\r'}"   # Soportar archivos con saltos de línea Windows (CRLF)
@@ -301,7 +323,7 @@ while IFS= read -r line; do
     fi
 
     # Extraer URL, comando y flag opcional
-    repo_url=$(echo "$line" | awk '{print $1}')
+    parse_repo_line "$line"
     # "https://usuario:@host/..." (token vacío) equivale a "https://usuario@host/...": el token llega por MFS_GIT_TOKEN
     repo_url="${repo_url/:@/@}"
 
@@ -309,19 +331,6 @@ while IFS= read -r line; do
     if [[ -n "$MFS_ONLY" && "$(basename "$repo_url" .git)" != "$MFS_ONLY" ]]; then
         continue
     fi
-
-    repo_command=$(echo "$line" | awk '{$1=""; $NF=""; print $0}' | xargs)  # Extrae el comando sin el flag
-    repo_flag=$(echo "$line" | awk '{print $NF}')  # Extrae la última palabra (posible flag)
-
-    # Si el flag no es "#NEW" ni vacío, considera que no hay flag
-    if [[ "$repo_flag" != *"#NEW"* && "$repo_flag" != "\"\"" ]]; then
-        repo_command=$(echo "$line" | awk '{$1=""; print $0}' | xargs)  # Recupera el comando completo
-        repo_flag=""
-    fi
-
-
-    # Si no hay comando, usar "npm run start"
-    [[ -z "$repo_command" || "$repo_command" == "$repo_url" ]] && repo_command="npm run start"
 
     # Guardar en array asociativo
     source_repos["$repo_url"]="$repo_command"

@@ -656,3 +656,40 @@ test('attributeProcesses: grupo del job → panel, puerto del job → puerto, aj
   assert.equal(by.get(8100).owner, null);
   assert.deepEqual(by.get(3000).owner, { repo: 'shell', action: 'install', via: 'panel' });
 });
+// parse_repo_line (manager_repo.sh): se prueba la función real extraída del script, con Git Bash / bash.
+// Se omite si no hay un bash adecuado (en Windows, el bash de System32 es WSL y no sirve).
+const BASH_FOR_TESTS = (() => {
+  const fs = require('node:fs');
+  if (process.env.MFS_BASH && fs.existsSync(process.env.MFS_BASH)) return process.env.MFS_BASH;
+  if (process.platform !== 'win32') return '/bin/bash';
+  return ['C:\\Program Files\\Git\\bin\\bash.exe', 'C:\\Program Files (x86)\\Git\\bin\\bash.exe'].find((p) => fs.existsSync(p)) || null;
+})();
+function parseRepoLineBash(line) {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  const fn = /^parse_repo_line\(\) \{[\s\S]*?^\}/m.exec(src)[0];
+  const out = require('node:child_process').execFileSync(BASH_FOR_TESTS,
+    ['-c', `${fn}\nparse_repo_line "$1"; printf '%s\\n%s\\n%s' "$repo_url" "$repo_command" "$repo_flag"`, 'test', line], { encoding: 'utf8' });
+  const [url, command, flag] = out.split('\n');
+  return { url, command, flag };
+}
+
+test('parse_repo_line: conserva comillas y espacios del comando; #NEW y "" al final no son parte de él', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const u = 'https://github.com/org/demo.git';
+  assert.deepEqual(parseRepoLineBash(u), { url: u, command: 'npm run start', flag: '' });
+  assert.deepEqual(parseRepoLineBash(`  ${u}   npm run dev  `), { url: u, command: 'npm run dev', flag: '' });
+  assert.deepEqual(parseRepoLineBash(`${u} npm run dev #NEW`), { url: u, command: 'npm run dev', flag: '#NEW' });
+  assert.deepEqual(parseRepoLineBash(`${u} #NEW`), { url: u, command: 'npm run start', flag: '#NEW' });
+  assert.deepEqual(parseRepoLineBash(`${u} node -e "console.log('a  b')"`), { url: u, command: `node -e "console.log('a  b')"`, flag: '' });
+  assert.deepEqual(parseRepoLineBash(`${u} npm run start -- --port=4300 ""`), { url: u, command: 'npm run start -- --port=4300', flag: '' });
+  assert.deepEqual(parseRepoLineBash(`${u}\tnpm run dev\t#NEW`), { url: u, command: 'npm run dev', flag: '#NEW' });
+});
+
+test('parseList: el comando del panel coincide con el de bash (comillas y espacios intactos)', () => {
+  const [r] = parseList(`https://github.com/org/demo.git node -e "console.log('a  b')" #NEW`);
+  assert.equal(r.command, `node -e "console.log('a  b')"`);
+  assert.equal(r.isNew, true);
+  const [s] = parseList('https://github.com/org/demo.git npm start ""');
+  assert.equal(s.command, 'npm start');
+  assert.equal(s.isNew, false);
+});

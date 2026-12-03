@@ -213,12 +213,14 @@ function parseList(content) {
       continue;
     }
     if (!line || line.includes('#EXCLUDE') || line.startsWith('#')) continue;
-    const tokens = line.split(/\s+/);
-    const url = tokens[0];
-    const last = tokens[tokens.length - 1];
-    const isNew = tokens.length > 1 && last.includes('#NEW');
-    const cmdTokens = isNew ? tokens.slice(1, -1) : tokens.slice(1);
-    const command = cmdTokens.join(' ') || 'npm run start';
+    // Igual que parse_repo_line en bash: el comando se conserva tal cual (comillas y espacios internos);
+    // la última palabra "#NEW" (o "" vacío) no forma parte de él.
+    const url = line.split(/\s+/)[0];
+    let rest = line.slice(url.length).trim();
+    const last = rest.split(/\s+/).pop();
+    const isNew = !!rest && last.includes('#NEW');
+    if (rest && (isNew || last === '""')) rest = rest.slice(0, rest.length - last.length).trim();
+    const command = rest || 'npm run start';
     // Igual que en bash: `basename "$repo_url" .git` (nombre de la carpeta que crea git clone)
     const name = url.replace(/\/+$/, '').split('/').pop().replace(/\.git$/, '');
     repos.push({ name, url: stripCreds(url), command, isNew, group });

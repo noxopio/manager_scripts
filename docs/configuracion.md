@@ -23,7 +23,7 @@ https://usuario@dev.azure.com/org/proyecto/_git/pagos
 | Elemento | Regla |
 |---|---|
 | URL | Primera palabra de la línea. La carpeta del repo es el último tramo de la URL sin `.git` |
-| Comando | El resto de la línea. Lo usa `run`. Si no hay ninguno, se usa `npm run start` |
+| Comando | El resto de la línea, tal cual: se respetan comillas y espacios (`node -e "console.log('hola')"`). Lo usa `run`. Si no hay ninguno, se usa `npm run start` |
 | `#NEW` | Si es la **última** palabra, `run` abre ese repo en una ventana de terminal aparte |
 | `#EXCLUDE` | En **cualquier** parte de la línea, la excluye de todas las operaciones |
 | `# …` | Una línea que empieza por `#` (aunque tenga espacios delante) es un comentario |

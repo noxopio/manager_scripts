@@ -104,7 +104,7 @@ https://usuario@dev.azure.com/org/proyecto/_git/pagos
 | Elemento | Regla |
 |---|---|
 | URL | Primera palabra. La carpeta del repo es el último tramo de la URL sin `.git` |
-| Comando | El resto de la línea. Lo usa `run`; por defecto `npm run start` |
+| Comando | El resto de la línea, tal cual (se respetan comillas y espacios). Lo usa `run`; por defecto `npm run start` |
 | `#NEW` | Si es la última palabra, `run` abre ese repo en otra ventana de terminal |
 | `#EXCLUDE` | En cualquier parte de la línea, la excluye de todo |
 | `# …` | Línea de comentario (aunque tenga espacios delante) |
