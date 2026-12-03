@@ -35,7 +35,7 @@ Está pensado para desarrolladores que trabajan a diario con varios repositorios
 | Orquestación | Clonar o actualizar (`pull`), instalar dependencias (`install`, `updeps`) y ejecutar el comando de cada repo (`run`), en paralelo. Exclusiones con `#EXCLUDE` y ventana propia con `#NEW` |
 | Git | `status`, `commit` (con `git add .`), `push` (nunca `--force`), `checkout`, `newbranch` y `unlock` de bloqueos `index.lock` |
 | Procesos | `ps` y `kill` de procesos Node desde la terminal; parada selectiva y por repo desde el panel |
-| ⌁ Automatización | Un proceso por repo, fallos aislados con código de salida `1` al final, comando de instalación (`-i`) y de ejecución (`-r`) configurables, repos privados con `MFS_GIT_TOKEN` |
+|  Automatización | Un proceso por repo, fallos aislados con código de salida `1` al final, comando de instalación (`-i`) y de ejecución (`-r`) configurables, repos privados con `MFS_GIT_TOKEN` |
 | ▧ Panel web | Tarjeta por repo con rama, cambios, puerto y estado de compilación. Acciones individuales y globales, log en vivo por repo, editor e importador de listas (GitHub / Azure DevOps), cURL, Base64 y paleta `Ctrl+K` |
 
 ---
