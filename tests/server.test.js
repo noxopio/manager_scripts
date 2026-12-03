@@ -564,8 +564,8 @@ test('parseCurlOutput: último bloque de cabeceras, cuerpo y métricas', () => {
 });
 
 test('parseAzureSource: URL de un repo con usuario:token → org + proyecto, sin token', () => {
-  const src = parseAzureSource('https://usuario:secreto@dev.azure.com/org/proyecto/_git/portal-app-branch-office');
-  assert.deepEqual(src, { org: 'org', project: 'proyecto', user: 'usuario' });
+  const src = parseAzureSource('https://usuario.ejemplo:secreto@dev.azure.com/OrgEjemplo/ProyectoDemo/_git/portal-app-demo');
+  assert.deepEqual(src, { org: 'OrgEjemplo', project: 'ProyectoDemo', user: 'usuario.ejemplo' });
 });
 
 test('parseAzureSource: solo org, proyecto con espacios, visualstudio.com y forma corta', () => {
