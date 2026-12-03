@@ -353,7 +353,13 @@ La tarjeta muestra:
 |---|---|
 | Detener | El árbol de procesos de ese repo |
 | Detener todo | Solo lo lanzado por este panel |
-| Procesos Node | Lista todos los procesos node del equipo y termina solo los marcados. Los paneles mfs están protegidos |
+| Procesos Node | Lista todos los procesos node del equipo con su PID, a qué pertenecen, sus puertos y su memoria, y termina solo los marcados. Los paneles mfs están protegidos |
+
+En **Procesos Node**, la columna *Pertenece a* muestra `repo · acción` cuando:
+- el proceso lo lanzó este panel (por su grupo de procesos);
+- o escucha en el puerto detectado de uno de sus repos.
+
+Los procesos iniciados fuera del panel (por ejemplo con `mfs run`) aparecen con `—`; reconócelos por su puerto (`:4200`). La confirmación lista lo mismo antes de matar.
 | Cerrar panel / Ctrl+C | Detiene lo lanzado por este panel y apaga el servidor (cuenta atrás de 10 s desde el botón; tras 30 s fuerza el cierre) |
 
 ### Listas y token

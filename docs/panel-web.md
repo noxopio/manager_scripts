@@ -126,10 +126,23 @@ Si el log no menciona ningún empaquetador (un Express o un mock con `node serve
 |---|---|
 | **Detener** (tarjeta) | El árbol de procesos de ese repo. Windows: `taskkill /T /F` sobre el grupo del proceso. Unix: `SIGTERM` al grupo |
 | **Detener todo** | Solo los procesos lanzados por **este** panel |
-| **Procesos Node** (Herramientas) | Lista todos los procesos `node` del equipo y termina solo los que marques. Los paneles mfs abiertos aparecen señalados y no se pueden marcar |
+| **Procesos Node** (Herramientas) | Lista todos los procesos `node` del equipo y termina solo los que marques. Los paneles mfs abiertos aparecen señalados y no se pueden marcar. Detalle debajo de la tabla |
 | **Cerrar panel** / `Ctrl+C` | Detiene los procesos de este panel y apaga el servidor. Desde el botón hay una cuenta atrás de 10 s. Si algún proceso no se cierra en 30 s, se fuerza y se avisa |
 
 Una tarjeta pasa a *detenido* cuando el proceso terminó y, si tenía puerto, ese puerto quedó libre (espera hasta 20 s).
+
+### Procesos Node: a qué pertenece cada proceso
+
+Cada fila muestra PID, **Pertenece a**, puertos en escucha, memoria y, en Linux/macOS, el comando.
+
+| Pertenece a | Cómo se deduce |
+|---|---|
+| `repo · acción` | El proceso es del grupo de procesos de un job de este panel. También aparece así si escucha en el puerto detectado del repo (por ejemplo el `ng serve` de un Run) |
+| `este panel` / `panel mfs :4778` | Paneles mfs. Protegidos, no se pueden marcar |
+| `—` | Iniciado fuera de este panel (`mfs run` en la terminal, otro proyecto…). Reconócelo por su puerto |
+
+- La confirmación de **Matar seleccionados** repite esos datos por cada PID y avisa de cuántos no tienen dueño conocido.
+- Los datos salen de `tasklist` + `netstat` en Windows y de `ps` + `lsof` en Linux/macOS. Se consultan en paralelo solo al abrir el diálogo o pulsar ↻, y tardan lo mismo que la lista anterior.
 
 ---
 

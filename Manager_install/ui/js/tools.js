@@ -8,19 +8,38 @@ toolsMenu.querySelector('.menu-list').addEventListener('click', () => { toolsMen
 document.addEventListener('click', (ev) => { if (toolsMenu.open && !toolsMenu.contains(ev.target)) toolsMenu.open = false; });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && toolsMenu.open) { toolsMenu.open = false; toolsMenu.querySelector('summary').focus(); } });
 
-// Equivalente a "mfs ps" / "mfs kill"
+// Equivalente a "mfs ps" / "mfs kill". Cada fila dice a quién pertenece el proceso (servidor: /api/ps):
+// "repo · acción" si es de un job de este panel (por su grupo de procesos o por el puerto del repo).
+let psData = new Map();
+const psOwner = (p) => p.self ? 'este panel'
+  : p.panel ? `panel mfs :${p.panel.port}`
+  : p.owner ? `${p.owner.repo}${p.owner.action ? ' · ' + p.owner.action : ''}`
+  : '—';
+const psPorts = (p) => (p.ports || []).map((x) => ':' + x).join(' ');
+// Orden: lo de este panel (por repo), lo que tiene puertos, el resto y, al final, los paneles
+const psRank = (p) => (p.self || p.panel ? 3 : p.owner ? 0 : (p.ports || []).length ? 1 : 2);
+
 async function loadPs() {
   try {
     const { processes } = await api('/api/ps');
+    psData = new Map(processes.map((p) => [p.pid, p]));
     const list = $('#psList'); list.textContent = '';
     if (!processes.length) { list.textContent = 'No hay procesos de Node en ejecución.'; return; }
-    for (const p of processes) {
+    const sorted = [...processes].sort((a, b) => psRank(a) - psRank(b)
+      || (a.owner?.repo || '').localeCompare(b.owner?.repo || '') || a.pid - b.pid);
+    list.append(el('div', { class: 'ps-row ps-head' }, el('span', {}), el('span', {}, 'PID'), el('span', {}, 'Pertenece a'),
+      el('span', {}, 'Puertos'), el('span', {}, 'Memoria'), el('span', {}, 'Comando')));
+    for (const p of sorted) {
       const protectedProc = p.self || !!p.panel;
-      const tag = p.self ? '← este panel'
-        : p.panel ? `← panel mfs :${p.panel.port} (${p.panel.workDir})`
-        : (p.command || '');
       const box = el('input', { type: 'checkbox', value: String(p.pid), ...(protectedProc ? { disabled: '' } : {}) });
-      list.append(el('label', { class: 'ps-row' }, box, el('span', {}, `PID ${String(p.pid).padEnd(8)} ${String(p.memory || '').padEnd(12)} ${tag}`)));
+      const how = p.owner ? (p.owner.via === 'puerto' ? 'Por el puerto del repo en este panel' : 'Lanzado por este panel') : '';
+      const cmd = p.panel ? p.panel.workDir : (p.command || '');
+      list.append(el('label', { class: 'ps-row' + (protectedProc ? ' ps-protected' : '') }, box,
+        el('span', { class: 'ps-pid' }, String(p.pid)),
+        el('span', { class: p.owner ? 'ps-owner' : 'ps-muted', title: how }, psOwner(p)),
+        el('span', { class: 'ps-ports' }, psPorts(p) || '—'),
+        el('span', { class: 'ps-muted' }, p.memory || ''),
+        el('span', { class: 'ps-cmd ps-muted', title: cmd }, cmd)));
     }
   } catch (e) { $('#psList').textContent = e.message; }
 }
@@ -35,9 +54,15 @@ $('#psSelectAll').onclick = () => {
 $('#killNode').onclick = async () => {
   const pids = psBoxes().filter((b) => b.checked).map((b) => Number(b.value));
   if (!pids.length) return toast('Marca al menos un proceso');
+  const lines = pids.map((pid) => {
+    const p = psData.get(pid) || { pid };
+    return `  PID ${pid} · ${psOwner(p)}${psPorts(p) ? ' · ' + psPorts(p) : ''}`;
+  });
+  const unknown = pids.filter((pid) => !psData.get(pid)?.owner).length;
   const ok = await ask({
     title: 'Matar procesos Node',
-    message: `Se terminarán ${pids.length} proceso(s) de Node:\n\n${pids.map((p) => '  PID ' + p).join('\n')}\n\nPueden incluir procesos iniciados fuera del panel.`,
+    message: `Se terminarán ${pids.length} proceso(s) de Node:\n\n${lines.join('\n')}`
+      + (unknown ? `\n\n${unknown} de ellos no se sabe a qué pertenecen (iniciados fuera de este panel): revisa su puerto y su comando.` : ''),
     okText: 'Matar seleccionados',
     danger: true,
   });

@@ -537,16 +537,21 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
 // recogemos los WINPID de todo ese grupo y matamos cada árbol nativo con taskkill /T.
 function killWindowsTree(pid, done) {
   execFile(BASH, ['-c', 'ps'], { timeout: 10000, windowsHide: true, env: childEnv() }, (err, out) => {
-    const winpids = new Set([String(pid)]);
-    if (!err) {
-      const rows = out.split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)).filter((c) => c.length >= 4);
-      const root = rows.find((c) => c[3] === String(pid));
-      if (root) for (const c of rows) if (c[2] === root[2]) winpids.add(c[3]);
-    }
+    const winpids = msysGroupWinpids(err ? '' : out, pid);
     const taskArgs = ['/T', '/F'];
-    for (const w of winpids) taskArgs.push('/PID', w);
+    for (const w of winpids) taskArgs.push('/PID', String(w));
     execFile('taskkill', taskArgs, { windowsHide: true }, () => done && done());
   });
+}
+
+// Salida de "ps" de MSYS (PID PPID PGID WINPID …): WINPIDs del grupo de procesos del bash cuyo WINPID es pid.
+// Incluye siempre pid. Pura, para los tests.
+function msysGroupWinpids(psText, pid) {
+  const ids = new Set([Number(pid)]);
+  const rows = String(psText || '').split(/\r?\n/).slice(1).map((l) => l.trim().split(/\s+/)).filter((c) => c.length >= 4);
+  const root = rows.find((c) => c[3] === String(pid));
+  if (root) for (const c of rows) if (c[2] === root[2]) ids.add(Number(c[3]));
+  return ids;
 }
 
 // Marca "detenido" cuando el bash terminó, el kill acabó y (si había puerto) el puerto ya está libre.
@@ -597,27 +602,109 @@ function listNodeProcesses() {
         resolve(rows.map((c) => ({ pid: Number(c[1]), memory: c[4], self: Number(c[1]) === process.pid })));
       });
     } else {
-      execFile('ps', ['-A', '-o', 'pid=,rss=,args='], (err, out) => {
+      execFile('ps', ['-A', '-o', 'pid=,pgid=,rss=,args='], (err, out) => {
         if (err) return resolve([]);
-        resolve(out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m && /(^|\/)node(\s|$)/.test(m[3]))
-          .map((m) => ({ pid: Number(m[1]), memory: `${Math.round(m[2] / 1024)} MB`, command: m[3].slice(0, 120), self: Number(m[1]) === process.pid })));
+        resolve(out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m && /(^|\/)node(\s|$)/.test(m[4]))
+          .map((m) => ({ pid: Number(m[1]), pgid: Number(m[2]), memory: `${Math.round(m[3] / 1024)} MB`, command: stripCreds(m[4]).slice(0, 120), self: Number(m[1]) === process.pid })));
       });
     }
   });
 }
 
-// Procesos node con la marca de panel (este panel u otro panel mfs abierto).
+// ── A quién pertenece cada proceso de "Procesos Node" (puertos + grupo de procesos de cada job) ──
+// Ejecuta un comando y devuelve su salida; ante error o tiempo agotado, '' (la fila sale sin esos datos).
+function runText(cmd, cmdArgs, timeout = 3000) {
+  return new Promise((resolve) => {
+    try {
+      execFile(cmd, cmdArgs, { timeout, windowsHide: true, maxBuffer: 8e6, env: childEnv() }, (err, out) => resolve(err && !out ? '' : String(out || '')));
+    } catch { resolve(''); }
+  });
+}
+
+const addPort = (map, pid, port) => {
+  if (!pid || !port) return;
+  const list = map.get(pid) || [];
+  if (!list.includes(port)) { list.push(port); list.sort((a, b) => a - b); }
+  map.set(pid, list);
+};
+
+// "netstat -ano" de Windows → Map<pid, puertos en escucha>. Una fila en escucha tiene la dirección remota con
+// puerto 0 ("0.0.0.0:0", "[::]:0"); así no depende del idioma de la columna de estado (LISTENING, ESCUCHANDO…).
+function parseNetstat(text) {
+  const map = new Map();
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const c = line.trim().split(/\s+/);
+    if (c.length < 5 || !/^TCP/i.test(c[0]) || !/:0$/.test(c[2])) continue;
+    addPort(map, Number(c[c.length - 1]), Number((/:(\d+)$/.exec(c[1]) || [])[1]));
+  }
+  return map;
+}
+
+// "lsof -nP -iTCP -sTCP:LISTEN" (Linux/macOS) → Map<pid, puertos en escucha>.
+function parseLsof(text) {
+  const map = new Map();
+  for (const line of String(text || '').split(/\r?\n/).slice(1)) {
+    const c = line.trim().split(/\s+/);
+    if (c.length < 9) continue;
+    const name = c[c.length - 1] === '(LISTEN)' ? c[c.length - 2] : c[c.length - 1];
+    addPort(map, Number(c[1]), Number((/:(\d+)$/.exec(name) || [])[1]));
+  }
+  return map;
+}
+
+// Añade a cada proceso sus puertos y su dueño:
+//   via 'panel'  → el proceso pertenece al grupo de procesos de un job de este panel (groupOf: pid/pgid → repo)
+//   via 'puerto' → escucha en el puerto detectado de un job de este panel
+// Este panel y los demás paneles mfs no llevan dueño (ya van marcados y protegidos). Pura, para los tests.
+function attributeProcesses(procs, { jobs = [], portsByPid = new Map(), groupOf = new Map() } = {}) {
+  const byPort = new Map();
+  for (const j of jobs) if (j.port) byPort.set(j.port, j);
+  const actionOf = new Map(jobs.map((j) => [j.repo, j.action]));
+  return procs.map((p) => {
+    const ports = portsByPid.get(p.pid) || [];
+    let owner = null;
+    if (!p.self && !p.panel) {
+      const repo = groupOf.get(p.pid) || (p.pgid ? groupOf.get(p.pgid) : undefined);
+      if (repo) owner = { repo, action: actionOf.get(repo) || null, via: 'panel' };
+      else {
+        const j = ports.map((port) => byPort.get(port)).find(Boolean);
+        if (j) owner = { repo: j.repo, action: j.action, via: 'puerto' };
+      }
+    }
+    return { ...p, ports, owner };
+  });
+}
+
+// Procesos node con la marca de panel, sus puertos y su dueño. Las consultas van en paralelo:
+// el tiempo total es el de la más lenta (tasklist / ps), y el grupo MSYS solo se pide si hay jobs en marcha.
 async function listNodeWithPanels() {
-  const procs = await listNodeProcesses();
+  const active = [...jobs.entries()].filter(([, j]) => (j.status === 'running' || j.status === 'stopping') && j.child && j.child.pid);
+  const [procs, portsText, psText] = await Promise.all([
+    listNodeProcesses(),
+    IS_WIN ? runText('netstat', ['-ano']) : runText('lsof', ['-nP', '-iTCP', '-sTCP:LISTEN']),
+    IS_WIN && active.length ? runText(BASH, ['-c', 'ps']) : Promise.resolve(''),
+  ]);
   const panels = readPanels(procs);
-  return procs.map((p) => ({ ...p, panel: panels.get(p.pid) || null }));
+  const groupOf = new Map();
+  for (const [name, j] of active) {
+    // Windows: WINPIDs del grupo MSYS del bash del job. Unix: el job es líder de su grupo (detached), PGID = su PID.
+    const ids = IS_WIN ? msysGroupWinpids(psText, j.child.pid) : [j.child.pid];
+    for (const id of ids) groupOf.set(id, name);
+  }
+  return attributeProcesses(procs.map((p) => ({ ...p, panel: panels.get(p.pid) || null })), {
+    jobs: active.map(([name, j]) => ({ repo: name, action: j.action, port: j.port })),
+    portsByPid: IS_WIN ? parseNetstat(portsText) : parseLsof(portsText),
+    groupOf,
+  });
 }
 
 // Mata los procesos node indicados (elegidos en la lista "Procesos Node"), nunca este panel
 // ni otros paneles mfs abiertos: solo se aceptan PIDs que siguen vivos en la lista actual.
 async function killNode(pids) {
   const wanted = new Set(pids.map(Number));
-  const targets = (await listNodeWithPanels()).filter((p) => wanted.has(p.pid) && !p.self && !p.panel);
+  const procs = await listNodeProcesses();
+  const panels = readPanels(procs);
+  const targets = procs.filter((p) => wanted.has(p.pid) && !p.self && !panels.has(p.pid));
   if (IS_WIN) {
     for (let i = 0; i < targets.length; i += 50) {
       const taskArgs = ['/F'];
@@ -1292,4 +1379,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

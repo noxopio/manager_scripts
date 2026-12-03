@@ -6,6 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
+  parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
   parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
@@ -582,4 +583,76 @@ test('detectRepoProvider: GitHub por nombre o URL, Azure por URL, resto rechazad
   assert.deepEqual(parseGithubSource('https://github.com/octocat/hello'), { owner: 'octocat' });
   assert.equal(detectRepoProvider('https://dev.azure.com/o/p').provider.id, 'azure');
   assert.throws(() => detectRepoProvider('https://gitlab.com/grupo'), /Formato no reconocido/);
+});
+
+// Procesos Node: a quién pertenece cada proceso (puertos + grupo de procesos de cada job)
+test('parseNetstat: solo puertos en escucha (remoto :0), IPv4 e IPv6, sin depender del idioma', () => {
+  const out = [
+    '',
+    'Conexiones activas',
+    '',
+    '  Proto  Dirección local          Dirección remota        Estado           PID',
+    '  TCP    0.0.0.0:4200           0.0.0.0:0              LISTENING       1200',
+    '  TCP    127.0.0.1:4200         127.0.0.1:51000        ESTABLISHED     1200',
+    '  TCP    0.0.0.0:5173           0.0.0.0:0              ESCUCHANDO      1300',
+    '  TCP    [::]:5173              [::]:0                 LISTENING       1300',
+    '  TCP    [::1]:3000             [::]:0                 LISTENING       1200',
+    '  UDP    0.0.0.0:5353           *:*                                    1400',
+  ].join('\r\n');
+  const map = parseNetstat(out);
+  assert.deepEqual(map.get(1200), [3000, 4200]);
+  assert.deepEqual(map.get(1300), [5173]);
+  assert.equal(map.has(1400), false);
+});
+
+test('parseLsof: puertos en escucha por PID', () => {
+  const out = [
+    'COMMAND   PID USER   FD   TYPE DEVICE SIZE/OFF NODE NAME',
+    'node     4321 dev   23u  IPv4 0x1234      0t0  TCP *:4200 (LISTEN)',
+    'node     4321 dev   24u  IPv6 0x1235      0t0  TCP [::1]:4201 (LISTEN)',
+    'node     5555 dev   20u  IPv4 0x1236      0t0  TCP 127.0.0.1:3000 (LISTEN)',
+  ].join('\n');
+  const map = parseLsof(out);
+  assert.deepEqual(map.get(4321), [4200, 4201]);
+  assert.deepEqual(map.get(5555), [3000]);
+});
+
+test('msysGroupWinpids: WINPIDs del grupo del bash; sin datos, solo el propio PID', () => {
+  const ps = [
+    '      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND',
+    '      100       1     100       9000  ?         197611 10:00:00 /usr/bin/bash',
+    '      101     100     100       9001  ?         197611 10:00:01 /usr/bin/bash',
+    '      102     101     100       9002  ?         197611 10:00:02 /c/Program Files/nodejs/node',
+    '      200       1     200       9500  cons0     197611 09:00:00 /usr/bin/bash',
+  ].join('\n');
+  assert.deepEqual([...msysGroupWinpids(ps, 9000)].sort(), [9000, 9001, 9002]);
+  assert.deepEqual([...msysGroupWinpids('', 9000)], [9000]);
+});
+
+test('attributeProcesses: grupo del job → panel, puerto del job → puerto, ajeno y paneles sin dueño', () => {
+  const procs = [
+    { pid: 9002, memory: '80 MB' },                      // node de npm, dentro del grupo del job "catalog"
+    { pid: 7000, memory: '300 MB' },                     // ng serve (hijo nativo): escucha en el puerto de "catalog"
+    { pid: 7100, memory: '120 MB' },                     // iniciado fuera del panel, con puerto propio
+    { pid: 7200, memory: '50 MB' },                      // ajeno y sin puerto
+    { pid: 8000, memory: '40 MB', self: true },          // este panel
+    { pid: 8100, memory: '40 MB', panel: { port: 4778 } }, // otro panel mfs
+    { pid: 3000, pgid: 3000, memory: '60 MB' },          // Unix: líder del grupo del job "shell"
+  ];
+  const out = attributeProcesses(procs, {
+    jobs: [{ repo: 'catalog', action: 'run', port: 4200 }, { repo: 'shell', action: 'install', port: null }],
+    portsByPid: new Map([[7000, [4200]], [7100, [5173]], [8000, [4777]]]),
+    groupOf: new Map([[9000, 'catalog'], [9002, 'catalog'], [3000, 'shell']]),
+  });
+  const by = new Map(out.map((p) => [p.pid, p]));
+  assert.deepEqual(by.get(9002).owner, { repo: 'catalog', action: 'run', via: 'panel' });
+  assert.deepEqual(by.get(7000).owner, { repo: 'catalog', action: 'run', via: 'puerto' });
+  assert.deepEqual(by.get(7000).ports, [4200]);
+  assert.equal(by.get(7100).owner, null);
+  assert.deepEqual(by.get(7100).ports, [5173]);
+  assert.equal(by.get(7200).owner, null);
+  assert.deepEqual(by.get(7200).ports, []);
+  assert.equal(by.get(8000).owner, null);
+  assert.equal(by.get(8100).owner, null);
+  assert.deepEqual(by.get(3000).owner, { repo: 'shell', action: 'install', via: 'panel' });
 });

@@ -66,8 +66,14 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 
 /* Procesos / Ayuda */
 #psList { max-height: 50vh; min-height: 120px; border-radius: var(--radius-sm); }
-.ps-row { display: flex; align-items: center; gap: 8px; white-space: pre; }
-.ps-row input:disabled + span { color: var(--muted); }
+#psDialog { width: min(1080px, 96vw); }
+/* Fila: casilla · PID · pertenece a · puertos · memoria · comando */
+.ps-row { display: grid; grid-template-columns: 18px 64px minmax(120px, 1.2fr) 110px 84px minmax(0, 2fr); align-items: center; gap: 10px; padding: 3px 0; white-space: nowrap; }
+.ps-row > span { overflow: hidden; text-overflow: ellipsis; }
+.ps-head { font-size: 10.5px; letter-spacing: .2em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--border); padding-bottom: 6px; margin-bottom: 2px; }
+.ps-owner { color: var(--accent); font-weight: 600; }
+.ps-muted { color: var(--muted); }
+.ps-protected { opacity: .6; }
 
 /* Explorador de listas */
 .fslist { border-radius: var(--radius-sm); height: 45vh; overflow: auto; background: var(--field-bg); padding: 4px; }
