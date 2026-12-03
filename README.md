@@ -40,6 +40,18 @@ Está pensado para desarrolladores que trabajan a diario con varios repositorios
 
 ---
 
+## ▧ Vista previa
+
+![Panel mfs ui: repos agrupados, estado git por tarjeta, resumen de un pull y log del repo seleccionado](docs/img/panel.png)
+
+| Importar repos (GitHub / Azure DevOps) | Paleta de comandos `Ctrl+K` |
+|---|---|
+| ![Importar repos](docs/img/importar-repos.png) | ![Paleta de comandos](docs/img/paleta-comandos.png) |
+
+↗ [Más capturas en la guía del panel web](docs/panel-web.md#capturas)
+
+---
+
 ## ⌘ Inicio rápido
 
 **Requisitos**

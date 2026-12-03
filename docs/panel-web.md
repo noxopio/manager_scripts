@@ -6,6 +6,49 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 
 ---
 
+## Capturas
+
+**Vista principal.** Muestra:
+- repos agrupados (`## Grupo`);
+- tarjetas con rama, dependencias y resultado de la última acción;
+- contadores que filtran (`con error`, `sin clonar`);
+- el log del repo seleccionado. En la captura, un `pull` falla porque la rama `master` no existe en el remoto.
+
+![Vista principal del panel](img/panel.png)
+
+**Sin repos que mostrar.** Lista vacía o filtro sin resultados. El log del último repo sigue disponible.
+
+![Panel sin repos activos](img/panel-vacio.png)
+
+**Importar repos.** Carga una organización o usuario de GitHub, o un proyecto de Azure DevOps, y filtra por nombre antes de añadir a la lista.
+
+![Importar repos](img/importar-repos.png)
+
+**Paleta de comandos** (`Ctrl+K`). Acciones, git, lista, herramientas, vista y repos.
+
+![Paleta de comandos](img/paleta-comandos.png)
+
+**Guía → Diagramas.** Equivalencias entre la terminal y el panel.
+
+![Guía del panel: terminal y panel](img/guia-diagramas.png)
+
+**Aviso de inactividad.** Aparece tras los minutos configurados en LAUNCH PAD; se cierra con Esc o con un clic fuera.
+
+![Aviso de inactividad](img/inactividad.png)
+
+**LAUNCH PAD.** Muestra:
+- color de acento, inactividad, jornada, avisos y decoración;
+- datos de la instalación y del panel;
+- comandos para copiar.
+
+![LAUNCH PAD](img/launch-pad.png)
+
+**Cerrar panel.** Cuenta atrás mientras se detienen los procesos lanzados y se apaga el servidor.
+
+![Apagando el servidor](img/cerrar-panel.png)
+
+---
+
 ## Arranque
 
 ```bash
