@@ -1,0 +1,153 @@
+[← Volver al README](../README.md)
+
+# ▧ Panel web
+
+Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa nada: por cada repo lanza el mismo `manager_repo.sh` con `MFS_ONLY=<repo>`, así que cada repo es un proceso independiente con su propio log.
+
+---
+
+## Arranque
+
+```bash
+cd /ruta/donde/estan/los/repos     # la carpeta de la lista y de los clones
+mfs ui                             # http://127.0.0.1:4777 o el siguiente puerto libre
+mfs ui ../listas/otra.txt          # empieza con otra lista
+mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
+```
+
+| Requisito / opción | Detalle |
+|---|---|
+| Node.js | 18 o superior. Sin `npm install`: solo módulos nativos |
+| git | Obligatorio (`mfs ui` lo comprueba al arrancar) |
+| Dirección | Escucha solo en `127.0.0.1` |
+| Puerto | Sin `--port`: el primero libre desde 4777 (hasta 20 intentos). Con `--port` o `MFS_UI_PORT`: exactamente ese, o falla |
+| Carpeta de trabajo | La carpeta desde la que se lanza. Ahí busca los repos y crea las listas nuevas |
+
+Se pueden abrir varios paneles, uno por carpeta. Cada uno tiene sus procesos, sus logs y su **Detener todo**.
+
+---
+
+## Operaciones
+
+### Por repo (tarjeta)
+
+- **Pull**, **Install**, **Run** y **Detener**.
+- **Cambios**, **Commit** y **Push**.
+- **VS Code** y **Carpeta**: abren el repo; VS Code necesita el comando `code` en el PATH.
+- **Desbloquear**: solo aparece si existe `.git/index.lock`. Lo borra si no hay ningún git en ejecución o si el bloqueo tiene más de 2 minutos.
+
+La tarjeta muestra:
+- estado y rama;
+- `● N cambios`, `↑N` (por subir) y `↓N` (por traer);
+- si hay `node_modules`;
+- puerto detectado y tiempo transcurrido;
+- punto de health check, si la lista lo define.
+
+### Globales (sobre los repos marcados)
+
+| Zona | Acciones |
+|---|---|
+| Barra superior | Run, Detener todo, Recargar estado, Cerrar panel |
+| Lateral | Pull (con la rama del campo **Rama**), Install, Updeps |
+| Git | Ver cambios, Commit…, Push, Checkout, Nueva rama… |
+| Grupo (`## Nombre`) | Pull, Run y Detener solo para los repos marcados de ese grupo |
+
+- **Commit…** muestra antes los archivos y el `git diff --stat` de cada repo, y solo actúa sobre los repos con cambios.
+- **Push**, **Checkout** y **Nueva rama** piden confirmación con la lista de repos afectados.
+- Al terminar una acción sobre varios repos aparece un resumen con los que acabaron bien y los que fallaron, y un botón **Reintentar fallidos**.
+  - Los repos detenidos a mano no cuentan como fallo.
+  - `run` no genera resumen, porque sus procesos siguen vivos.
+
+### Run: compilando y listo
+
+Mientras compila, la tarjeta muestra *compilando…*. Pasa a **listo** cuando el log muestra un mensaje de webpack, Angular, Vite, Next o Nest, o algo como `listening on 3000`.
+
+Si el log no menciona ningún empaquetador (un Express o un mock con `node server.js`), el panel lo da por listo cuando el puerto acepta conexiones. Lo comprueba cada 1,5 s durante un máximo de 3 minutos.
+
+---
+
+## Logs
+
+- Un log en vivo por repo, con un máximo de 2000 líneas en memoria.
+  - Buscador con contador (Ctrl+F con el foco en el log).
+  - Líneas de error en rojo y de aviso en ámbar.
+  - Botón **Descargar** para guardarlo como `.txt`.
+- **Seguir** desplaza el log hasta la última línea. Desmárcalo para leer sin que la vista se mueva.
+- Al terminar cada proceso, su log se guarda en `~/.mfs_ui/logs/<repo>.log`. Así sigue visible si cierras y reabres el panel.
+
+---
+
+## Parada de procesos
+
+| Acción | Alcance |
+|---|---|
+| **Detener** (tarjeta) | El árbol de procesos de ese repo. Windows: `taskkill /T /F` sobre el grupo del proceso. Unix: `SIGTERM` al grupo |
+| **Detener todo** | Solo los procesos lanzados por **este** panel |
+| **Procesos Node** (Herramientas) | Lista todos los procesos `node` del equipo y termina solo los que marques. Los paneles mfs abiertos aparecen señalados y no se pueden marcar |
+| **Cerrar panel** / `Ctrl+C` | Detiene los procesos de este panel y apaga el servidor. Desde el botón hay una cuenta atrás de 10 s. Si algún proceso no se cierra en 30 s, se fuerza y se avisa |
+
+Una tarjeta pasa a *detenido* cuando el proceso terminó y, si tenía puerto, ese puerto quedó libre (espera hasta 20 s).
+
+---
+
+## Listas
+
+- **Lista**: acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas.
+- **Buscar…**: explorador para navegar carpetas y unidades y buscar `.txt` por nombre en subcarpetas.
+  - Ignora `node_modules`, `.git` y las carpetas ocultas.
+- **Editar lista**:
+  - editor integrado;
+  - plantilla de ejemplo;
+  - **Importar repos…** desde GitHub o Azure DevOps (equivale a `mfs list`).
+    - *Añadir al final* no duplica repos y puede colocarlos bajo un `## Grupo`.
+    - *Reemplazar* pide confirmación.
+- Las listas **nuevas** solo se pueden crear dentro de la carpeta de trabajo. Las que ya existen se pueden editar estén donde estén.
+
+## Token git
+
+Campo de contraseña en la sección **Token** del lateral:
+
+- **Aplicar** lo envía al servidor, que lo guarda **solo en memoria** mientras el panel está abierto. Después se borra del campo.
+- Llega a cada proceso como `MFS_GIT_TOKEN` y git lo pide a través de `git-askpass.sh` (ver [configuración](configuracion.md#repositorios-privados)).
+- **Importar repos…** también lo usa si su propio campo de token está vacío.
+- Los procesos del panel se lanzan con `GIT_TERMINAL_PROMPT=0`: si git necesita credenciales y no las tiene, falla con un mensaje en lugar de quedarse esperando.
+
+---
+
+## Herramientas
+
+| Herramienta | Qué hace |
+|---|---|
+| **cURL** | Ejecuta en el servidor un `curl` pegado (bash, cmd, PowerShell o "Copiar como cURL"), sin shell. Muestra código, tiempo, cabeceras y cuerpo (JSON como árbol). Más detalle debajo de la tabla |
+| **Base64** | Codifica, decodifica o formatea JSON. Todo ocurre en el navegador |
+| **Procesos Node** | Ver la tabla de parada |
+| **Guía** | Pestañas *Empezar*, *Diagramas* y *README* (el manual instalado) |
+
+Detalle de **cURL**:
+- No admite opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `-K`, `--trace`…).
+- Tiempo máximo: 60 s, o `--max-time` hasta 600 s.
+- Respuesta máxima: 10 MB.
+- Guarda los últimos 10 comandos (ver [seguridad](seguridad.md#datos-del-navegador)).
+
+## Navegación y vista
+
+| Atajo | Acción |
+|---|---|
+| `Ctrl+K` | Paleta de comandos (`Tab` cambia de categoría, `@` busca repos) |
+| `/` | Filtro de repos por nombre, rama, grupo, estado o comando |
+| `?` | Tabla de atajos |
+| `g` + letra | `l` lista · `i` importar · `b` buscar lista · `s` cambios · `p` procesos · `c` cURL · `v` vista compacta · `h` guía |
+| `↑/↓` o `j/k` | Moverse entre tarjetas |
+| `Enter` / `Espacio` | Abrir log / marcar |
+| `r` `p` `i` `d` `o` | Run, Pull, Install, Detener, VS Code |
+
+Además:
+- Barra de resumen con contadores que filtran al pulsarlos.
+- Vista compacta.
+- Divisor redimensionable entre lista y log.
+- Grupos plegables.
+- Tema y color de acento.
+- Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano.
+- Aviso de inactividad y barra de jornada.
+
+Estas preferencias se guardan en el `localStorage` del navegador.
