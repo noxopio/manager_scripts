@@ -34,10 +34,11 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `help` | Muestra ejemplos de uso y ofrece abrir el README con VS Code (`code`) |
 | `list` | Genera `listRep.txt`: plantilla de ejemplo o importación desde GitHub / Azure DevOps. Ver [configuración](configuracion.md#generar-la-lista-con-mfs-list) |
 | `ui [lista] [--port N] [--no-open]` | Abre el [panel web](panel-web.md) |
-| `ps` | Muestra los procesos de Node encontrados con `ps aux` |
-| `kill` | Termina esos procesos (ver [alcance](#alcance-de-ps-y-kill)) |
+| `ps` | Lista los procesos Node con su PID y comando, y marca los paneles `mfs ui` |
+| `kill` | Muestra esos procesos y, tras confirmar, los termina, con opción de respetar los paneles (ver [alcance](#alcance-de-ps-y-kill)) |
 | `border` | Pregunta si se muestran bordes en los mensajes y guarda la preferencia |
 | `version` | Muestra la versión instalada (archivo `VERSION`) |
+| `doctor` | Revisa el entorno: bash 4+, git, npm, node 18+, `code`, instalación, bloque de `~/.bashrc`, CRLF, clon de origen de `mfs update` y `MFS_BASH`. Una línea `[OK]` / `[AVISO]` / `[FALLO]` / `[INFO]` por comprobación; sale con 1 si hay algún FALLO. Nunca imprime el token |
 | `update` | `git pull --ff-only` en el clon desde el que se instaló y reinstala sin preguntas |
 | `uninstall_manager` | Pide confirmación, borra `~/manager_scripts` y el bloque de `~/.bashrc` |
 
@@ -80,8 +81,19 @@ MFS_ONLY=nombre-del-repo mfs pull
 
 ## Comportamiento que conviene conocer
 
-> [!WARNING]
-> `mfs pull` sin `-b` cambia **todos** los repos ya clonados a `main`. Si trabajas en otra rama, indica siempre `-b`.
+### `pull` sin `-b`
+
+Sin `-b`, `pull` usa `main`. Si algún repo ya clonado está en otra rama, lo avisa y los lista (`repo (dev → main)`). En una terminal pregunta:
+
+| Respuesta | Qué hace |
+|---|---|
+| `m` o Enter | **Mantiene la rama** de cada repo: solo `git pull` |
+| `c` | Cambia esos repos a `main` |
+| `n` | Cancela |
+
+- Sin terminal interactiva (scripts) solo avisa y cambia a `main`, como antes.
+- `MFS_KEEP_BRANCH=1 mfs pull` mantiene la rama sin preguntar.
+- El panel hace lo mismo con el campo **Rama** vacío: pregunta y ofrece **Mantener su rama**.
 
 - **Clon superficial.** `pull` clona con `--depth=1`. Para tener el historial completo, entra en el repo y ejecuta `git pull --unshallow`. El clon falla si la rama indicada no existe en el remoto.
 - **`commit` incluye todo.** Ejecuta `git add .`, que incluye también los archivos sin seguimiento (por ejemplo un `package-lock.json` recién generado). Cada repo hace commit en su rama actual. Revisa antes con `mfs status`.
@@ -103,13 +115,23 @@ MFS_ONLY=nombre-del-repo mfs pull
 
 ### Alcance de `ps` y `kill`
 
-> [!CAUTION]
-> `mfs kill` no distingue qué lanzó mfs: termina **todos** los procesos de la lista, incluidos los paneles `mfs ui` abiertos.
+`mfs ps` lista los procesos cuyo ejecutable es `node`, con su PID y su comando, y marca los paneles `mfs ui` abiertos (`← panel mfs ui`).
 
-- Ambos filtran la salida de `ps aux` con `grep '[n]ode'`. Coincide con cualquier proceso cuya línea contenga `node`, no solo con el ejecutable `node`.
-- En **Git Bash** la primera columna es el PID, y solo aparecen los procesos que ve MSYS (los lanzados desde Git Bash). Un `node.exe` iniciado desde PowerShell o desde un IDE puede no aparecer.
-- En **Linux y macOS** la primera columna de `ps aux` es el usuario, no el PID: ahí `ps` y `kill` no funcionan como se espera.
-- Para terminar procesos concretos de forma selectiva, usa **Procesos Node** en el panel, o `npx kill-port <puerto>`.
+> [!CAUTION]
+> `mfs kill` no distingue qué lanzó mfs: puede terminar **cualquier** proceso Node del equipo, no solo los de mfs.
+
+Antes de terminar nada, `mfs kill` muestra la lista y pregunta:
+
+| Respuesta | Qué hace |
+|---|---|
+| `s` | Termina todos |
+| `p` (solo si hay paneles abiertos) | Termina todos **menos los paneles** `mfs ui` |
+| `n` o Enter | Cancela |
+
+- Sin terminal interactiva se niega; en un script, `MFS_YES=1 mfs kill`.
+- **Git Bash:** solo aparecen los procesos que ve MSYS (los lanzados desde Git Bash). Un `node.exe` iniciado desde PowerShell o desde un IDE puede no aparecer.
+- **Linux y macOS:** se usa `ps -eo pid,args`, así que el PID es correcto.
+- Para terminar procesos concretos de forma selectiva, usa **Procesos Node** en el panel (muestra el repo y el puerto de cada uno) o `npx kill-port <puerto>`.
 
 ---
 

@@ -23,15 +23,6 @@
   <div class="row">
     <button class="icon-btn" id="sidebarToggle" aria-controls="sidebar" aria-expanded="true" title="Mostrar u ocultar el panel de control (Repos · Git)" aria-label="Panel de control"></button>
     <h1 id="brand" aria-label="mfs · Panel de Repos"><span class="brand-icon" aria-hidden="true">👾</span></h1>
-    <details class="menu" id="toolsMenu">
-      <summary title="Procesos Node, cURL, Base64 y Ayuda">Herramientas</summary>
-      <div class="menu-list" role="menu">
-        <button id="psBtn" role="menuitem" title="Equivalente a mfs ps / mfs kill">Procesos Node</button>
-        <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
-        <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64">Base64</button>
-        <button id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help) · Ctrl+K abre la paleta de comandos">Guía</button>
-      </div>
-    </details>
     <span class="sep"></span>
     <!-- Lista activa: contexto de todo el panel, siempre visible -->
     <div class="toplist">
@@ -43,6 +34,20 @@
     </div>
     <!-- Las acciones más usadas, siempre a mano (actúan sobre los repos marcados) -->
     <span class="sep"></span>
+    <!-- Herramientas: a la izquierda de Run; se abre como tarjeta con la estética de las secciones del lateral -->
+    <details class="menu tools-menu" id="toolsMenu">
+      <summary title="Procesos Node, cURL, Base64, Doctor y Guía">Herramientas</summary>
+      <div class="menu-list tools-card" role="menu">
+        <div class="tools-card-head">Herramientas</div>
+        <div class="btn-grid">
+          <button id="psBtn" role="menuitem" title="Procesos node con su repo y puertos (equivale a mfs ps / mfs kill, pero selectivo)">Procesos Node</button>
+          <button id="curlBtn" role="menuitem" title="Ejecutar un comando curl y ver la respuesta (JSON formateado)">cURL</button>
+          <button id="codecBtn" role="menuitem" title="Codificar o decodificar texto en Base64 y formatear JSON">Base64</button>
+          <button id="doctorBtn" role="menuitem" title="Revisa el entorno: bash, git, npm, node, VS Code, instalación (equivale a mfs doctor)">Doctor</button>
+          <button class="span2" id="helpBtn" role="menuitem" title="Primeros pasos, diagramas y README (equivale a mfs help) · Ctrl+K abre la paleta de comandos">Guía</button>
+        </div>
+      </div>
+    </details>
     <button class="primary icon-btn" data-action="run" title="Run en los repos marcados: 'Run con' del panel o, si está vacío, el comando de cada repo en el .txt">Run</button>
     <button class="danger icon-btn" id="stopAll" title="Detiene solo los procesos lanzados desde este panel">Detener todo</button>
     <span id="workdir" hidden></span>
@@ -113,10 +118,10 @@
     <button class="hsec-head" aria-expanded="true" aria-controls="sec-token">Token</button>
     <div class="hsec-body" id="sec-token">
       <label class="sfield" title="Token para repos privados. Se usa cuando git lo pide (URL tipo https://usuario@host/...). Solo se guarda en la memoria del panel, nunca en disco.">Token git (repos privados)
-        <input type="password" id="gitToken" placeholder="no cargado" autocomplete="off"></label>
+        <input type="password" id="gitToken" placeholder="pega el token" autocomplete="off"></label>
       <div class="hsec-line">
         <button class="sm" id="tokenApply">Aplicar</button>
-        <button class="sm" id="tokenClear">Quitar</button>
+        <button class="sm" id="tokenClear" disabled>Quitar</button>
         <span class="badge" id="tokenState">sin token</span>
       </div>
       <p class="hint">Lo usan Pull, Push y Checkout cuando git lo pide. Solo se guarda en la memoria del panel, nunca en disco.</p>
@@ -164,9 +169,15 @@
     <span class="mfs-info-time" id="infoTime"></span>
     <span class="muted" id="infoDate"></span>
   </div>
-  <!-- Preferencias de este navegador: color de acento e inactividad -->
-  <div class="mfs-info-prefs">
-    <div>
+  <!-- Pestañas (js/sidebar.js): cada una cabe sin scroll; se recuerda la última (mfs.launchTab). Los ids de dentro no cambian. -->
+  <div class="mfs-info-tabs" role="tablist" aria-label="Secciones de LAUNCH PAD">
+    <button role="tab" id="launchTab-prefs" data-tab="prefs" aria-controls="launchPane-prefs" aria-selected="true">Preferencias</button>
+    <button role="tab" id="launchTab-wellbeing" data-tab="wellbeing" aria-controls="launchPane-wellbeing" aria-selected="false" tabindex="-1">Bienestar</button>
+    <button role="tab" id="launchTab-info" data-tab="info" aria-controls="launchPane-info" aria-selected="false" tabindex="-1">Info</button>
+  </div>
+  <!-- Preferencias de este navegador: apariencia, avisos y decoración -->
+  <section class="mfs-info-pane mfs-info-prefs" role="tabpanel" id="launchPane-prefs" aria-labelledby="launchTab-prefs">
+    <div class="mfs-info-wide">
       <div class="mfs-info-section">APARIENCIA</div>
       <div class="accent-picker" id="accentPicker" role="radiogroup" aria-label="Color de acento (se guarda en este navegador)">
         <button class="accent-swatch" data-accent="violeta" role="radio" title="Violeta" aria-label="Violeta" style="--sw:#b4a7f5"><span class="sw-dot"></span></button>
@@ -177,7 +188,22 @@
         <button class="accent-swatch" data-accent="blanco" role="radio" title="Blanco (grafito en tema claro)" aria-label="Blanco" style="--sw:#f2f4f8"><span class="sw-dot"></span></button>
       </div>
     </div>
-    <div>
+    <div class="mfs-info-wide">
+      <div class="mfs-info-section">AVISOS</div>
+      <label class="work-pref notify-pref" title="Con la pestaña del panel en segundo plano: notificación del sistema y contador en el título cuando un repo termina, falla o queda listo.">
+        <input type="checkbox" id="notifyToggle"> Avisar cuando un repo termine, falle o esté listo (con el panel en segundo plano)
+      </label>
+    </div>
+    <div class="mfs-info-wide">
+      <div class="mfs-info-section">DECORACIÓN</div>
+      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista. Al pulsarla muestra los atajos de teclado (?).">
+        <input type="checkbox" id="listArtToggle"> Mostrar Ilustración
+      </label>
+    </div>
+  </section>
+  <!-- Bienestar: inactividad, jornada y pausas activas -->
+  <section class="mfs-info-pane mfs-info-prefs" role="tabpanel" id="launchPane-wellbeing" aria-labelledby="launchTab-wellbeing" hidden>
+    <div class="mfs-info-wide">
       <div class="mfs-info-section">INACTIVIDAD</div>
       <label class="idle-pref" title="Tiempo sin mover el ratón ni teclear antes de mostrar el aviso. Se guarda en este navegador.">
         <select id="idleMinutes" aria-label="Aviso de inactividad">
@@ -204,21 +230,25 @@
       </div>
     </div>
     <div class="mfs-info-wide">
-      <div class="mfs-info-section">AVISOS</div>
-      <label class="work-pref notify-pref" title="Con la pestaña del panel en segundo plano: notificación del sistema y contador en el título cuando un repo termina, falla o queda listo.">
-        <input type="checkbox" id="notifyToggle"> Avisar cuando un repo termine, falle o esté listo (con el panel en segundo plano)
-      </label>
+      <div class="mfs-info-section">PAUSAS ACTIVAS</div>
+      <div class="work-pref" title="Recordatorio cada N minutos fijos, toques o no el ratón: aviso lateral a la derecha que no interrumpe (espera a que cierres el diálogo abierto) y, con Avisos activado y el panel en segundo plano, una notificación del sistema. Se guarda en este navegador.">
+        <label>Cada
+          <select id="breakMinutes" aria-label="Pausas activas">
+            <option value="0">Desactivadas</option>
+            <option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
+            <option value="90">90 min</option><option value="120">120 min</option>
+          </select>
+        </label>
+        <label><input type="checkbox" id="breakWorkdayOnly"> Solo durante la jornada</label>
+      </div>
     </div>
-    <div class="mfs-info-wide">
-      <div class="mfs-info-section">DECORACIÓN</div>
-      <label class="work-pref notify-pref" title="Ilustración grabada al final de la lista. Al pulsarla muestra los atajos de teclado (?).">
-        <input type="checkbox" id="listArtToggle"> Mostrar Ilustración
-      </label>
-    </div>
-  </div>
-  <dl class="mfs-info-list" id="infoList"></dl>
-  <div class="mfs-info-section">COMANDOS PARA GIT BASH</div>
-  <ul class="mfs-info-cmds" id="infoCmds"></ul>
+  </section>
+  <!-- Info: datos de la instalación y comandos para copiar -->
+  <section class="mfs-info-pane" role="tabpanel" id="launchPane-info" aria-labelledby="launchTab-info" hidden>
+    <dl class="mfs-info-list" id="infoList"></dl>
+    <div class="mfs-info-section">COMANDOS PARA GIT BASH</div>
+    <ul class="mfs-info-cmds" id="infoCmds"></ul>
+  </section>
 </div>
 
 <main>
@@ -361,6 +391,15 @@
   <div class="log" id="psList"></div>
 </dialog>
 
+<dialog id="doctorDialog">
+  <div class="row dlg-head">
+    <strong>Doctor · revisión del entorno</strong>
+    <span class="row"><span class="badge" id="doctorState"></span><button id="doctorRefresh" title="Volver a revisar">↻</button><button id="doctorClose">Cerrar</button></span>
+  </div>
+  <p class="muted dlg-note">Lo mismo que <code>mfs doctor</code> en la terminal. Un <strong>FALLO</strong> impide usar mfs; un <strong>AVISO</strong> solo afecta a una función concreta.</p>
+  <div class="log doctor-list" id="doctorList"></div>
+</dialog>
+
 <dialog id="fsDialog">
   <div class="row dlg-row">
     <strong class="push-right">Buscar lista .txt</strong>
@@ -501,7 +540,12 @@
   <div class="row dlg-head">
     <strong>cURL</strong>
     <span class="row">
-      <select id="curlHistory" title="Últimos 10 comandos (guardados en este navegador, con sus tokens y cookies)"><option value="">Historial…</option></select>
+      <select id="curlHistoryMode" class="sm" aria-label="Qué se guarda en el historial" title="Tú decides qué guarda el historial (solo en este navegador). Completo: tal cual, con tokens. Sin credenciales: Authorization, cookies, -u, api keys… como *** (los tokens en la URL no se ocultan).">
+        <option value="full">Guardar completo (con tokens)</option>
+        <option value="redacted">Guardar sin credenciales</option>
+        <option value="off">No guardar historial</option>
+      </select>
+      <select id="curlHistory" title="Últimos 10 comandos guardados en este navegador (según el modo de guardado)"><option value="">Historial…</option></select>
       <details class="menu curl-export" id="curlExport">
         <summary class="sm" title="Descargar el historial como .txt">Exportar ▾</summary>
         <div class="menu-list" role="menu">
@@ -551,6 +595,7 @@
     <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
     <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
     <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
+    <tr><td><kbd>T</kbd></td><td>Abrir una terminal en el repo</td></tr>
     <!-- El resto (todo el panel y "g + letra") lo genera js/palette.js desde los comandos -->
     <tbody id="keysGlobal"></tbody>
   </table>
@@ -585,6 +630,28 @@
     <p class="idle-hint">Haz clic fuera o pulsa Esc para volver</p>
   </div>
 </div>
+
+<!-- Pausa activa (js/idle.js): aviso lateral NO modal a la derecha (opuesto a LAUNCH PAD). No oscurece, no bloquea
+     clics ni roba el foco; si hay un diálogo abierto espera a que se cierre. Hecho = pausa hecha; Posponer = 10 min. -->
+<aside class="break-card" id="breakCard" role="status" aria-live="polite" aria-label="Pausa activa" hidden>
+  <svg class="idle-art break-art" viewBox="0 0 80 80" aria-hidden="true" fill="none" stroke="currentColor"
+       stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+    <path class="idle-steam" d="M30 27c-4-4 4-8 0-12s4-8 0-12"/>
+    <path class="idle-steam s2" d="M42 27c-4-4 4-8 0-12s4-8 0-12"/>
+    <path d="M18 34h40v18a14 14 0 0 1-14 14h-12a14 14 0 0 1-14-14z"/>
+    <path d="M58 40h4a7 7 0 0 1 0 14h-4"/>
+    <path d="M12 74h56"/>
+  </svg>
+  <div class="break-l1 engraved">PAUSA ACTIVA</div>
+  <div class="break-big engraved" id="breakBig"></div>
+  <div class="break-l2 engraved" id="breakL2"></div>
+  <div class="break-l3" id="breakL3"></div>
+  <div class="break-meta" id="breakMeta"></div>
+  <div class="break-actions">
+    <button class="sm" id="breakDone">Hecho</button>
+    <button class="sm" id="breakSnooze">Posponer 10 min</button>
+  </div>
+</aside>
 
 <div class="toast" id="toast" popover="manual" role="status" aria-live="polite"></div>
 </body>

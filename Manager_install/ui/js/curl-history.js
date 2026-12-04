@@ -46,6 +46,17 @@ const SECRET_HEADERS = 'proxy-authorization|authorization|cookie|x-api-key|api-k
 const HEADER_RE = new RegExp(`((?:^|[\\s'"^])(?:${SECRET_HEADERS})\\s*:\\s*)([^'"\\r\\n^]*)`, 'gi');
 const OPTION_RE = /((?:^|\s)(?:-u|--user|-b|--cookie|--oauth2-bearer)(?:\s+|=))(\$?'(?:[^'\\]|\\.)*'|\^"[\s\S]*?\^"|"(?:[^"\\]|\\.)*"|\S+)/g;
 
+// Qué se guarda en el historial según el modo que elige el usuario en el panel (herramienta local y personal):
+//   'full' (por defecto) → tal cual, tokens incluidos
+//   'redacted' → el comando con las credenciales cambiadas por *** · 'off' → nada (null)
+export const HISTORY_MODES = ['full', 'redacted', 'off'];
+export function historyEntry(cmd, mode = 'full') {
+  if (mode === 'off') return null;
+  return mode === 'full' ? String(cmd) : redactCurl(cmd);
+}
+// ¿Tiene credenciales ocultas? (al recuperarlo del historial hay que volver a pegarlas)
+export const isRedacted = (cmd) => /\*\*\*/.test(String(cmd)) && redactCurl(cmd) === String(cmd);
+
 export function redactCurl(cmd) {
   return String(cmd)
     .replace(HEADER_RE, (m, head, value) => (value.trim() ? head + '***' : m))

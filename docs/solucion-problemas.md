@@ -2,6 +2,8 @@
 
 # Solución de problemas
 
+**Primero, `mfs doctor`** (o Herramientas → **Doctor** en el panel). Revisa bash 4+, git, npm, node, VS Code, la instalación, el bloque de `~/.bashrc`, los saltos de línea y el clon de `mfs update`, y explica qué falta en cada caso.
+
 | Síntoma | Causa | Solución |
 |---|---|---|
 | `mfs: command not found` tras instalar | La terminal no ha recargado `~/.bashrc` | Abre una terminal nueva o ejecuta `source ~/.bashrc` |
@@ -20,7 +22,8 @@
 | El botón VS Code falla | `code` no está en el PATH | En VS Code: `Ctrl+Shift+P` → *Shell Command: Install 'code' command in PATH*, y reinicia el panel |
 | Una tarjeta avisa de que el puerto sigue ocupado | Algún proceso hijo sobrevivió a la parada | **Procesos Node** en el panel, o `npx kill-port <puerto>` |
 | `mfs update` no encuentra el repo de origen | Se borró o movió el clon desde el que se instaló | Clona de nuevo y ejecuta `./manager_install.sh --force` |
-| `mfs ps` / `mfs kill` muestran nombres de usuario | En Linux y macOS la primera columna de `ps aux` es el usuario | Usa **Procesos Node** del panel o `kill <pid>` |
+| `mfs kill` dice "Sin terminal interactiva…" | Se lanzó desde un script, sin terminal donde confirmar | `MFS_YES=1 mfs kill`, o **Procesos Node** en el panel |
+| `mfs pull` pregunta por la rama | Sin `-b` usa `main`, y algún repo está en otra rama | Enter mantiene la rama de cada repo; o usa `mfs -b <rama> pull` |
 
 ---
 

@@ -28,15 +28,17 @@ El panel usa únicamente `localStorage`, en texto plano: no usa cookies, `sessio
 
 | Clave | Contenido | Sensible |
 |---|---|---|
-| `mfs.curlHistory` | Últimos 10 comandos de cURL, **completos** | **Sí**: cabeceras `Authorization`, `-u` y cookies se guardan tal cual |
+| `mfs.curlHistory` | Últimos 10 comandos de cURL, **completos** por defecto | **Sí**, salvo que elijas *Guardar sin credenciales* (`Authorization`, cookies, `-u`, api keys → `***`) o *No guardar historial* |
+| `mfs.curlHistoryMode` | Qué guarda el historial, según lo que elija el usuario: `full` (por defecto), `redacted` u `off` | No |
 | `mfs.ghImport` | Organización o URL (sin la contraseña) y filtros de importación | No |
 | `mfs.runCmd.<lista>` | Último "Run con" de cada lista | Solo si escribes secretos en el comando |
 | `mfs.commitMsg`, `mfs.branch`, `mfs.installCmd` | Últimos valores de esos campos | No |
 | `mfs.list`, `mfs.recentLists`, `mfs.filter.*`, `mfs.collapsed.*` | Listas y vista | No |
 | `mfs.accent`, `mfs.compact`, `mfs.notify`, `mfs.idleMinutes`, `mfs.workStart`, `mfs.workHours`… | Preferencias de interfaz | No |
+| `mfs.breakMinutes`, `mfs.breakWorkdayOnly`, `mfs.breakLast` | Pausas activas: intervalo, solo en jornada y hora de la última pausa | No |
 
 > [!WARNING]
-> El historial de cURL guarda los tokens que contengan los comandos. Si pegas comandos con credenciales, usa **Borrar historial** al terminar.
+> El historial de cURL se guarda **completo** por defecto, tokens incluidos, en el navegador de cada usuario: es útil en una herramienta local y personal. El selector del diálogo permite *Guardar sin credenciales* o *No guardar historial*. Los tokens que van **en la URL** (`?token=…`) solo se evitan con *No guardar*.
 >
 > **Exportar → Ocultando credenciales** enmascara `Authorization`, `Cookie`, las cabeceras de API key, `-u`, `-b` y `--oauth2-bearer`. Los tokens que van **en la URL** no se ocultan.
 
@@ -72,7 +74,7 @@ El panel usa únicamente `localStorage`, en texto plano: no usa cookies, `sessio
 |---|---|
 | Detener / Detener todo / Cerrar panel | No. Solo procesos lanzados por ese panel |
 | Procesos Node → Matar seleccionados | Solo los PID marcados. Los paneles mfs están protegidos |
-| `mfs kill` | **Sí**: todo proceso cuya línea de `ps aux` contenga `node`, incluidos los paneles y otras aplicaciones Node. Ver [alcance](cli.md#alcance-de-ps-y-kill) |
+| `mfs kill` | **Sí**: cualquier proceso Node que vea la terminal. Antes lista los procesos y pide confirmación, con opción de respetar los paneles; sin terminal exige `MFS_YES=1`. Ver [alcance](cli.md#alcance-de-ps-y-kill) |
 
 ---
 
@@ -81,5 +83,5 @@ El panel usa únicamente `localStorage`, en texto plano: no usa cookies, `sessio
 - Usa `https://usuario@host/...` en la lista y el token en `MFS_GIT_TOKEN` o en el campo **Token** del panel.
 - Limpia los `origin` antiguos que tengan el token incrustado (`git remote set-url`).
 - Revisa con `mfs status` o **Ver cambios** antes de `commit` (`git add .` lo incluye todo).
-- Borra el historial de cURL tras usar credenciales.
+- En un equipo compartido, o si compartes la pantalla a menudo, cambia el historial de cURL a *Guardar sin credenciales* o *No guardar historial*.
 - Prefiere **Procesos Node** a `mfs kill`.

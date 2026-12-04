@@ -29,6 +29,19 @@
 .menu-list button { border: 1px solid transparent; text-align: left; background: transparent; border-radius: var(--radius-pill); box-shadow: none; }
 /* Opción activa: píldora hundida */
 .menu-list button:hover, .menu-list button:focus-visible { background: var(--field-bg); border-color: transparent; box-shadow: var(--neu-in-sm); color: var(--accent); }
+/* Herramientas (a la izquierda de Run) como tarjeta, con la estética de las secciones del lateral (.hsec):
+   título en píldora sobre el borde y botones en rejilla. Alineada a la derecha para no salirse de la pantalla. */
+.tools-card { left: auto; right: 0; top: calc(100% + 20px); width: 284px; padding: 22px 12px 12px; display: block; }
+.tools-card-head {
+  position: absolute; top: -13px; left: 12px; height: 26px; display: flex; align-items: center; padding: 0 14px;
+  border: 1px solid var(--glass-border); border-radius: var(--radius-pill); background: var(--glass-bg-strong); box-shadow: var(--neu-out);
+  font-size: 10.5px; font-weight: 700; letter-spacing: .3em; text-transform: uppercase; color: var(--accent);
+}
+.tools-card .btn-grid > button {
+  text-align: center; border: 1px solid var(--control-border); border-radius: var(--radius-sm);
+  background: var(--control-bg); box-shadow: var(--neu-out);
+}
+.tools-card .btn-grid > button:hover, .tools-card .btn-grid > button:focus-visible { color: var(--accent); border-color: var(--accent); background: var(--glass-bg-strong); box-shadow: var(--neu-out); }
 
 /* ── Lista de repos ── */
 /* La lista es un panel de vidrio; dentro, cada repo es una tarjeta hundida */

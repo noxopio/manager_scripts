@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
+  terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
   parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
@@ -692,4 +692,99 @@ test('parseList: el comando del panel coincide con el de bash (comillas y espaci
   const [s] = parseList('https://github.com/org/demo.git npm start ""');
   assert.equal(s.command, 'npm start');
   assert.equal(s.isNew, false);
+});
+test('pausa activa: intervalo fijo desde la última pausa, independiente de la actividad', async () => {
+  const { breakDue, breakWait } = await import('../Manager_install/ui/js/idle.js');
+  const t0 = Date.UTC(2026, 0, 1, 9, 0, 0);
+  assert.equal(breakDue(t0 + 10 * 3600000, t0, 0), false); // desactivadas
+  assert.equal(breakDue(t0 + 60 * 60000 - 1, t0, 60), false);
+  assert.equal(breakDue(t0 + 60 * 60000, t0, 60), true);
+  assert.equal(breakDue(t0, NaN, 60), false); // sin marca: aún no
+  assert.equal(breakWait(t0, t0, 0), Infinity);
+  assert.equal(breakWait(t0 + 15 * 60000, t0, 60), 45 * 60000);
+  assert.equal(breakWait(t0 + 90 * 60000, t0, 60), 0); // vencida
+  assert.equal(breakWait(t0, NaN, 30), 30 * 60000); // sin marca: cuenta desde ahora
+});
+
+test('pausa activa: sugerencias completas y rotación sin repetir', async () => {
+  const { BREAK_MESSAGES, pickIdleMessage } = await import('../Manager_install/ui/js/idle.js');
+  assert.ok(BREAK_MESSAGES.length >= 4);
+  for (const m of BREAK_MESSAGES) for (const k of ['l1', 'big', 'l2', 'l3']) assert.ok(m[k] && m[k].trim(), `falta ${k}`);
+  for (let prev = 0; prev < BREAK_MESSAGES.length; prev++) {
+    for (const r of [0, 0.3, 0.99]) assert.notEqual(pickIdleMessage(prev, () => r, BREAK_MESSAGES.length), prev);
+  }
+});
+test('terminalCommand: Git Bash en Windows, Terminal en macOS, emulador en Linux', () => {
+  const dir = 'C:\\proyectos\\front\\catalog';
+  // Windows: git-bash.exe junto al bash del panel (MFS_BASH = …\Git\usr\bin\bash.exe o …\Git\bin\bash.exe)
+  const usr = terminalCommand('win32', dir, { bash: 'D:\\Git\\usr\\bin\\bash.exe', exists: (f) => f === 'D:\\Git\\git-bash.exe' });
+  assert.deepEqual([usr.cmd, usr.args], ['D:\\Git\\git-bash.exe', [`--cd=${dir}`]]);
+  const bin = terminalCommand('win32', dir, { bash: 'D:\\Git\\bin\\bash.exe', exists: (f) => f === 'D:\\Git\\git-bash.exe' });
+  assert.equal(bin.cmd, 'D:\\Git\\git-bash.exe');
+  // Windows: sin MFS_BASH, la ruta estándar de Git for Windows
+  const std = terminalCommand('win32', dir, { bash: 'bash', exists: (f) => f === 'C:\\Program Files\\Git\\git-bash.exe' });
+  assert.equal(std.cmd, 'C:\\Program Files\\Git\\git-bash.exe');
+  // Windows sin Git Bash: cmd en la carpeta
+  const cmd = terminalCommand('win32', dir, { bash: 'bash' });
+  assert.deepEqual([cmd.cmd, cmd.args], ['cmd', ['/c', 'start', '', '/D', dir, 'cmd']]);
+  // macOS
+  const mac = terminalCommand('darwin', '/Users/dev/catalog');
+  assert.deepEqual([mac.cmd, mac.args], ['open', ['-a', 'Terminal', '/Users/dev/catalog']]);
+  // Linux: $TERMINAL si existe; si no, el primero disponible; ninguno → error claro
+  const env = terminalCommand('linux', '/home/dev/catalog', { env: { TERMINAL: 'kitty' }, hasCmd: (n) => n === 'kitty' || n === 'xterm' });
+  assert.deepEqual([env.cmd, env.opts.cwd], ['kitty', '/home/dev/catalog']);
+  const first = terminalCommand('linux', '/home/dev/catalog', { hasCmd: (n) => n === 'gnome-terminal' || n === 'xterm' });
+  assert.equal(first.cmd, 'gnome-terminal');
+  assert.throws(() => terminalCommand('linux', '/x', { hasCmd: () => false }), /emulador de terminal/);
+});
+
+// (No se prueba "sin git" quitándolo del PATH: el lanzador de Git Bash en Windows vuelve a añadir sus carpetas.)
+test('mfs doctor: [OK] de bash y git, resumen, y código de salida = hay fallos', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const { spawnSync } = require('node:child_process');
+  const script = path.join(__dirname, '../Manager_install/manager_repo.sh');
+  const out = spawnSync(BASH_FOR_TESTS, [script, 'doctor'], { encoding: 'utf8' });
+  assert.match(out.stdout, /^\[OK\] +bash /m);
+  assert.match(out.stdout, /^\[OK\] +git version/m);
+  const m = /(\d+) fallo\(s\) · \d+ aviso\(s\)/.exec(out.stdout);
+  assert.ok(m, 'falta el resumen');
+  assert.equal(out.status, Number(m[1]) > 0 ? 1 : 0);
+  assert.doesNotMatch(out.stdout, /MFS_GIT_TOKEN definido.*[A-Za-z0-9]{20,}/); // nunca imprime el token
+});
+test('pull sin rama: qué repos cambiarían a main', async () => {
+  const { pullBranchSwitches } = await import('../Manager_install/ui/js/repo-filter.js');
+  const repos = [
+    { name: 'a', cloned: true, branch: 'main' },
+    { name: 'b', cloned: true, branch: 'develop' },
+    { name: 'c', cloned: false, branch: null },
+    { name: 'd', cloned: true, branch: 'HEAD (sin rama)' },
+    { name: 'e', cloned: true, branch: 'feature/x' },
+  ];
+  assert.deepEqual(pullBranchSwitches(repos, ['a', 'b', 'c', 'd']), [{ name: 'b', from: 'develop' }]);
+  assert.deepEqual(pullBranchSwitches(repos, ['a']), []);
+  assert.deepEqual(pullBranchSwitches(repos, ['b', 'e'], 'develop'), [{ name: 'e', from: 'feature/x' }]);
+});
+
+test('curl-history: modos de guardado del historial', async () => {
+  const { historyEntry, isRedacted, HISTORY_MODES } = await import('../Manager_install/ui/js/curl-history.js');
+  const cmd = "curl https://a.dev -H 'Authorization: Bearer abc.def'";
+  assert.deepEqual(HISTORY_MODES, ['full', 'redacted', 'off']);
+  assert.equal(historyEntry(cmd), cmd); // por defecto, completo (tokens incluidos): lo decide el usuario
+  assert.equal(historyEntry(cmd, 'redacted'), "curl https://a.dev -H 'Authorization: ***'");
+  assert.equal(historyEntry(cmd, 'off'), null);
+  assert.equal(isRedacted(historyEntry(cmd, 'redacted')), true);
+  assert.equal(isRedacted(cmd), false);
+  assert.equal(isRedacted('curl https://a.dev'), false);
+});
+
+test('mfs pull / kill: avisos y confirmación (bash)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const src = require('node:fs').readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  // pull sin -b solo pregunta si no hay -b ni MFS_KEEP_BRANCH; con KEEP_BRANCH no hace checkout
+  assert.match(src, /\[ "\$BRANCH_SET" -eq 1 \] \|\| \[ "\$KEEP_BRANCH" = 1 \] \|\| confirm_pull_default_branch/);
+  assert.match(src, /\[ "\$KEEP_BRANCH" = 1 \] \|\| checkout_branch "\$BRANCH"/);
+  // kill sin terminal y sin MFS_YES=1 se niega (no termina nada)
+  const { spawnSync } = require('node:child_process');
+  const out = spawnSync(BASH_FOR_TESTS, [path.join(__dirname, '../Manager_install/manager_repo.sh'), 'kill'], { encoding: 'utf8', input: '' });
+  if (/No hay procesos de Node/.test(out.stdout)) return; // nada que matar en este equipo
+  assert.match(out.stdout, /MFS_YES=1 mfs kill/);
+  assert.equal(out.status, 1);
 });

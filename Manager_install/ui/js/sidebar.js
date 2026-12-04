@@ -14,6 +14,34 @@ const fmtDuration = (ms) => {
 // Datos de solo lectura
 const infoRow = (label, value) => (value ? [el('dt', {}, label), el('dd', { title: value }, value)] : []);
 
+// ── Pestañas de LAUNCH PAD (Preferencias · Bienestar · Info): cada una cabe sin scroll; se recuerda la última.
+// Mismo patrón ARIA que la Guía: tablist / tab / tabpanel, ← → Inicio Fin entre pestañas.
+const LAUNCH_TABS = ['prefs', 'wellbeing', 'info'];
+const LAUNCH_TAB_KEY = 'mfs.launchTab';
+function showLaunchTab(tab, { focus = false } = {}) {
+  if (!LAUNCH_TABS.includes(tab)) tab = 'prefs';
+  for (const t of LAUNCH_TABS) {
+    const on = t === tab, btn = $(`#launchTab-${t}`);
+    btn.setAttribute('aria-selected', String(on));
+    btn.tabIndex = on ? 0 : -1;
+    $(`#launchPane-${t}`).hidden = !on;
+  }
+  if (focus) $(`#launchTab-${tab}`).focus();
+  localStorage.setItem(LAUNCH_TAB_KEY, tab);
+}
+const launchTabs = document.querySelector('.mfs-info-tabs');
+launchTabs.addEventListener('click', (ev) => { const b = ev.target.closest('[role=tab]'); if (b) showLaunchTab(b.dataset.tab); });
+launchTabs.addEventListener('keydown', (ev) => {
+  const i = LAUNCH_TABS.indexOf(document.activeElement?.dataset?.tab);
+  if (i < 0) return;
+  const n = LAUNCH_TABS.length;
+  const next = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[ev.key];
+  if (next == null) return;
+  ev.preventDefault();
+  showLaunchTab(LAUNCH_TABS[next], { focus: true });
+});
+showLaunchTab(localStorage.getItem(LAUNCH_TAB_KEY));
+
 // Ruta de Windows → ruta de Git Bash (C:\a\b → /c/a/b), entrecomillada si hace falta
 export function toShell(p) {
   let s = String(p || '');
@@ -112,6 +140,14 @@ export function loadRunCmd() { $('#runCmd').value = localStorage.getItem(runCmdK
 export function showTokenState(has) {
   $('#tokenState').textContent = has ? 'token cargado ✓' : 'sin token';
   $('#tokenState').classList.toggle('warn', !has);
+  // Con token cargado el campo se bloquea (si no, seguía diciendo "no cargado"); para cambiarlo: Quitar y pegar otro
+  const input = $('#gitToken');
+  input.disabled = has;
+  input.placeholder = has ? 'cargado en memoria ✓' : 'pega el token';
+  input.title = has ? 'Token cargado en la memoria del panel. Para cambiarlo, pulsa Quitar y pega el nuevo.' : '';
+  if (has) input.value = '';
+  $('#tokenApply').disabled = has;
+  $('#tokenClear').disabled = !has;
   state.hasToken = has;
   updateSummaries();
 }

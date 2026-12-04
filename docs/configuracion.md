@@ -132,6 +132,8 @@ mfs pull
 | `MFS_ONLY` | Procesa solo el repo con ese nombre de carpeta |
 | `MFS_BASH` | Ruta a `bash` que usa el panel para lanzar los scripts (Windows: `C:\Program Files\Git\bin\bash.exe`) |
 | `MFS_UI_PORT` | Puerto fijo del panel, igual que `--port` |
+| `MFS_KEEP_BRANCH` | `1`: `pull` sin `-b` mantiene la rama de cada repo (solo `git pull`) sin preguntar |
+| `MFS_YES` | `1`: `mfs kill` sin terminal interactiva (scripts) termina sin pedir confirmación |
 | `TERMINAL` | Linux: emulador preferido para los repos `#NEW` |
 
 ---

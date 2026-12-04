@@ -108,10 +108,11 @@ if (typeof document !== 'undefined') {
   }, 15000);
 }
 
-// ── Abrir en VS Code / carpeta ──
+// ── Abrir en VS Code / carpeta / terminal ──
+const OPEN_TOAST = { code: (n) => `Abriendo ${n} en VS Code…`, folder: (n) => `Abriendo la carpeta de ${n}…`, terminal: (n) => `Abriendo una terminal en ${n}…` };
 export async function openRepo(name, target = 'code') {
   try {
-    toast(target === 'code' ? `Abriendo ${name} en VS Code…` : `Abriendo la carpeta de ${name}…`);
+    toast((OPEN_TOAST[target] || OPEN_TOAST.code)(name));
     await api('/api/open', { method: 'POST', body: JSON.stringify({ repo: name, list: listName(), target }) });
   } catch (e) { toast(e.message); }
 }
@@ -181,6 +182,7 @@ if (typeof document !== 'undefined') {
       i: () => !busy && r?.cloned && runAction('install', [name]),
       d: () => r?.status === 'running' && stop(name),
       o: () => r?.cloned && openRepo(name, 'code'),
+      t: () => r?.cloned && openRepo(name, 'terminal'),
     };
     if (actions[key]) { ev.preventDefault(); actions[key](); }
   });
@@ -323,6 +325,7 @@ export function repoCard(r) {
         el('span', { class: 'act-open' },
           el('button', { class: 'sm icon-only', title: 'Abrir en VS Code (O)', 'aria-label': `Abrir ${r.name} en VS Code`, onclick: open('code'), ...(r.cloned ? {} : { disabled: '' }) }, icon('code')),
           el('button', { class: 'sm icon-only', title: 'Abrir la carpeta', 'aria-label': `Abrir la carpeta de ${r.name}`, onclick: open('folder'), ...(r.cloned ? {} : { disabled: '' }) }, icon('folder')),
+          el('button', { class: 'sm icon-only', title: 'Abrir una terminal en el repo (T)', 'aria-label': `Abrir una terminal en ${r.name}`, onclick: open('terminal'), ...(r.cloned ? {} : { disabled: '' }) }, icon('terminal')),
         )),
       meta,
       el('div', { class: 'actions' },
@@ -360,6 +363,22 @@ export async function selectRepo(name) {
 export async function runAction(action, names, extra = {}) {
   if (!names.length) return toast('No hay repos seleccionados');
   const branch = $('#branch').value.trim();
+  // Pull con Rama vacía usaba main y cambiaba de rama en silencio: si afecta a algún repo, se pregunta
+  if (action === 'pull' && !branch && !extra.keepBranch) {
+    const { pullBranchSwitches } = await import('./repo-filter.js');
+    const sw = pullBranchSwitches(state.repos, names, 'main');
+    if (sw.length) {
+      const { ask } = await import('./dialogs.js');
+      const ok = await ask({
+        title: 'Pull sin rama',
+        message: `Con el campo Rama vacío, Pull usa main. Estos repos están en otra rama:\n\n${sw.map((s) => `  ${s.name}  (${s.from} → main)`).join('\n')}`
+          + '\n\n"Mantener su rama" hace solo git pull, sin cambiar de rama.\nPara pasarlos a main, escribe main en el campo Rama y vuelve a pulsar Pull.',
+        okText: 'Mantener su rama',
+      });
+      if (!ok) return;
+      extra = { ...extra, keepBranch: true };
+    }
+  }
   const installCmd = $('#installCmd').value.trim();
   const runCmd = action === 'run' ? $('#runCmd').value.trim() : '';
   localStorage.setItem('mfs.branch', branch);

@@ -53,6 +53,35 @@
 }
 .idle-hint { margin: 18px 0 0; font-size: 11px; color: var(--muted); }
 
+/* Pausa activa: aviso lateral NO modal a la derecha (opuesto a LAUNCH PAD), con la misma estética grabada.
+   Sin fondo que oscurezca: el resto del panel sigue usable. Por debajo del aviso de inactividad (z-index 50). */
+.break-card {
+  position: fixed; right: 18px; top: 50%; z-index: 40; width: 236px; padding: 18px 16px 14px; text-align: center;
+  color: var(--text); background-color: color-mix(in srgb, var(--accent) 6%, var(--glass-bg-strong));
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, transparent); border-radius: calc(var(--radius) + 6px);
+  box-shadow: 0 0 0 1px var(--accent-soft), 0 0 28px var(--accent-soft), 0 18px 44px rgba(0, 0, 0, .45), inset 0 1px 0 var(--glass-highlight);
+  -webkit-backdrop-filter: blur(24px) saturate(150%); backdrop-filter: blur(24px) saturate(150%);
+  transform: translateY(-50%); animation: break-in .4s ease-out;
+}
+.break-card[hidden] { display: none; }
+.break-card .break-art { width: 52px; margin-bottom: 4px; }
+.break-card > .engraved {
+  font-family: var(--font-display); font-weight: 800; font-style: italic; text-transform: uppercase;
+  -webkit-text-stroke: 1px transparent; transition: text-shadow .25s, -webkit-text-stroke-color .25s; cursor: default; user-select: none;
+}
+.break-card > .engraved:hover {
+  -webkit-text-stroke-color: var(--accent);
+  text-shadow: 0 0 3px var(--accent), 0 0 10px var(--accent), 0 0 24px var(--accent-soft);
+}
+.break-l1 { font-size: 15px; letter-spacing: .14em; }
+.break-card > .break-big { font-size: 44px; line-height: 1; margin: 8px 0 6px; text-transform: none; }
+.break-l2 { font-size: 15px; line-height: 1.15; letter-spacing: .05em; text-wrap: balance; }
+.break-l3 { margin-top: 6px; font-size: 12px; line-height: 1.35; color: var(--muted); text-wrap: balance; }
+.break-meta { margin-top: 8px; font-size: 11px; color: var(--muted); letter-spacing: .04em; }
+.break-actions { display: flex; gap: 8px; justify-content: center; margin-top: 12px; }
+@keyframes break-in { from { opacity: 0; transform: translate(24px, -50%); } }
+@media (max-width: 600px) { .break-card { right: 10px; width: min(236px, calc(100vw - 20px)); } }
+
 @keyframes idle-fade { from { opacity: 0; } }
 @keyframes idle-in { from { opacity: 0; transform: translateY(10px) scale(.97); } }
 @media (max-width: 600px) {
@@ -61,7 +90,7 @@
   .idle-l1, .idle-l2 { font-size: 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .idle-overlay, .idle-card { animation: none; }
+  .idle-overlay, .idle-card, .break-card { animation: none; }
   .idle-card > .engraved, .idle-art { transition: none; }
   .idle-steam { animation: none; opacity: .8; } /* vapor quieto y visible */
 }

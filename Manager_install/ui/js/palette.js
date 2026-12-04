@@ -32,6 +32,7 @@ function commands() {
     { id: 'curl', label: 'cURL', group: 'Herramientas', chord: 'c', run: click('#curlBtn') },
     { id: 'codec', label: 'Base64 / Formatear JSON', group: 'Herramientas', run: click('#codecBtn') },
     { id: 'ps', label: 'Procesos Node', group: 'Herramientas', chord: 'p', run: click('#psBtn') },
+    { id: 'doctor', label: 'Doctor: revisar el entorno (mfs doctor)', group: 'Herramientas', chord: 'd', run: click('#doctorBtn') },
     { id: 'log-search', label: 'Buscar en el log', group: 'Herramientas', keys: 'Ctrl+F', run: () => { $('#logSearch').focus(); $('#logSearch').select(); } },
     { id: 'shutdown', label: 'Cerrar panel', group: 'Herramientas', run: click('#shutdownBtn') },
     { id: 'sidebar', label: 'Mostrar u ocultar el panel lateral', group: 'Vista', run: click('#sidebarToggle') },
@@ -50,6 +51,7 @@ function commands() {
     if (r.cloned) {
       cmds.push(repoCmd(r, 'code', 'Abrir en VS Code', () => import('./repos.js').then((m) => m.openRepo(r.name, 'code'))));
       cmds.push(repoCmd(r, 'folder', 'Abrir la carpeta', () => import('./repos.js').then((m) => m.openRepo(r.name, 'folder'))));
+      cmds.push(repoCmd(r, 'terminal', 'Abrir una terminal', () => import('./repos.js').then((m) => m.openRepo(r.name, 'terminal'))));
     }
   }
   return cmds;

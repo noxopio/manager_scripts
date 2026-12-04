@@ -1,9 +1,11 @@
 // Herramientas → cURL: ejecuta un comando curl en el servidor del panel y muestra la respuesta
 // (JSON como árbol plegable o texto formateado, cabeceras y salida cruda).
 import { $, el, api, toast } from './core.js';
-import { formatHistory, parseHistoryText, redactCurl } from './curl-history.js';
+import { formatHistory, parseHistoryText, redactCurl, historyEntry, isRedacted, HISTORY_MODES } from './curl-history.js';
+import { ask } from './dialogs.js';
 
 const HISTORY_KEY = 'mfs.curlHistory';
+const MODE_KEY = 'mfs.curlHistoryMode'; // full (por defecto) | redacted | off
 const HISTORY_MAX = 10;
 const OPEN_DEPTH = 2; // niveles del árbol abiertos al pintar
 
@@ -53,11 +55,35 @@ async function importHistory(file) {
   toast(`${cmds.length} comando${cmds.length > 1 ? 's' : ''} importado${cmds.length > 1 ? 's' : ''}` +
     (merged.length > HISTORY_MAX ? ` · se conservan los ${HISTORY_MAX} más recientes` : ''));
 }
+// Modo del historial: lo decide el usuario. Por defecto, completo (tokens incluidos), como siempre:
+// es una herramienta local y personal, y el historial con credenciales es útil. Nada lo cambia sin preguntar.
+const historyMode = () => (HISTORY_MODES.includes(localStorage.getItem(MODE_KEY)) ? localStorage.getItem(MODE_KEY) : 'full');
 function remember(cmd) {
-  const items = [cmd, ...readHistory().filter((x) => x !== cmd)].slice(0, HISTORY_MAX);
+  const entry = historyEntry(cmd, historyMode());
+  if (entry === null) return; // "No guardar"
+  const items = [entry, ...readHistory().filter((x) => x !== entry)].slice(0, HISTORY_MAX);
   localStorage.setItem(HISTORY_KEY, JSON.stringify(items));
   renderHistory();
 }
+$('#curlHistoryMode').value = historyMode();
+$('#curlHistoryMode').onchange = async (ev) => {
+  const mode = ev.target.value;
+  const items = readHistory();
+  const withSecrets = items.filter((c) => redactCurl(c) !== c).length;
+  if (mode === 'redacted' && withSecrets) {
+    // Solo si el usuario lo acepta: los ya guardados también pierden sus credenciales
+    const hide = await ask({ title: 'Guardar sin credenciales', message: `Los comandos nuevos se guardarán con las credenciales como ***.\n\n¿Ocultar también las credenciales de los ${withSecrets} comando(s) ya guardados? (Cancelar los conserva tal cual)`, okText: 'Ocultarlas' });
+    if (hide) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify([...new Set(items.map(redactCurl))]));
+      toast('Credenciales ocultadas en el historial');
+    }
+  } else if (mode === 'off' && items.length) {
+    const clear = await ask({ title: 'No guardar el historial', message: `A partir de ahora no se guardará ningún comando.\n\n¿Borrar también los ${items.length} comando(s) ya guardados en este navegador? (Cancelar los conserva)`, okText: 'Borrar' });
+    if (clear) { localStorage.removeItem(HISTORY_KEY); toast('Historial de cURL borrado'); }
+  }
+  localStorage.setItem(MODE_KEY, mode);
+  renderHistory();
+};
 
 // ── Árbol JSON ──
 // Los hijos de cada nodo se crean al abrirlo por primera vez (JSON grandes no bloquean la página).
@@ -187,7 +213,10 @@ $('#curlClear').onclick = () => {
 };
 $('#curlHistory').onchange = (ev) => {
   const cmd = readHistory()[Number(ev.target.value)];
-  if (ev.target.value !== '' && cmd) $('#curlInput').value = cmd;
+  if (ev.target.value !== '' && cmd) {
+    $('#curlInput').value = cmd;
+    if (isRedacted(cmd)) toast('Este comando se guardó sin credenciales (***): vuelve a pegarlas antes de ejecutarlo');
+  }
   ev.target.value = '';
   $('#curlInput').focus();
 };

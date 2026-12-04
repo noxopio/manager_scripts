@@ -202,6 +202,10 @@ show_usage() {
     printf "${CIAN}  %-10s %-60s ${RESET}\n" "version:" "mfs version"
     printf "${CIAN}  %-10s %-60s ${RESET}\n" "update:" "mfs update"
 
+   # Diagnóstico
+    log_description "Revisa el entorno: bash, git, npm, node, VS Code, instalación, CRLF y mfs update."
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "doctor:" "mfs doctor   (si algo no funciona, empieza por aquí)"
+
 # Ejemplo de uso para el comando "help"
      log_warning "Consultar el archivo README.md ubicado en $INSTALL_DIR"
 }

@@ -66,3 +66,11 @@ export function appendToList(text, urls, group = '') {
   out += fresh.join('\n') + '\n';
   return { text: out, added: fresh.length, skipped: urls.length - fresh.length };
 }
+
+// Repos (de names, ya clonados) que un Pull a `target` cambiaría de rama (Pull con el campo Rama vacío usa main).
+// Se excluye HEAD separado. Pura, para los tests.
+export function pullBranchSwitches(repos, names, target = 'main') {
+  const wanted = new Set(names);
+  return repos.filter((r) => wanted.has(r.name) && r.cloned && r.branch && r.branch !== target && !r.branch.startsWith('HEAD'))
+    .map((r) => ({ name: r.name, from: r.branch }));
+}

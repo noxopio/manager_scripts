@@ -131,14 +131,15 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `unlock` | Quita bloqueos `.git/index.lock` abandonados, con confirmación |
 | `ui [lista] [--port N] [--no-open]` | Panel web local |
 | `list` | Genera `listRep.txt` (plantilla o importación GitHub / Azure DevOps) |
-| `ps` / `kill` | Lista / termina procesos Node |
+| `ps` / `kill` | Lista procesos Node (con su comando y los paneles marcados) / los termina tras confirmar |
+| `doctor` | Revisa el entorno (bash, git, npm, node, instalación, CRLF…) y dice qué falta |
 | `help` · `version` · `update` · `border` · `uninstall_manager` | Ayuda, versión, actualización, bordes de mensajes y desinstalación |
 
 > [!WARNING]
-> - `mfs pull` sin `-b` cambia los repos ya clonados a `main`.
+> - `mfs pull` sin `-b` usa `main`: si algún repo está en otra rama, avisa y pregunta (Enter mantiene su rama).
 > - `commit` incluye los archivos sin seguimiento.
 > - `push` actúa sobre toda la lista.
-> - `mfs kill` termina **todos** los procesos cuya línea contenga `node`, incluidos los paneles.
+> - `mfs kill` puede terminar **cualquier** proceso Node del equipo: muestra la lista y pide confirmación, con opción de respetar los paneles.
 
 ↗ [Referencia completa](docs/cli.md): comportamiento por comando, códigos de salida, alcance de `kill` y navegación `cdlist`.
 
@@ -163,7 +164,7 @@ cd /ruta/de/los/repos && mfs ui
 
 - Los comandos de la lista y los de `-i` / `-r` se ejecutan con `eval`: usa solo listas de confianza.
 - El panel no tiene autenticación: cualquier proceso local puede usar su API. Lo protegen la escucha en `127.0.0.1`, la comprobación de `Host` y la cabecera `X-MFS`.
-- El historial de cURL del panel se guarda **en claro** en `localStorage`, tokens incluidos.
+- El historial de cURL del panel se guarda en el `localStorage` de cada navegador, **completo** por defecto (tokens incluidos). El usuario puede guardarlo sin credenciales (`***`) o no guardarlo.
 - Las URLs `usuario:token@` dejan el token en la lista y en `.git/config`. Prefiere `MFS_GIT_TOKEN`.
 
 ↗ [Seguridad](docs/seguridad.md): qué se guarda y dónde, y alcance de cada parada.
@@ -171,6 +172,8 @@ cd /ruta/de/los/repos && mfs ui
 ---
 
 ## Solución de problemas
+
+Empieza por `mfs doctor` (o Herramientas → **Doctor** en el panel): revisa el entorno y dice qué falta.
 
 | Síntoma | Solución |
 |---|---|

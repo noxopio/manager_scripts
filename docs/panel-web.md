@@ -36,10 +36,10 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 
 ![Aviso de inactividad](img/inactividad.png)
 
-**LAUNCH PAD.** Muestra:
-- color de acento, inactividad, jornada, avisos y decoración;
-- datos de la instalación y del panel;
-- comandos para copiar.
+**LAUNCH PAD.** Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
+- **Preferencias**: color de acento, avisos y decoración;
+- **Bienestar**: inactividad, jornada y pausas activas;
+- **Info**: datos de la instalación y del panel, y comandos para copiar.
 
 ![LAUNCH PAD](img/launch-pad.png)
 
@@ -76,7 +76,8 @@ Se pueden abrir varios paneles, uno por carpeta. Cada uno tiene sus procesos, su
 
 - **Pull**, **Install**, **Run** y **Detener**.
 - **Cambios**, **Commit** y **Push**.
-- **VS Code** y **Carpeta**: abren el repo; VS Code necesita el comando `code` en el PATH.
+- **VS Code**, **Carpeta** y **Terminal**: abren el repo. VS Code necesita el comando `code` en el PATH.
+  - **Terminal** abre Git Bash en la carpeta del repo en Windows (o `cmd` si no hay Git Bash), Terminal en macOS, y `$TERMINAL` o el primer emulador disponible en Linux.
 - **Desbloquear**: solo aparece si existe `.git/index.lock`. Lo borra si no hay ningún git en ejecución o si el bloqueo tiene más de 2 minutos.
 
 La tarjeta muestra:
@@ -95,6 +96,7 @@ La tarjeta muestra:
 | Git | Ver cambios, Commit…, Push, Checkout, Nueva rama… |
 | Grupo (`## Nombre`) | Pull, Run y Detener solo para los repos marcados de ese grupo |
 
+- **Pull** usa la rama del campo **Rama**. Si el campo está vacío, usa `main`; si algún repo marcado está en otra rama, pregunta antes: **Mantener su rama** hace solo `git pull`. Para pasarlos a `main`, escribe `main` en Rama.
 - **Commit…** muestra antes los archivos y el `git diff --stat` de cada repo, y solo actúa sobre los repos con cambios.
 - **Push**, **Checkout** y **Nueva rama** piden confirmación con la lista de repos afectados.
 - Al terminar una acción sobre varios repos aparece un resumen con los que acabaron bien y los que fallaron, y un botón **Reintentar fallidos**.
@@ -164,6 +166,7 @@ Cada fila muestra PID, **Pertenece a**, puertos en escucha, memoria y, en Linux/
 Campo de contraseña en la sección **Token** del lateral:
 
 - **Aplicar** lo envía al servidor, que lo guarda **solo en memoria** mientras el panel está abierto. Después se borra del campo.
+- Con un token cargado, el campo queda bloqueado y muestra *cargado en memoria ✓*; **Aplicar** se desactiva. Para cambiarlo, pulsa **Quitar** y pega el nuevo.
 - Llega a cada proceso como `MFS_GIT_TOKEN` y git lo pide a través de `git-askpass.sh` (ver [configuración](configuracion.md#repositorios-privados)).
 - **Importar repos…** también lo usa si su propio campo de token está vacío.
 - Los procesos del panel se lanzan con `GIT_TERMINAL_PROMPT=0`: si git necesita credenciales y no las tiene, falla con un mensaje en lugar de quedarse esperando.
@@ -177,13 +180,20 @@ Campo de contraseña en la sección **Token** del lateral:
 | **cURL** | Ejecuta en el servidor un `curl` pegado (bash, cmd, PowerShell o "Copiar como cURL"), sin shell. Muestra código, tiempo, cabeceras y cuerpo (JSON como árbol). Más detalle debajo de la tabla |
 | **Base64** | Codifica, decodifica o formatea JSON. Todo ocurre en el navegador |
 | **Procesos Node** | Ver la tabla de parada |
+| **Doctor** | Revisa el entorno: bash, git, npm, node, VS Code, instalación, CRLF y `mfs update`. Es lo mismo que `mfs doctor`, con cada línea coloreada por nivel |
 | **Guía** | Pestañas *Empezar*, *Diagramas* y *README* (el manual instalado) |
+
+El menú **Herramientas** está en la barra superior, a la izquierda de **Run**. Se abre como una tarjeta con sus botones.
 
 Detalle de **cURL**:
 - No admite opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `-K`, `--trace`…).
 - Tiempo máximo: 60 s, o `--max-time` hasta 600 s.
 - Respuesta máxima: 10 MB.
-- Guarda los últimos 10 comandos (ver [seguridad](seguridad.md#datos-del-navegador)).
+- Guarda los últimos 10 comandos en este navegador. Qué se guarda lo decides tú con el selector del diálogo (ver [seguridad](seguridad.md#datos-del-navegador)):
+  - **Guardar completo** (por defecto): tal cual, tokens incluidos, listos para volver a ejecutar.
+  - **Guardar sin credenciales**: `Authorization`, cookies, `-u` y las API keys se guardan como `***`. Pregunta si ocultar también las credenciales de los comandos ya guardados. Al recuperar uno así, avisa de que hay que volver a pegar el token.
+  - **No guardar historial**: no guarda nada y ofrece borrar lo ya guardado.
+- Nada cambia el historial sin que lo elijas.
 
 ## Navegación y vista
 
@@ -192,10 +202,10 @@ Detalle de **cURL**:
 | `Ctrl+K` | Paleta de comandos (`Tab` cambia de categoría, `@` busca repos) |
 | `/` | Filtro de repos por nombre, rama, grupo, estado o comando |
 | `?` | Tabla de atajos |
-| `g` + letra | `l` lista · `i` importar · `b` buscar lista · `s` cambios · `p` procesos · `c` cURL · `v` vista compacta · `h` guía |
+| `g` + letra | `l` lista · `i` importar · `b` buscar lista · `s` cambios · `p` procesos · `d` doctor · `c` cURL · `v` vista compacta · `h` guía |
 | `↑/↓` o `j/k` | Moverse entre tarjetas |
 | `Enter` / `Espacio` | Abrir log / marcar |
-| `r` `p` `i` `d` `o` | Run, Pull, Install, Detener, VS Code |
+| `r` `p` `i` `d` `o` `t` | Run, Pull, Install, Detener, VS Code, Terminal |
 
 Además:
 - Barra de resumen con contadores que filtran al pulsarlos.
@@ -204,6 +214,25 @@ Además:
 - Grupos plegables.
 - Tema y color de acento.
 - Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano.
-- Aviso de inactividad y barra de jornada.
+- Aviso de inactividad, pausas activas y barra de jornada.
 
 Estas preferencias se guardan en el `localStorage` del navegador.
+
+## Pausas activas
+
+En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas por defecto):
+
+| Opción | Efecto |
+|---|---|
+| Cada 30 / 45 / 60 / 90 / 120 min | Recordatorio a intervalo **fijo**, toques o no el ratón (por ejemplo, durante una llamada) |
+| Solo durante la jornada | Fuera del horario de LAUNCH PAD → Jornada no avisa. Con la jornada desactivada, avisa siempre |
+
+- Aparece como un **aviso lateral a la derecha**, no modal:
+  - no oscurece la pantalla ni bloquea clics;
+  - no quita el foco: puedes seguir trabajando con él a la vista.
+- **No interrumpe un flujo en curso.** Si hay un diálogo abierto (commit, confirmación, paleta, cURL…) o el aviso de inactividad, espera a que se cierre y aparece justo después. Nunca salen dos avisos a la vez.
+- Propone un ejercicio breve (vista 20-20-20, cuello, caminar, agua, muñecas, respiración) y cuánto llevas sin pausa.
+  - **Hecho** cuenta la pausa como hecha y reinicia la cuenta.
+  - **Posponer 10 min** la retrasa.
+- Con **Avisos** activado y el panel en segundo plano, llega además una notificación del sistema.
+- No añade procesos ni escuchadores: es un temporizador más en el navegador.

@@ -22,6 +22,9 @@ export function notifyKind(prev, next) {
 
 // La llama stream.js en cada cambio de estado de un repo (se rellena abajo, solo en el navegador)
 export let notifyStatus = () => {};
+// Notificación del sistema si los Avisos están activados y el panel está en segundo plano (la usa también
+// la pausa activa). Devuelve true si se mostró. onClick: qué hacer al pulsarla (además de volver al panel).
+export let notifyAway = () => false;
 
 if (typeof document !== 'undefined') {
   const toggle = $('#notifyToggle');
@@ -54,15 +57,22 @@ if (typeof document !== 'undefined') {
     error: (n, a) => [`${n}: ${ACTION_LABEL[a] || a} con error`, 'Revisa el log en el panel.'],
   };
 
-  notifyStatus = (repo, prev, next) => {
-    const kind = notifyKind(prev, next);
-    if (!kind || !enabled() || !away()) return;
+  notifyAway = (title, body, { tag, silent = false, onClick } = {}) => {
+    if (!enabled() || !away()) return false;
     unseen += 1;
     document.title = `(${unseen}) ${baseTitle}`;
     setFaviconBadge(true); // punto rojo en el favicon hasta volver al panel
+    const n = new Notification(title, { body, tag, silent });
+    n.onclick = () => { window.focus(); if (onClick) onClick(); n.close(); };
+    return true;
+  };
+
+  notifyStatus = (repo, prev, next) => {
+    const kind = notifyKind(prev, next);
+    if (!kind) return;
     const [title, body] = TEXT[kind](repo, next.action);
-    const n = new Notification(title, { body, tag: `mfs-${repo}`, silent: kind === 'ok' || kind === 'ready' });
     // Al pulsar la notificación: volver al panel y abrir el log de ese repo
-    n.onclick = () => { window.focus(); import('./repos.js').then((m) => m.selectRepo(repo)); n.close(); };
+    notifyAway(title, body, { tag: `mfs-${repo}`, silent: kind === 'ok' || kind === 'ready',
+      onClick: () => import('./repos.js').then((m) => m.selectRepo(repo)) });
   };
 }

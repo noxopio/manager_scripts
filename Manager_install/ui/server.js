@@ -477,7 +477,7 @@ function saveLog(name, job) {
   } catch (e) { console.error('[WARNING] No se pudo guardar el log de', name, e.message); }
 }
 
-function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, commitMsg } = {}, batchId = null) {
+function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, commitMsg, keepBranch } = {}, batchId = null) {
   const existing = jobs.get(repo.name);
   if (existing && (existing.status === 'running' || existing.status === 'stopping')) return false;
 
@@ -491,6 +491,8 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
   scriptArgs.push(...opts, action, toPosix(list));
 
   const env = childEnv({ MFS_ONLY: repo.name, GIT_TERMINAL_PROMPT: '0' });
+  // Pull sin rama confirmado como "Mantener su rama": solo git pull, sin checkout (MFS_KEEP_BRANCH en manager_repo.sh)
+  if (action === 'pull' && !branch && keepBranch) env.MFS_KEEP_BRANCH = '1';
   if (gitToken) env.MFS_GIT_TOKEN = gitToken;
   const child = spawn(BASH, scriptArgs, {
     cwd: WORK_DIR,
@@ -1178,7 +1180,7 @@ const server = http.createServer(async (req, res) => {
       const started = [];
       const busy = [];
       const targets = repos.filter((r) => wanted.has(r.name));
-      const extra = { branch, baseBranch, installCmd, runCmd, commitMsg };
+      const extra = { branch, baseBranch, installCmd, runCmd, commitMsg, keepBranch: body.keepBranch === true };
       // Resumen al terminar el lote (no en "run": sus procesos siguen vivos hasta que se detienen)
       const free = targets.filter((r) => { const j = jobs.get(r.name); return !j || (j.status !== 'running' && j.status !== 'stopping'); });
       const batchId = action !== 'run' && free.length > 1 ? createBatch(action, free.map((r) => r.name), extra) : null;
@@ -1224,13 +1226,23 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'POST' && p === '/api/open') {
       const body = await readBody(req);
-      const target = body.target === 'folder' ? 'folder' : 'code';
+      const target = ['folder', 'terminal'].includes(body.target) ? body.target : 'code';
       const { repos } = readRepos(body.list);
       const dir = resolveRepoDir(body.repo, repos, WORK_DIR);
       if (!dir) return send(res, 400, { error: 'Repo no válido para esta lista' });
       if (!fs.existsSync(dir)) return send(res, 400, { error: `${body.repo} no está clonado (haz Pull primero)` });
       try { await openRepoPath(target, dir); } catch (e) { return send(res, 400, { error: e.message }); }
       return send(res, 200, { opened: true, target, dir });
+    }
+
+    // Herramientas → Doctor: el mismo "mfs doctor" de la terminal (una sola implementación, en bash)
+    if (req.method === 'GET' && p === '/api/doctor') {
+      const out = await new Promise((resolve) => {
+        execFile(BASH, [SCRIPT, 'doctor'], { cwd: WORK_DIR, env: childEnv(), timeout: 15000, windowsHide: true, maxBuffer: 1e6 },
+          (err, stdout, stderr) => resolve({ text: `${stdout || ''}${stderr || ''}`, code: err ? (typeof err.code === 'number' ? err.code : 1) : 0 }));
+      });
+      const lines = stripAnsi(out.text).split(/\r?\n/).map((l) => l.trimEnd()).filter((l) => l.trim());
+      return send(res, 200, { lines, code: out.code });
     }
 
     if (req.method === 'POST' && p === '/api/curl') {
@@ -1256,8 +1268,48 @@ function resolveRepoDir(name, repos, workDir) {
   return isInside(workDir, dir) && dir !== path.resolve(workDir) ? dir : null;
 }
 
+// ¿Existe el ejecutable en el PATH? (Linux: elegir el emulador de terminal)
+function onPath(name, env = process.env) {
+  const exts = IS_WIN ? (env.PATHEXT || '.EXE;.CMD;.BAT').split(';') : [''];
+  return String(env.PATH || env.Path || '').split(path.delimiter).filter(Boolean)
+    .some((d) => exts.some((x) => { try { return fs.statSync(path.join(d, name + x)).isFile(); } catch { return false; } }));
+}
+
+// Comando para abrir una terminal en dir, según el sistema. Pura (exists / hasCmd inyectables), para los tests.
+//   Windows: Git Bash (git-bash.exe --cd=dir) junto al bash del panel o en Program Files; si no, cmd.
+//   macOS: Terminal.app. Linux: $TERMINAL o el primer emulador disponible (mismo orden que manager_repo.sh).
+function terminalCommand(platform, dir, { bash = '', env = {}, exists = () => false, hasCmd = () => false } = {}) {
+  if (platform === 'win32') {
+    const candidates = [];
+    if (/[\\/]bin[\\/]bash\.exe$/i.test(bash)) candidates.push(path.win32.join(path.win32.dirname(bash), '..', 'git-bash.exe'));
+    if (/[\\/]usr[\\/]bin[\\/]bash\.exe$/i.test(bash)) candidates.push(path.win32.join(path.win32.dirname(bash), '..', '..', 'git-bash.exe'));
+    candidates.push('C:\\Program Files\\Git\\git-bash.exe', 'C:\\Program Files (x86)\\Git\\git-bash.exe');
+    const gitBash = candidates.find((c) => exists(c));
+    if (gitBash) return { cmd: gitBash, args: [`--cd=${dir}`], opts: { cwd: dir } };
+    return { cmd: 'cmd', args: ['/c', 'start', '', '/D', dir, 'cmd'], opts: { cwd: dir, windowsHide: true } };
+  }
+  if (platform === 'darwin') return { cmd: 'open', args: ['-a', 'Terminal', dir], opts: {} };
+  if (env.TERMINAL && hasCmd(env.TERMINAL)) return { cmd: env.TERMINAL, args: [], opts: { cwd: dir } };
+  const term = ['x-terminal-emulator', 'gnome-terminal', 'konsole', 'xfce4-terminal', 'xterm'].find((t) => hasCmd(t));
+  if (!term) throw new Error('No se encontró un emulador de terminal (define TERMINAL con el que uses)');
+  return { cmd: term, args: [], opts: { cwd: dir } };
+}
+
 function openRepoPath(target, dir) {
   return new Promise((resolve, reject) => {
+    if (target === 'terminal') {
+      let t;
+      try {
+        t = terminalCommand(process.platform, dir, { bash: BASH, env: process.env, exists: (f) => fs.existsSync(f), hasCmd: (n) => onPath(n) });
+      } catch (e) { return reject(e); }
+      try {
+        const child = spawn(t.cmd, t.args, { detached: true, stdio: 'ignore', ...t.opts });
+        child.on('error', (e) => reject(new Error(`No se pudo abrir la terminal: ${e.message}`)));
+        child.unref();
+        setTimeout(resolve, 300);
+      } catch (e) { reject(e); }
+      return;
+    }
     if (target === 'folder') {
       const cmd = IS_WIN ? ['explorer.exe', [dir]] : process.platform === 'darwin' ? ['open', [dir]] : ['xdg-open', [dir]];
       try {
@@ -1381,4 +1433,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

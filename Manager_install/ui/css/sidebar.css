@@ -168,7 +168,22 @@ body.sidebar-closed .sidebar { display: none; }
     text-shadow: 1px 1px 1px var(--engrave-light), -1px -1px 1px var(--engrave-dark); }
 }
 
-/* ── Preferencias (tarjeta de información): Apariencia + Inactividad en una fila ── */
+/* ── Pestañas de LAUNCH PAD: cabecera y reloj fijos; si la ventana es muy baja, solo hace scroll la pestaña ──
+   (display solo con :popover-open: un display propio anularía el oculto nativo del popover) */
+.mfs-info:popover-open { display: flex; flex-direction: column; overflow: hidden; }
+.mfs-info-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; border-radius: var(--radius-pill); background: var(--field-bg); box-shadow: var(--neu-in); }
+.mfs-info-tabs [role=tab] { flex: 1; border: 0; background: transparent; box-shadow: none; border-radius: var(--radius-pill); padding: 6px 10px; color: var(--muted); font-weight: 600; }
+.mfs-info-tabs [role=tab]:hover { color: var(--text); }
+.mfs-info-tabs [role=tab][aria-selected=true] {
+  color: var(--accent); background: var(--control-bg);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 14px var(--accent-soft);
+  text-shadow: 0 0 8px var(--accent-soft);
+}
+.mfs-info-pane { min-height: 0; overflow: auto; padding: 2px 2px 4px; }
+.mfs-info-pane[hidden] { display: none; }
+.mfs-info-pane > .mfs-info-section:first-child { margin-top: 0; }
+
+/* ── Preferencias (tarjeta de información) ── */
 .mfs-info-prefs { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; margin-bottom: 14px; }
 .mfs-info-prefs .mfs-info-section { margin-top: 0; }
 .accent-picker {

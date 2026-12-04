@@ -1,9 +1,39 @@
 // Aviso de inactividad: tras N minutos sin mover el ratón ni teclear (30 por defecto, configurable en la
 // tarjeta de LAUNCH PAD → Inactividad) muestra una taza de café y uno de IDLE_MESSAGES. Se cierra al hacer clic fuera
 // de la tarjeta o con Esc. Sin sondeos: un único setTimeout que se reprograma.
+//
+// Pausa activa (LAUNCH PAD → Pausas activas): cada N minutos FIJOS, toque o no el ratón (puede haber una llamada),
+// la MISMA tarjeta muestra una sugerencia de BREAK_MESSAGES. Nunca hay dos avisos a la vez: si la pausa vence con el
+// aviso de inactividad abierto, la tarjeta pasa a modo pausa. Otro setTimeout, sin escuchadores nuevos.
+import { workProgress } from './workday.js';
 
 const KEY = 'mfs.idleMinutes';
 const DEFAULT_MINUTES = 30;
+const BREAK_KEY = 'mfs.breakMinutes';          // 0 = desactivadas (por defecto)
+const BREAK_ONLY_KEY = 'mfs.breakWorkdayOnly'; // '0' = también fuera de la jornada
+const BREAK_LAST_KEY = 'mfs.breakLast';        // ms de la última pausa (o del inicio de la cuenta)
+const SNOOZE_MS = 10 * 60000;
+
+// ¿Toca la pausa? minutes <= 0 = desactivadas. Pura, para los tests.
+export function breakDue(now, last, minutes) {
+  return minutes > 0 && Number.isFinite(last) && now - last >= minutes * 60000;
+}
+// Milisegundos hasta la próxima pausa (Infinity si están desactivadas; sin last, cuenta desde ahora). Pura.
+export function breakWait(now, last, minutes) {
+  if (!(minutes > 0)) return Infinity;
+  const from = Number.isFinite(last) ? last : now;
+  return Math.max(0, from + minutes * 60000 - now);
+}
+
+// Sugerencias de la pausa activa (mismo formato que IDLE_MESSAGES; rotan sin repetir con pickIdleMessage)
+export const BREAK_MESSAGES = [
+  { l1: 'PAUSA ACTIVA', big: '20·20·20', l2: 'MIRA ALGO LEJANO', l3: 'a 6 metros, durante 20 segundos' },
+  { l1: 'PAUSA ACTIVA', big: '↻', l2: 'CUELLO Y HOMBROS', l3: 'gira despacio y estira 30 segundos' },
+  { l1: 'PAUSA ACTIVA', big: '2 min', l2: 'LEVÁNTATE Y CAMINA', l3: 'el código sigue aquí' },
+  { l1: 'PAUSA ACTIVA', big: 'H₂O', l2: 'UN VASO DE AGUA', l3: 'npm install hidratación' },
+  { l1: 'PAUSA ACTIVA', big: '✋', l2: 'MUÑECAS Y DEDOS', l3: 'abre, cierra y estira las manos' },
+  { l1: 'PAUSA ACTIVA', big: '4·4·4', l2: 'RESPIRA', l3: 'inhala 4 s · mantén 4 s · exhala 4 s' },
+];
 
 // ¿Ya pasó el tiempo de inactividad? minutes <= 0 = desactivado. Pura, para los tests.
 export function isIdle(last, now, minutes) {
@@ -66,7 +96,87 @@ if (typeof document !== 'undefined') {
     lastActivity = Date.now();
     schedule();
     if (returnFocus && document.contains(returnFocus)) returnFocus.focus();
+    if (breakWaiting) { breakWaiting = false; setTimeout(presentBreak, 400); } // la pausa esperaba a que volvieras
   }
+
+  // ── Pausa activa: aviso lateral no modal (#breakCard) ──
+  const breakCard = document.querySelector('#breakCard');
+  let lastBreakMessage = -1;
+  let breakTimer = null;
+  let breakWaiting = false; // vencida, esperando a que se cierre un diálogo o el aviso de inactividad
+  const breakShown = () => !breakCard.hidden;
+  const elapsedMin = () => Math.max(1, Math.round((Date.now() - breakLast()) / 60000));
+
+  // Muestra (o actualiza) el aviso lateral. No roba el foco. Si hay un diálogo modal abierto (todo lo de fuera
+  // queda inerte) o el aviso de inactividad, espera a que se cierre: un solo evento "close", sin sondeo.
+  function presentBreak() {
+    if (!breakMinutes()) return;
+    if (visible()) { breakWaiting = true; return; }
+    const dialog = document.querySelector('dialog[open]');
+    if (dialog) {
+      if (!breakWaiting) {
+        breakWaiting = true;
+        dialog.addEventListener('close', () => { breakWaiting = false; setTimeout(presentBreak, 400); }, { once: true });
+      }
+      return;
+    }
+    if (!breakShown()) {
+      lastBreakMessage = pickIdleMessage(lastBreakMessage, Math.random, BREAK_MESSAGES.length);
+      const m = BREAK_MESSAGES[lastBreakMessage];
+      document.querySelector('#breakBig').textContent = m.big;
+      document.querySelector('#breakL2').textContent = m.l2;
+      document.querySelector('#breakL3').textContent = m.l3;
+      breakCard.setAttribute('aria-label', `Pausa activa: ${m.l2}, ${m.l3}`);
+      breakCard.hidden = false;
+    }
+    document.querySelector('#breakMeta').textContent = `llevas ${elapsedMin()} min`;
+  }
+  function closeBreak(nextLast) {
+    localStorage.setItem(BREAK_LAST_KEY, String(nextLast));
+    breakCard.hidden = true;
+    breakWaiting = false;
+    scheduleBreak();
+  }
+
+  // ── Pausa activa: intervalo fijo desde la última pausa ──
+  // Sin preferencia guardada: desactivadas
+  const breakMinutes = () => { const n = Number(localStorage.getItem(BREAK_KEY) || 0); return Number.isFinite(n) && n > 0 ? n : 0; };
+  const breakLast = () => {
+    let last = Number(localStorage.getItem(BREAK_LAST_KEY));
+    // Valor inválido o absurdo (más allá de lo que puede adelantarla Posponer): la cuenta empieza ahora
+    if (!Number.isFinite(last) || last <= 0 || last > Date.now() + SNOOZE_MS) { last = Date.now(); localStorage.setItem(BREAK_LAST_KEY, String(last)); }
+    return last;
+  };
+  // Fuera de la jornada configurada (antes o después) no se avisa; con la jornada desactivada, siempre
+  function outsideWorkday() {
+    if (localStorage.getItem(BREAK_ONLY_KEY) === '0') return false;
+    const start = /^\d{2}:\d{2}$/.test(localStorage.getItem('mfs.workStart') || '') ? localStorage.getItem('mfs.workStart') : '09:00';
+    const raw = localStorage.getItem('mfs.workHours');
+    const state = workProgress(new Date(), start, raw === null ? 8 : Number(raw)).state;
+    return state === 'before' || state === 'after';
+  }
+  function scheduleBreak() {
+    clearTimeout(breakTimer);
+    const minutes = breakMinutes();
+    if (!minutes) return;
+    breakTimer = setTimeout(checkBreak, Math.min(breakWait(Date.now(), breakLast(), minutes), 2 ** 31 - 1) + 50);
+  }
+  function checkBreak() {
+    const minutes = breakMinutes();
+    if (!minutes) return;
+    if (!breakDue(Date.now(), breakLast(), minutes)) return scheduleBreak();
+    // Ya avisada (a la vista o esperando un diálogo): solo se actualiza el tiempo; nunca se apilan avisos
+    if (breakShown() || breakWaiting) return presentBreak();
+    if (outsideWorkday()) { localStorage.setItem(BREAK_LAST_KEY, String(Date.now())); return scheduleBreak(); } // se salta esta vuelta
+    presentBreak();
+    // Con el panel en segundo plano y Avisos activado, también notificación del sistema
+    const m = BREAK_MESSAGES[Math.max(0, lastBreakMessage)];
+    import('./notify.js').then((n) => n.notifyAway(`Pausa activa · llevas ${elapsedMin()} min`,
+      `${m.l2[0]}${m.l2.slice(1).toLowerCase()}: ${m.l3}`, { tag: 'mfs-break' }));
+  }
+  document.querySelector('#breakDone').addEventListener('click', () => closeBreak(Date.now()));
+  // Posponer: la próxima pausa dentro de 10 min (se retrasa la marca de la última pausa)
+  document.querySelector('#breakSnooze').addEventListener('click', () => closeBreak(Date.now() - breakMinutes() * 60000 + SNOOZE_MS));
 
   // Programa (o reprograma) la comprobación para cuando se cumpla el tiempo desde la última actividad
   function schedule() {
@@ -87,7 +197,7 @@ if (typeof document !== 'undefined') {
     document.addEventListener(ev, onActivity, { passive: true, capture: true });
   }
   // Al volver a la pestaña (los navegadores ralentizan los timers en segundo plano)
-  const onReturn = () => { if (document.visibilityState === 'visible') check(); };
+  const onReturn = () => { if (document.visibilityState === 'visible') { check(); checkBreak(); } };
   document.addEventListener('visibilitychange', onReturn);
   window.addEventListener('focus', onReturn);
 
@@ -105,5 +215,20 @@ if (typeof document !== 'undefined') {
     schedule();
   });
 
+  // Pausas activas: al elegir intervalo la cuenta empieza ahora
+  const breakSelect = document.querySelector('#breakMinutes');
+  const breakOnly = document.querySelector('#breakWorkdayOnly');
+  breakSelect.value = String(breakMinutes());
+  // Valor guardado que ya no está en la lista (p. ej. el "1 min" de pruebas): se trata como desactivado y se borra
+  if (!breakSelect.value) { breakSelect.value = '0'; localStorage.removeItem(BREAK_KEY); }
+  breakOnly.checked = localStorage.getItem(BREAK_ONLY_KEY) !== '0';
+  breakSelect.addEventListener('change', () => {
+    localStorage.setItem(BREAK_KEY, breakSelect.value);
+    localStorage.setItem(BREAK_LAST_KEY, String(Date.now()));
+    scheduleBreak();
+  });
+  breakOnly.addEventListener('change', () => localStorage.setItem(BREAK_ONLY_KEY, breakOnly.checked ? '1' : '0'));
+
   schedule();
+  scheduleBreak();
 }

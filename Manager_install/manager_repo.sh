@@ -113,7 +113,7 @@ set -e
 source "$(dirname "$0")/manager_logs.sh"
 
 FILE_NAME="$(basename "$0")"
-COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update")
+COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor")
 # Las lecturas de git (status) no toman el index.lock "opcional": si se cortan no dejan bloqueos.
 export GIT_OPTIONAL_LOCKS=0
 BRANCH="main"  # Rama por defecto
@@ -143,28 +143,78 @@ wait_pids() {
     done
 }
 
- ## Función para matar los procesos de Node en ejecución
-kill_node_processes() {
-        processes=$(  ps aux | grep '[n]ode' | awk '{print $1}' )
-      if [ -z "$processes" ]; then
-        log_error "No hay procesos de Node en ejecución."
-        exit 0
+## Procesos de Node: una línea "PID<TAB>PID_WINDOWS<TAB>comando" por proceso cuyo ejecutable es node.
+## - Linux/macOS: "ps -eo pid=,args=" (en "ps aux" la 1.ª columna es el usuario, no el PID).
+## - Git Bash: su ps (MSYS) no admite -o; en "ps aux" la 1.ª columna es el PID, la 4.ª el PID de Windows
+##   y el comando (solo la ruta del programa, con espacios) va de la 8.ª al final.
+## Antes se tomaba cualquier línea que contuviera "node" (también rutas con node_modules, nodemon…).
+node_procs() {
+    if [ -n "$(ps -eo pid= 2>/dev/null | head -1)" ]; then
+        ps -eo pid=,args= | awk '{ pid = $1; $1 = ""; sub(/^ +/, ""); if ($0 ~ /^([^ ]*\/)?node(\.exe)?( |$)/) print pid "\t" pid "\t" $0 }'
+    else
+        ps aux | awk 'NR > 1 { cmd = $8; for (i = 9; i <= NF; i++) cmd = cmd " " $i; if (cmd ~ /(^|\/)node(\.exe)?$/) print $1 "\t" $4 "\t" cmd }'
     fi
-        kill $processes
-        while IFS= read -r line; do
-       log_info "Proceso terminado 👻: $line"
-       done <<< "$processes"
 }
-# Función para mostrar los procesos de Node en ejecución
-ps_process() {
-    processes=$(ps aux | grep '[n]ode' | awk '{print $1}')
-    if [ -z "$processes" ]; then
-        log_error "No hay procesos de Node en ejecución."
-        exit 0
+## PIDs (de Windows en Git Bash) de los paneles "mfs ui" abiertos: los registra el panel en ~/.mfs_ui/panels/<pid>.json
+panel_pids() {
+    cat "$HOME"/.mfs_ui/panels/*.json 2>/dev/null | grep -o '"pid":[0-9]*' | cut -d: -f2
+}
+## Muestra la lista de procesos node (PID, comando y si es un panel). Devuelve 1 si no hay ninguno.
+list_node_procs() {
+    local panels pid winpid cmd tag
+    NODE_PROCS="$(node_procs)"
+    if [ -z "$NODE_PROCS" ]; then
+        log_info "No hay procesos de Node en ejecución."
+        return 1
     fi
-    while IFS= read -r line; do
-        log_info "Proceso en ejecución: $line"
-    done <<< "$processes"
+    panels=" $(panel_pids | tr '\n' ' ') "
+    NODE_PANEL_COUNT=0
+    while IFS=$'\t' read -r pid winpid cmd; do
+        tag=""
+        if [[ "$panels" == *" $winpid "* ]]; then tag="  ← panel mfs ui"; NODE_PANEL_COUNT=$((NODE_PANEL_COUNT + 1)); fi
+        printf '\t%-8s %s%s\n' "$pid" "$cmd" "$tag"
+    done <<< "$NODE_PROCS"
+}
+
+## mfs kill: muestra lo que va a terminar y pide confirmación (en una terminal). Sin terminal (scripts)
+## solo continúa con MFS_YES=1. Opción de respetar los paneles mfs ui abiertos.
+kill_node_processes() {
+    local answer targets="" pid winpid cmd panels n
+    log_warning "mfs kill termina TODOS los procesos de Node de este equipo que ve la terminal, no solo los de mfs:"
+    list_node_procs || exit 0
+    if [ -t 0 ]; then
+        log_info "¿Terminar estos procesos?"
+        if [ "$NODE_PANEL_COUNT" -gt 0 ]; then
+            printf "\t[s] todos  ·  [p] todos menos los paneles mfs ui  ·  [n] cancelar (Enter = n): "
+        else
+            printf "\t[s] sí  ·  [n] cancelar (Enter = n): "
+        fi
+        read -r answer
+    elif [ "$MFS_YES" = 1 ]; then
+        answer="s"
+    else
+        log_error "Sin terminal interactiva no se pide confirmación: para usarlo en un script, MFS_YES=1 mfs kill"
+        exit 1
+    fi
+    case "$answer" in
+        [sS]|[pP]) ;;
+        *) log_info "Cancelado: no se terminó ningún proceso. Para algo selectivo usa Procesos Node en el panel o npx kill-port <puerto>."; exit 0 ;;
+    esac
+    panels=" $(panel_pids | tr '\n' ' ') "
+    n=0
+    while IFS=$'\t' read -r pid winpid cmd; do
+        if [[ "$answer" == [pP] && "$panels" == *" $winpid "* ]]; then continue; fi
+        targets+="$pid "; n=$((n + 1))
+    done <<< "$NODE_PROCS"
+    if [ -z "$targets" ]; then log_info "No queda ningún proceso que terminar."; exit 0; fi
+    # shellcheck disable=SC2086
+    kill $targets 2>/dev/null || true
+    log_success "Procesos terminados: $n (${targets% })"
+}
+# mfs ps: procesos de Node en ejecución, con su comando y si son paneles mfs ui
+ps_process() {
+    log_info "Procesos de Node en ejecución:"
+    list_node_procs || exit 0
 }
  
 ## Procesar las opciones de línea de comandos
@@ -193,9 +243,76 @@ if [ "$1" = "newbranch" ] && [ "$BRANCH_SET" -ne 1 ]; then
     log_error "Indica el nombre de la rama nueva: mfs -b feature/nombre newbranch [lista.txt]"
     exit 1
 fi
+## Diagnóstico del entorno (mfs doctor; también Herramientas → Doctor en el panel).
+## Una línea por comprobación: [OK] / [AVISO] / [FALLO] / [INFO]. Devuelve 1 si hay algún FALLO.
+## Va antes de cualquier "declare -A", así funciona incluso con un bash antiguo y puede avisar de ello.
+doctor_check() {
+    local fails=0 warns=0 v src crlf f n dir
+    dir="$(cd "$(dirname "$0")" && pwd)"
+    doc_ok()   { printf '[OK]    %s\n' "$1"; }
+    doc_warn() { printf '[AVISO] %s\n' "$1"; warns=$((warns + 1)); }
+    doc_fail() { printf '[FALLO] %s\n' "$1"; fails=$((fails + 1)); }
+    doc_info() { printf '[INFO]  %s\n' "$1"; }
+
+    printf 'mfs doctor · mfs %s · %s\n\n' "$(cat "$dir/VERSION" 2>/dev/null || echo '?')" "$dir"
+
+    # Herramientas
+    if [ "${BASH_VERSINFO[0]:-0}" -ge 4 ]; then doc_ok "bash $BASH_VERSION"
+    else doc_fail "bash $BASH_VERSION: mfs necesita bash 4 o superior (en macOS: brew install bash)"; fi
+    if command -v git >/dev/null 2>&1; then doc_ok "$(git --version)"
+    else doc_fail "git no está instalado o no está en el PATH"; fi
+    if command -v npm >/dev/null 2>&1; then doc_ok "npm $(npm --version 2>/dev/null)"
+    else doc_warn "npm no está en el PATH: lo usan install, updeps y run por defecto"; fi
+    if command -v node >/dev/null 2>&1; then
+        v="$(node -p 'process.versions.node' 2>/dev/null)"
+        if [ "${v%%.*}" -ge 18 ] 2>/dev/null; then doc_ok "node $v (panel mfs ui)"
+        else doc_warn "node $v: el panel mfs ui necesita Node 18 o superior"; fi
+    else
+        doc_warn "node no está instalado: solo hace falta para el panel mfs ui"
+    fi
+    if command -v code >/dev/null 2>&1; then doc_ok "VS Code (code) en el PATH"
+    else doc_warn "code no está en el PATH: el botón VS Code del panel no funcionará (VS Code → Shell Command: Install 'code' command in PATH)"; fi
+
+    # Instalación
+    if [ -d "$INSTALL_DIR" ]; then doc_ok "instalado en $INSTALL_DIR (versión $(cat "$INSTALL_DIR/VERSION" 2>/dev/null || echo '?'))"
+    else doc_warn "no hay instalación en $INSTALL_DIR: instala con ./manager_install.sh"; fi
+    if grep -q "# >>> Manager Scripts START" "$HOME/.bashrc" 2>/dev/null; then doc_ok "~/.bashrc carga mfs"
+    else doc_warn "~/.bashrc no carga mfs: reinstala con ./manager_install.sh (con zsh: source ~/manager_scripts/manager_rc.sh en ~/.zshrc)"; fi
+    crlf=""
+    for f in "$dir"/*.sh; do
+        grep -q $'\r' "$f" 2>/dev/null && crlf+="$(basename "$f") "
+    done
+    if [ -z "$crlf" ]; then doc_ok "scripts con saltos de línea LF"
+    else doc_fail "scripts con saltos de línea de Windows (CRLF): ${crlf% }. Convierte con dos2unix y reinstala"; fi
+    src="$(cat "$dir/.source" 2>/dev/null)"
+    if [ -n "$src" ] && git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1; then doc_ok "mfs update: clon de origen en $src"
+    elif [ -n "$src" ]; then doc_warn "mfs update no funcionará: $src ya no es un clon git. Clona de nuevo e instala con --force"
+    else doc_info "sin .source (se ejecuta desde el repo, no desde la instalación): mfs update solo funciona instalado"; fi
+    if [ -n "$MFS_BASH" ]; then
+        if [ -e "$MFS_BASH" ]; then doc_ok "MFS_BASH: $MFS_BASH"
+        else doc_warn "MFS_BASH apunta a una ruta que no existe: $MFS_BASH"; fi
+    fi
+
+    # Contexto actual
+    if [ -f listRep.txt ]; then
+        n=$(grep -cvE '^[[:space:]]*(#|$)' listRep.txt 2>/dev/null || true)
+        doc_info "listRep.txt en $(pwd): ${n:-0} línea(s) de repos"
+    else
+        doc_info "no hay listRep.txt en $(pwd) (créalo con mfs list o pasa otra lista)"
+    fi
+    if [ -n "$MFS_GIT_TOKEN" ]; then doc_info "MFS_GIT_TOKEN definido (para repos privados)"
+    else doc_info "MFS_GIT_TOKEN no definido (solo hace falta para repos privados)"; fi
+
+    printf '\n%s fallo(s) · %s aviso(s)\n' "$fails" "$warns"
+    [ "$fails" -eq 0 ]
+}
+
 handle_non_list_command() {
      local cmd="$1"
      case "$cmd" in
+     doctor)
+     doctor_check || exit 1
+     ;;
      list)
      log_info "Ejecutando comando list..."
     "$HOME/manager_scripts/url_extractor.sh"
@@ -270,7 +387,7 @@ handle_non_list_command() {
      exit 0
     }
 
-non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update")
+non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update" "doctor")
     if [[ " ${non_list_commands[*]} " == *" $1 "* ]]; then
     handle_non_list_command "$@"
     fi
@@ -413,6 +530,32 @@ unlock_repos() {
     esac
 }
 
+## "mfs pull" sin -b cambiaba en silencio a main todos los repos ya clonados. Ahora, si alguno está en otra rama,
+## se avisa y (en una terminal) se elige: mantener la rama de cada repo (solo git pull), cambiar a main o cancelar.
+## Sin terminal (panel, scripts) se mantiene el comportamiento anterior; MFS_KEEP_BRANCH=1 fuerza mantener la rama.
+KEEP_BRANCH="${MFS_KEEP_BRANCH:-0}"
+confirm_pull_default_branch() {
+    local changes=() name cur answer
+    for repo_url in "${!source_repos[@]}"; do
+        name=$(basename "$repo_url" .git)
+        [ -d "$name/.git" ] || continue
+        cur=$(git -C "$name" rev-parse --abbrev-ref HEAD 2>/dev/null) || continue
+        if [ "$cur" != "$BRANCH" ]; then changes+=("$name ($cur → $BRANCH)"); fi
+    done
+    [ ${#changes[@]} -eq 0 ] && return 0
+    log_warning "Sin -b, pull usa '$BRANCH'. Estos repos están en otra rama:"
+    printf '\t%s\n' "${changes[@]}"
+    [ -t 0 ] || return 0
+    log_info "¿Qué hago con ellos?"
+    printf "\t[m] mantener su rama (solo git pull)  ·  [c] cambiar a %s  ·  [n] cancelar (Enter = m): " "$BRANCH"
+    read -r answer
+    case "$answer" in
+        [cC]) ;;
+        [nN]) log_info "Cancelado. Para otra rama: mfs -b <rama> pull"; exit 0 ;;
+        *) KEEP_BRANCH=1; log_info "Se mantiene la rama actual de cada repo." ;;
+    esac
+}
+
 pull_repos() {
     local pids=()
     for repo_url in "${!source_repos[@]}"; do
@@ -427,7 +570,7 @@ pull_repos() {
         else
             (
                 cd "$repo_name" || exit
-                checkout_branch "$BRANCH"
+                [ "$KEEP_BRANCH" = 1 ] || checkout_branch "$BRANCH"
                 git pull
             ) &
         fi
@@ -617,6 +760,7 @@ start_time=$(date +%s)
     case "$1" in
     pull)
       log_info "Iniciando  pull ..."
+      [ "$BRANCH_SET" -eq 1 ] || [ "$KEEP_BRANCH" = 1 ] || confirm_pull_default_branch
       pull_repos
       log_info "Pull terminado."
       ;;

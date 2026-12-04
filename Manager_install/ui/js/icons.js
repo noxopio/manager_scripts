@@ -13,6 +13,8 @@ export const ICONS = {
   stop: { paths: ['M7 7h10v10H7z'] },
   search: { paths: ['M10.8 18.3a7.5 7.5 0 1 0 0-15 7.5 7.5 0 0 0 0 15z', 'm16.2 16.2 4.3 4.3'] },
   code: { paths: ['m8 7-5 5 5 5', 'm16 7 5 5-5 5', 'm14 4-4 16'] },
+  // Terminal: ventana con ">_" (abrir una terminal en el repo)
+  terminal: { paths: ['M4.5 5.5h15A1.5 1.5 0 0 1 21 7v10a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17V7a1.5 1.5 0 0 1 1.5-1.5z', 'm7 10 3 2.5L7 15', 'M12.5 15H17'] },
   // Vista compacta: flechas horizontales hacia la línea central (compactar) o hacia fuera (expandir).
   // En horizontal para no confundirse con el ☰ del menú ni con plegar grupos (flechas verticales).
   compress: { paths: ['M12 5v14', 'M3 12h6', 'm6 9 3 3-3 3', 'M21 12h-6', 'm18 9-3 3 3 3'] },

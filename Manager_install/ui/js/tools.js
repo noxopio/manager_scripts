@@ -4,7 +4,7 @@ import { ask } from './dialogs.js';
 
 // Menú Herramientas: se cierra al elegir una opción, al pulsar fuera o con Esc
 const toolsMenu = $('#toolsMenu');
-toolsMenu.querySelector('.menu-list').addEventListener('click', () => { toolsMenu.open = false; });
+toolsMenu.querySelector('.menu-list').addEventListener('click', (ev) => { if (ev.target.closest('button')) toolsMenu.open = false; });
 document.addEventListener('click', (ev) => { if (toolsMenu.open && !toolsMenu.contains(ev.target)) toolsMenu.open = false; });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape' && toolsMenu.open) { toolsMenu.open = false; toolsMenu.querySelector('summary').focus(); } });
 
@@ -72,6 +72,22 @@ $('#killNode').onclick = async () => {
     toast(`${r.killed} proceso(s) de Node terminados`); setTimeout(loadPs, 800);
   } catch (e) { toast(e.message); }
 };
+
+// Doctor: el mismo "mfs doctor" de la terminal, coloreado por nivel
+const DOCTOR_CLASS = { '[OK]': 'ok', '[AVISO]': 'warn', '[FALLO]': 'fail', '[INFO]': 'info' };
+async function loadDoctor() {
+  const list = $('#doctorList');
+  list.textContent = 'Revisando el entorno…';
+  try {
+    const { lines, code } = await api('/api/doctor');
+    list.replaceChildren(...lines.map((l) => el('div', { class: 'doctor-line ' + (DOCTOR_CLASS[(l.match(/^\[\w+\]/) || [''])[0]] || '') }, l)));
+    $('#doctorState').textContent = code === 0 ? 'sin fallos' : 'hay fallos';
+    $('#doctorState').classList.toggle('warn', code !== 0);
+  } catch (e) { list.textContent = e.message; }
+}
+$('#doctorBtn').onclick = () => { $('#doctorDialog').showModal(); loadDoctor(); };
+$('#doctorRefresh').onclick = loadDoctor;
+$('#doctorClose').onclick = () => $('#doctorDialog').close();
 
 // "Guía" (equivalente a mfs help) está en guide.js
 

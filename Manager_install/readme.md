@@ -175,6 +175,8 @@ Es interactivo y escribe `listRep.txt` en el directorio actual.
 | `MFS_ONLY` | Procesa solo el repo con ese nombre de carpeta |
 | `MFS_BASH` | Ruta a `bash` para el panel, p. ej. `C:\Program Files\Git\bin\bash.exe` |
 | `MFS_UI_PORT` | Puerto fijo del panel, igual que `--port` |
+| `MFS_KEEP_BRANCH` | `1`: `pull` sin `-b` mantiene la rama de cada repo sin preguntar |
+| `MFS_YES` | `1`: `mfs kill` sin terminal (scripts) termina sin pedir confirmación |
 | `TERMINAL` | Linux: emulador preferido para los repos `#NEW` |
 
 ---
@@ -209,11 +211,12 @@ Las opciones van antes del comando y se pueden combinar.
 | `help` | Ejemplos de uso; ofrece abrir este README con VS Code (`code`) |
 | `list` | Genera `listRep.txt` (plantilla o importación) |
 | `ui [lista] [--port N] [--no-open]` | Panel web local |
-| `ps` | Muestra los procesos Node encontrados con `ps aux` |
-| `kill` | Termina esos procesos (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
+| `ps` | Lista los procesos Node con su PID y comando, y marca los paneles `mfs ui` |
+| `kill` | Muestra esos procesos y, tras confirmar, los termina (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
 | `border` | Activa o desactiva los bordes de los mensajes |
 | `version` | Versión instalada |
 | `update` | Actualiza desde el clon de origen y reinstala |
+| `doctor` | Revisa el entorno: bash 4+, git, npm, node, `code`, instalación, CRLF y `mfs update`. Sale con 1 si hay algún FALLO |
 | `uninstall_manager` | Desinstala, previa confirmación |
 
 **Opciones**
@@ -254,7 +257,7 @@ MFS_ONLY=nombre-del-repo mfs pull           # un solo repo de la lista
 ### Comportamiento que conviene conocer
 
 > [!WARNING]
-> `mfs pull` sin `-b` cambia todos los repos ya clonados a `main`. Si trabajas en otra rama, indica siempre `-b`.
+> `mfs pull` sin `-b` usa `main`. Si algún repo ya clonado está en otra rama, lo avisa y pregunta: **m** o Enter mantiene la rama de cada repo (solo `git pull`), **c** cambia a `main` y **n** cancela. Sin terminal (scripts) cambia a `main` como antes; `MFS_KEEP_BRANCH=1` mantiene la rama sin preguntar. El panel pregunta lo mismo si el campo Rama está vacío.
 
 - **Clon superficial**: `pull` clona con `--depth=1`. Para el historial completo, ejecuta `git pull --unshallow` dentro del repo. El clon falla si la rama no existe en el remoto.
 - **`commit` incluye todo**: `git add .` añade también los archivos sin seguimiento (por ejemplo un `package-lock.json` nuevo). Cada repo hace commit en su rama actual. Revisa antes con `mfs status`.
@@ -274,12 +277,13 @@ MFS_ONLY=nombre-del-repo mfs pull           # un solo repo de la lista
 
 ### Alcance de ps y kill
 
+`mfs ps` lista los procesos cuyo ejecutable es `node`, con su PID y su comando, y marca los paneles `mfs ui` abiertos.
+
 > [!CAUTION]
-> `mfs kill` termina todos los procesos cuya línea de `ps aux` contenga `node`, incluidos los paneles `mfs ui` abiertos y otras aplicaciones Node.
+> `mfs kill` puede terminar cualquier proceso Node del equipo, no solo los de mfs. Antes muestra la lista y pregunta: **s** todos, **p** todos menos los paneles `mfs ui` (si hay alguno abierto), **n** o Enter cancela. Sin terminal se niega; en un script, `MFS_YES=1 mfs kill`.
 
 - En Git Bash solo aparecen los procesos que ve MSYS (los lanzados desde Git Bash).
-- En Linux y macOS la primera columna de `ps aux` es el usuario y no el PID: ahí `ps` y `kill` no funcionan como se espera.
-- Para terminar procesos concretos, usa **Procesos Node** en el panel, o `npx kill-port <puerto>`.
+- Para terminar procesos concretos, usa **Procesos Node** en el panel (con el repo y el puerto de cada uno) o `npx kill-port <puerto>`.
 
 ### Navegación entre carpetas (cdlist)
 
@@ -313,7 +317,7 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 
 **Por repo (tarjeta)**:
 - Pull, Install, Run, Detener, Cambios, Commit y Push.
-- VS Code y Carpeta (VS Code necesita `code` en el PATH).
+- VS Code, Carpeta y Terminal (VS Code necesita `code` en el PATH; Terminal abre Git Bash en la carpeta del repo).
 - Desbloquear, que solo aparece si hay `.git/index.lock`.
 
 La tarjeta muestra:
@@ -372,12 +376,33 @@ Los procesos iniciados fuera del panel (por ejemplo con `mfs run`) aparecen con 
 - Las listas nuevas solo se crean dentro de la carpeta de trabajo. Las existentes se pueden editar estén donde estén.
 - **Token**: campo de contraseña del lateral.
   - Se guarda solo en la memoria del panel mientras está abierto y llega a git como `MFS_GIT_TOKEN`.
+  - Con token cargado, el campo queda bloqueado con *cargado en memoria ✓*. Para cambiarlo: **Quitar** y pegar el nuevo.
   - Si git necesita credenciales y no las tiene, la acción falla con un mensaje en lugar de quedarse esperando.
+
+### Pausas activas
+
+En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas por defecto):
+- Recordatorio cada 30, 45, 60, 90 o 120 min **fijos**, toques o no el ratón. Opción "Solo durante la jornada".
+- Aparece como un aviso lateral a la derecha, no modal: no oscurece, no bloquea clics y no quita el foco.
+- Si hay un diálogo abierto o el aviso de inactividad, espera a que se cierre. Nunca salen dos avisos a la vez.
+  - **Hecho** reinicia la cuenta.
+  - **Posponer 10 min** la retrasa.
+- Con **Avisos** activado y el panel en segundo plano, llega también una notificación del sistema.
+
+### LAUNCH PAD
+
+Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
+- **Preferencias**: color de acento, avisos y decoración.
+- **Bienestar**: inactividad, jornada y pausas activas.
+- **Info**: datos de la instalación y del panel, y comandos para copiar.
 
 ### Herramientas
 
+El menú **Herramientas** está en la barra superior, a la izquierda de **Run**, y se abre como una tarjeta.
+
 | Herramienta | Qué hace |
 |---|---|
+| Doctor | Lo mismo que `mfs doctor`: revisa el entorno y colorea cada comprobación (OK, AVISO, FALLO) |
 | cURL | Ejecuta en esta máquina un `curl` pegado (bash, cmd, PowerShell o "Copiar como cURL"), sin shell. Muestra código, tiempo, cabeceras y cuerpo. Detalle debajo de la tabla |
 | Base64 | Codifica, decodifica o formatea JSON, todo en el navegador |
 | Procesos Node | Ver parada de procesos |
@@ -385,7 +410,7 @@ Los procesos iniciados fuera del panel (por ejemplo con `mfs run`) aparecen con 
 
 Detalle de **cURL**:
 - No admite opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `-K`, `--trace`…).
-- Guarda los últimos 10 comandos en el navegador.
+- Guarda los últimos 10 comandos en el navegador, **completos** por defecto (tokens incluidos). Tú decides con el selector del diálogo: *Guardar sin credenciales* (`Authorization`, cookies, `-u` → `***`) o *No guardar historial*.
 - Permite exportar e importar el historial.
 
 ### Atajos
@@ -395,9 +420,9 @@ Detalle de **cURL**:
 | Ctrl+K | Paleta de comandos (Tab cambia de categoría, `@` busca repos) |
 | `/` | Filtro de repos (Esc lo limpia) |
 | `?` | Todos los atajos |
-| `g` + letra | `l` lista · `i` importar · `b` buscar lista · `s` cambios · `p` procesos · `c` cURL · `v` vista compacta · `h` guía |
+| `g` + letra | `l` lista · `i` importar · `b` buscar lista · `s` cambios · `p` procesos · `d` doctor · `c` cURL · `v` vista compacta · `h` guía |
 | ↑/↓ o j/k · Enter · Espacio | Moverse · abrir log · marcar |
-| r · p · i · d · o | Run · Pull · Install · Detener · VS Code |
+| r · p · i · d · o · t | Run · Pull · Install · Detener · VS Code · Terminal |
 
 ---
 
@@ -409,11 +434,11 @@ Detalle de **cURL**:
 | Token del panel | Solo en memoria del servidor del panel, hasta cerrarlo. Nunca se devuelve al navegador |
 | URL con `usuario:token@` | En claro en la lista y en `.git/config` |
 | Token de `mfs list` | No se guarda. El de GitHub se ve al escribirlo. Ambos se pasan a `curl` como argumento |
-| Historial de cURL | En claro en el `localStorage` del navegador, con cabeceras `Authorization`, `-u` y cookies |
+| Historial de cURL | `localStorage` del navegador: completo por defecto (con tokens); sin credenciales o nada, si lo eliges en el selector |
 | Logs del panel | En claro en `~/.mfs_ui/logs/` |
 
 > [!WARNING]
-> Si pegas comandos cURL con credenciales, usa **Borrar historial** al terminar. Al exportar, la opción *Ocultando credenciales* no oculta los tokens que van en la URL.
+> Por defecto el historial guarda los tokens tal cual en este navegador. En un equipo compartido, elige *Guardar sin credenciales* o *No guardar historial*. Los tokens que van en la URL (`?token=…`) no se ocultan ni sin credenciales ni al exportar *Ocultando credenciales*.
 
 - Los comandos de la lista y los de `-i` y `-r` se ejecutan con `eval`. El panel restringe Install con (sin `;`, `&`, `<`, `>`, comillas invertidas ni `$`), pero Run con solo limita la longitud.
 - El panel no tiene autenticación. Lo protegen la escucha en `127.0.0.1`, la comprobación de la cabecera `Host` y la cabecera `X-MFS` en las peticiones que modifican estado. Cualquier proceso local puede usar su API: no lo uses en equipos compartidos.
@@ -423,6 +448,8 @@ Detalle de **cURL**:
 ---
 
 ## Solución de problemas
+
+Si algo no funciona, empieza por `mfs doctor` (o Herramientas → Doctor en el panel): revisa el entorno e indica qué falta.
 
 | Síntoma | Solución |
 |---|---|
