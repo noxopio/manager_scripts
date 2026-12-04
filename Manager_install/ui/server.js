@@ -845,6 +845,34 @@ async function fetchRepos(input, token) {
   return { provider: provider.id, providerLabel: provider.label, repos: await provider.fetch(src, token) };
 }
 
+// ── Aviso de versión nueva: tags vX.Y.Z publicados en el repo de origen (no cualquier push a main) ──
+// "8.10.0" > "8.9.0": comparación numérica por partes. Pura, para los tests.
+function isNewer(a, b) {
+  const pa = String(a || '').replace(/^v/, '').split('.').map(Number), pb = String(b || '').replace(/^v/, '').split('.').map(Number);
+  if (pa.length !== 3 || pb.length !== 3 || [...pa, ...pb].some((n) => !Number.isInteger(n))) return false;
+  for (let i = 0; i < 3; i++) if (pa[i] !== pb[i]) return pa[i] > pb[i];
+  return false;
+}
+// Mayor versión vX.Y.Z en la salida de "git ls-remote --tags --refs" (ignora tags que no son versiones). Pura.
+function latestTag(text) {
+  let best = null;
+  for (const m of String(text || '').matchAll(/refs\/tags\/v(\d+\.\d+\.\d+)\s*$/gm)) if (!best || isNewer(m[1], best)) best = m[1];
+  return best;
+}
+const LATEST_TTL_MS = 6 * 3600000;
+const DEFAULT_REPO_URL = 'https://github.com/noxopio/manager_scripts.git';
+let latestCache = null;
+async function checkLatest() {
+  const current = process.env.MFS_VERSION_OVERRIDE || VERSION; // MFS_VERSION_OVERRIDE: solo para probar el aviso
+  if (latestCache && Date.now() - latestCache.at < LATEST_TTL_MS) return { current, latest: latestCache.latest, newer: isNewer(latestCache.latest, current) };
+  const git = (gitArgs, timeout) => new Promise((resolve) =>
+    execFile('git', gitArgs, { timeout, windowsHide: true, env: childEnv({ GIT_TERMINAL_PROMPT: '0' }) }, (err, out) => resolve(err ? '' : String(out).trim())));
+  const url = (INSTALL_INFO.sourceDir && await git(['-C', INSTALL_INFO.sourceDir, 'remote', 'get-url', 'origin'], 5000)) || DEFAULT_REPO_URL;
+  const latest = latestTag(await git(['ls-remote', '--tags', '--refs', stripCreds(url)], 8000));
+  if (latest) latestCache = { at: Date.now(), latest }; // sin red: no se cachea, se intentará en el próximo arranque
+  return { current, latest, newer: !!latest && isNewer(latest, current) };
+}
+
 // ── cURL (Herramientas → cURL) ──────────────────────────────────────────────
 // Se ejecuta el binario curl sin shell: el comando pegado se separa en argumentos aquí.
 
@@ -1235,6 +1263,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { opened: true, target, dir });
     }
 
+    // Aviso de versión nueva (LAUNCH PAD): último tag vX.Y.Z publicado en el repo de origen
+    if (req.method === 'GET' && p === '/api/latest') {
+      return send(res, 200, await checkLatest());
+    }
+
     // Herramientas → Doctor: el mismo "mfs doctor" de la terminal (una sola implementación, en bash)
     if (req.method === 'GET' && p === '/api/doctor') {
       const out = await new Promise((resolve) => {
@@ -1433,4 +1466,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

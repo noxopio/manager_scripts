@@ -396,6 +396,13 @@ Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la vers
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 
+**Versión nueva.** Si hay publicada una versión mayor que la instalada (tags `vX.Y.Z` del repo de origen), LAUNCH PAD lo indica:
+- una píldora junto a la versión;
+- un punto en la franja;
+- `mfs update` como primer comando de Info.
+
+Se consulta una sola vez al arrancar, en segundo plano.
+
 ### Herramientas
 
 El menú **Herramientas** está en la barra superior, a la izquierda de **Run**, y se abre como una tarjeta.

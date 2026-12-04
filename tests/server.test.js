@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
+  isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
   parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
@@ -787,4 +787,29 @@ test('mfs pull / kill: avisos y confirmación (bash)', { skip: !BASH_FOR_TESTS &
   if (/No hay procesos de Node/.test(out.stdout)) return; // nada que matar en este equipo
   assert.match(out.stdout, /MFS_YES=1 mfs kill/);
   assert.equal(out.status, 1);
+});
+test('mfs ps sin procesos: solo "No hay procesos", sin cabecera', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const dir = path.join(__dirname, '../Manager_install');
+  const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
+  const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
+  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('list_node_procs'), fn('ps_process'),
+    'node_procs() { :; }', 'ps_process'].join('\n');
+  const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
+  assert.match(out.stdout, /No hay procesos de Node en ejecución/);
+  assert.doesNotMatch(out.stdout, /Procesos de Node en ejecución:/);
+  assert.equal(out.status, 0);
+});
+test('versión nueva: semver numérico y último tag vX.Y.Z publicado', () => {
+  assert.equal(isNewer('8.10.0', '8.9.0'), true);   // numérico, no alfabético
+  assert.equal(isNewer('8.24.1', '8.24.1'), false);
+  assert.equal(isNewer('8.24.0', '8.24.1'), false);
+  assert.equal(isNewer('v9.0.0', '8.99.99'), true);
+  assert.equal(isNewer('8.24.1', 'desconocida'), false);
+  const out = [
+    'aaa\trefs/tags/v8.0.2', 'bbb\trefs/tags/v8.10.0', 'ccc\trefs/tags/v8.24.1', 'ddd\trefs/tags/v8.9.0',
+    'eee\trefs/tags/li', 'fff\trefs/tags/v9.0.0-beta', 'ggg\trefs/tags/release-1',
+  ].join('\n');
+  assert.equal(latestTag(out), '8.24.1'); // ignora "li", "-beta" y los que no son vX.Y.Z
+  assert.equal(latestTag(''), null);
 });

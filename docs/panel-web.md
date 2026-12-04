@@ -41,6 +41,13 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 - **Bienestar**: inactividad, jornada y pausas activas;
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 
+**Aviso de versión nueva.** Al arrancar, el panel consulta en segundo plano los tags `vX.Y.Z` publicados en el repo de origen. Es una sola consulta de red y no bloquea nada. Si hay una versión mayor que la instalada:
+- aparece una píldora "*8.25.0* disponible" junto a la versión;
+- aparece un punto en la franja LAUNCH PAD;
+- `mfs update` pasa a ser el primer comando de la pestaña Info.
+
+Solo avisa de versiones publicadas con tag, no de cualquier cambio en `main`. Sin red, no muestra nada.
+
 ![LAUNCH PAD](img/launch-pad.png)
 
 **Cerrar panel.** Cuenta atrás mientras se detienen los procesos lanzados y se apaga el servidor.

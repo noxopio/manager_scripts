@@ -159,14 +159,9 @@ node_procs() {
 panel_pids() {
     cat "$HOME"/.mfs_ui/panels/*.json 2>/dev/null | grep -o '"pid":[0-9]*' | cut -d: -f2
 }
-## Muestra la lista de procesos node (PID, comando y si es un panel). Devuelve 1 si no hay ninguno.
+## Pinta la lista de NODE_PROCS (PID, comando y si es un panel), sin mensajes. Quien la llama decide la cabecera.
 list_node_procs() {
     local panels pid winpid cmd tag
-    NODE_PROCS="$(node_procs)"
-    if [ -z "$NODE_PROCS" ]; then
-        log_info "No hay procesos de Node en ejecución."
-        return 1
-    fi
     panels=" $(panel_pids | tr '\n' ' ') "
     NODE_PANEL_COUNT=0
     while IFS=$'\t' read -r pid winpid cmd; do
@@ -180,8 +175,10 @@ list_node_procs() {
 ## solo continúa con MFS_YES=1. Opción de respetar los paneles mfs ui abiertos.
 kill_node_processes() {
     local answer targets="" pid winpid cmd panels n
+    NODE_PROCS="$(node_procs)"
+    if [ -z "$NODE_PROCS" ]; then log_info "No hay procesos de Node en ejecución."; exit 0; fi
     log_warning "mfs kill termina TODOS los procesos de Node de este equipo que ve la terminal, no solo los de mfs:"
-    list_node_procs || exit 0
+    list_node_procs
     if [ -t 0 ]; then
         log_info "¿Terminar estos procesos?"
         if [ "$NODE_PANEL_COUNT" -gt 0 ]; then
@@ -213,8 +210,10 @@ kill_node_processes() {
 }
 # mfs ps: procesos de Node en ejecución, con su comando y si son paneles mfs ui
 ps_process() {
+    NODE_PROCS="$(node_procs)"
+    if [ -z "$NODE_PROCS" ]; then log_info "No hay procesos de Node en ejecución."; exit 0; fi
     log_info "Procesos de Node en ejecución:"
-    list_node_procs || exit 0
+    list_node_procs
 }
  
 ## Procesar las opciones de línea de comandos

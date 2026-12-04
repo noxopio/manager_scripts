@@ -50,12 +50,32 @@ export function toShell(p) {
   s = s.replace(/\\/g, '/');
   return /^[\w@%+=:,./~-]+$/.test(s) ? s : `'${s.replace(/'/g, `'\\''`)}'`;
 }
+// ── Aviso de versión nueva: el servidor compara VERSION con el último tag vX.Y.Z publicado (/api/latest).
+// Una sola consulta, 5 s después de cargar, en segundo plano; sin red o sin versión nueva, no se muestra nada.
+let latestInfo = null;
+let latestChecked = false;
+async function checkLatestVersion() {
+  try { latestInfo = await api('/api/latest'); } catch { return; }
+  if (!latestInfo?.newer) return;
+  const title = `Hay una versión nueva: ${latestInfo.latest} (tienes ${latestInfo.current}). Actualiza con "mfs update" en Git Bash.`;
+  const pill = document.querySelector('#infoUpdate') || el('span', { class: 'mfs-info-update', id: 'infoUpdate' });
+  pill.textContent = `${latestInfo.latest} disponible`;
+  pill.title = title;
+  $('#infoVersion').after(pill);
+  const rail = $('.sidebar-rail');
+  rail.classList.add('has-update');
+  rail.title = `${title} · Información y apariencia de mfs`;
+  fillCommands();
+}
+
 // Comandos listos para pegar en Git Bash, con la carpeta de trabajo, la lista activa y la rama del panel
 function fillCommands() {
   const i = mfsInfo || {};
   const list = toShell(listName());
   const branch = toShell($('#branch').value.trim() || 'main');
+  const update = latestInfo?.newer;
   const cmds = [
+    update && ['mfs update', `Hay una versión nueva (${latestInfo.latest}): actualiza mfs desde su repo de origen`, 'new'],
     i.workDir && [`cd ${toShell(i.workDir)}`, 'Ir a la carpeta de trabajo del panel'],
     [`mfs ui ${list}`, 'Abrir el panel con la lista activa'],
     [`mfs -b ${branch} pull ${list}`, 'Clonar o actualizar los repos de la lista'],
@@ -64,7 +84,7 @@ function fillCommands() {
     [`mfs -r "git log -1 --oneline" run ${list}`, '⚠ -r se ejecuta en TODOS los repos de la lista a la vez: nunca lo uses con rm -rf ni con comandos que borren', 'warn'],
     [`mfs -i "npm ci" updeps ${list}`, 'Reinstalar dependencias limpias desde el lockfile'],
     ['mfs kill', 'Cerrar todos los procesos de Node en ejecución'],
-    i.sourceDir && ['mfs update', 'Actualizar mfs desde su repo de origen'],
+    !update && i.sourceDir && ['mfs update', 'Actualizar mfs desde su repo de origen'],
     ['mfs version', 'Ver la versión instalada'],
   ].filter(Boolean);
   $('#infoCmds').replaceChildren(...cmds.map(([cmd, desc, tone]) => el('li', {},
@@ -72,7 +92,7 @@ function fillCommands() {
     el('button', { class: 'sm', title: 'Copiar el comando', onclick: async () => {
       try { await navigator.clipboard.writeText(cmd); toast('Comando copiado'); } catch { toast('No se pudo copiar'); }
     } }, 'Copiar'),
-    el('span', { class: tone === 'warn' ? 'muted cmd-warn' : 'muted' }, desc),
+    el('span', { class: tone === 'warn' ? 'muted cmd-warn' : tone === 'new' ? 'muted cmd-new' : 'muted' }, desc),
   )));
 }
 function tickClock() {
@@ -100,6 +120,7 @@ function fillInfoList() {
 }
 export function renderMfsInfo(info) {
   mfsInfo = info;
+  if (!latestChecked) { latestChecked = true; setTimeout(checkLatestVersion, 5000); }
   $('#infoVersion').textContent = info.version ? 'v' + info.version : '';
   $('#railDigits').textContent = String(info.version || ''); // versión bajo el código de barras, con sus puntos (8.11.0)
   // Código de barras real (Code 128) de la versión en la franja.
