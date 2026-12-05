@@ -67,10 +67,14 @@ export function appendToList(text, urls, group = '') {
   return { text: out, added: fresh.length, skipped: urls.length - fresh.length };
 }
 
-// Repos (de names, ya clonados) que un Pull a `target` cambiaría de rama (Pull con el campo Rama vacío usa main).
-// Se excluye HEAD separado. Pura, para los tests.
-export function pullBranchSwitches(repos, names, target = 'main') {
+// Rama a la que va Pull con el campo Rama vacío: "#> branch:" del repo → rama por defecto del remoto → main.
+export const pullTarget = (r) => r.branchPref || r.defaultBranch || 'main';
+
+// Repos (de names, ya clonados) que un Pull cambiaría de rama. `target` es una rama fija o una función
+// (repo) → rama; por defecto, la de cada repo (pullTarget). Se excluye HEAD separado. Pura, para los tests.
+export function pullBranchSwitches(repos, names, target = pullTarget) {
   const wanted = new Set(names);
-  return repos.filter((r) => wanted.has(r.name) && r.cloned && r.branch && r.branch !== target && !r.branch.startsWith('HEAD'))
-    .map((r) => ({ name: r.name, from: r.branch }));
+  const to = typeof target === 'function' ? target : () => target;
+  return repos.filter((r) => wanted.has(r.name) && r.cloned && r.branch && !r.branch.startsWith('HEAD') && r.branch !== to(r))
+    .map((r) => ({ name: r.name, from: r.branch, to: to(r) }));
 }

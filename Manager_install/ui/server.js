@@ -209,7 +209,10 @@ function parseList(content) {
     const directive = line.match(/^#>\s*([\w-]+)\s*:\s*(.+)$/);
     if (directive) {
       const prev = repos[repos.length - 1];
-      if (prev && directive[1].toLowerCase() === 'health') prev.health = directive[2].trim();
+      const key = directive[1].toLowerCase();
+      if (prev && key === 'health') prev.health = directive[2].trim();
+      if (prev && key === 'install') prev.installCmd = directive[2].trim();
+      if (prev && key === 'branch') prev.branchPref = directive[2].trim();
       continue;
     }
     if (!line || line.includes('#EXCLUDE') || line.startsWith('#')) continue;
@@ -223,9 +226,59 @@ function parseList(content) {
     const command = rest || 'npm run start';
     // Igual que en bash: `basename "$repo_url" .git` (nombre de la carpeta que crea git clone)
     const name = url.replace(/\/+$/, '').split('/').pop().replace(/\.git$/, '');
-    repos.push({ name, url: stripCreds(url), command, isNew, group });
+    repos.push({ name, url: stripCreds(url), command, hasCommand: !!rest, isNew, group });
   }
   return repos;
+}
+
+// Directivas por repo que edita el subpanel ⚙ de la tarjeta (las demás, como health, se conservan).
+const REPO_DIRECTIVES = ['install', 'branch'];
+// Reescribe en el .txt solo la entrada del repo `name`: el comando run de su línea y sus directivas
+// "#> install:" / "#> branch:". Un valor vacío las quita. Grupos, #NEW, #EXCLUDE y health quedan intactos.
+// Devuelve el texto nuevo, o null si el repo no está en la lista. Pura, para los tests.
+function updateRepoEntry(content, name, { run = '', install = '', branch = '' } = {}) {
+  const text = String(content);
+  const eol = /\r\n/.test(text) ? '\r\n' : '\n';
+  const lines = text.split(/\r?\n/);
+  const isRepoLine = (l) => { const t = l.trim(); return !!t && !t.startsWith('#') && !t.includes('#EXCLUDE'); };
+  const nameOf = (l) => l.trim().split(/\s+/)[0].replace(/\/+$/, '').split('/').pop().replace(/\.git$/, '');
+  const idx = lines.findIndex((l) => isRepoLine(l) && nameOf(l) === name);
+  if (idx < 0) return null;
+  const t = lines[idx].trim();
+  const url = t.split(/\s+/)[0];
+  const last = t.slice(url.length).trim().split(/\s+/).pop();
+  const isNew = !!last && last.includes('#NEW');
+  const indent = lines[idx].match(/^\s*/)[0];
+  lines[idx] = indent + [url, run.trim(), isNew ? '#NEW' : ''].filter(Boolean).join(' ');
+  // Directivas que siguen a la línea del repo (hasta la primera línea que no sea "#>")
+  let end = idx + 1;
+  while (end < lines.length && /^\s*#>/.test(lines[end])) end++;
+  const keep = lines.slice(idx + 1, end).filter((l) => {
+    const m = l.match(/^\s*#>\s*([\w-]+)\s*:/);
+    return !(m && REPO_DIRECTIVES.includes(m[1].toLowerCase()));
+  });
+  const add = [];
+  if (install.trim()) add.push(`#> install: ${install.trim()}`);
+  if (branch.trim()) add.push(`#> branch: ${branch.trim()}`);
+  lines.splice(idx + 1, end - idx - 1, ...keep, ...add);
+  return lines.join(eol);
+}
+
+// Opciones de un trabajo para un repo concreto según el ámbito de la acción. Pura, para los tests.
+//  · scope "card" (botón de la tarjeta): manda lo del repo; el global solo si el repo no tiene.
+//  · resto (botones globales y de grupo): manda el global si está relleno; si no, lo del repo.
+// Run: si el repo tiene comando propio en el .txt, no se pasa -r y bash usa el de la lista.
+// Rama: campo global → "#> branch:" del repo → (vacío) bash detecta la rama por defecto del remoto.
+function jobOptionsFor(repo, extra = {}, scope = 'bulk') {
+  const card = scope === 'card';
+  const pick = (own, global) => (card ? own || global : global || own) || '';
+  return {
+    ...extra,
+    installCmd: pick(repo.installCmd, extra.installCmd),
+    runCmd: card && repo.hasCommand ? '' : extra.runCmd || '',
+    // "Mantener su rama" (keepBranch) sin rama global: solo git pull, también si el repo tiene "#> branch:"
+    branch: extra.branch || (extra.keepBranch ? '' : repo.branchPref) || '',
+  };
 }
 
 function readRepos(list) {
@@ -306,6 +359,14 @@ function gitRunning() {
   });
 }
 
+// Rama por defecto del remoto según el clon local (refs/remotes/origin/HEAD, sin red). null si no se sabe.
+function remoteDefaultBranch(dir) {
+  try {
+    const m = fs.readFileSync(path.join(dir, '.git', 'refs', 'remotes', 'origin', 'HEAD'), 'utf8').match(/^ref: refs\/remotes\/origin\/(.+)$/m);
+    return m ? m[1].trim() : null;
+  } catch { return null; }
+}
+
 async function describeRepo(r) {
   const dir = fs.existsSync(path.join(WORK_DIR, r.name)) ? path.join(WORK_DIR, r.name) : null;
   const job = jobs.get(r.name);
@@ -313,6 +374,7 @@ async function describeRepo(r) {
   const lock = dir ? lockAge(dir) : null;
   return {
     ...r,
+    defaultBranch: dir ? remoteDefaultBranch(dir) : null,
     cloned: !!dir,
     hasDeps: !!dir && fs.existsSync(path.join(dir, 'node_modules')),
     ...git,
@@ -1178,6 +1240,30 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { ok: true, file });
     }
 
+    if (req.method === 'PUT' && p === '/api/repo-cmd') {
+      const body = await readBody(req);
+      const name = String(body.repo || '');
+      const run = String(body.run || '').trim();
+      const install = String(body.install || '').trim();
+      const branch = String(body.branch || '').trim();
+      // "#" no se admite: en el .txt marca #NEW / #EXCLUDE / comentarios y cambiaría el sentido de la línea
+      if (run.length > 500 || /[\r\n\0#]/.test(run)) {
+        return send(res, 400, { error: 'El comando de Run no es válido (máx. 500 caracteres, sin saltos de línea ni #)' });
+      }
+      if (install && (!INSTALL_CMD_RE.test(install) || install.includes('#'))) {
+        return send(res, 400, { error: 'Comando de install no válido (máx. 200 caracteres, sin ; & | < > ` $ # ni saltos de línea)' });
+      }
+      if (branch && (!BRANCH_RE.test(branch) || !(await isValidGitBranchName(branch)))) {
+        return send(res, 400, { error: 'Nombre de rama no válido' });
+      }
+      const file = resolveListPath(body.list);
+      if (!fs.existsSync(file)) return send(res, 400, { error: `No existe ${file}` });
+      const content = updateRepoEntry(fs.readFileSync(file, 'utf8'), name, { run, install, branch });
+      if (content === null) return send(res, 400, { error: 'Repo no encontrado en la lista' });
+      fs.writeFileSync(file, /\n$/.test(content) ? content : content + '\n', 'utf8'); // bash necesita salto final
+      return send(res, 200, { ok: true });
+    }
+
     if (req.method === 'POST' && p === '/api/action') {
       const body = await readBody(req);
       const action = String(body.action || '');
@@ -1212,8 +1298,9 @@ const server = http.createServer(async (req, res) => {
       // Resumen al terminar el lote (no en "run": sus procesos siguen vivos hasta que se detienen)
       const free = targets.filter((r) => { const j = jobs.get(r.name); return !j || (j.status !== 'running' && j.status !== 'stopping'); });
       const batchId = action !== 'run' && free.length > 1 ? createBatch(action, free.map((r) => r.name), extra) : null;
+      const scope = body.scope === 'card' ? 'card' : 'bulk';
       for (const r of targets) {
-        (startJob(r, action, file, extra, batchId) ? started : busy).push(r.name);
+        (startJob(r, action, file, jobOptionsFor(r, extra, scope), batchId) ? started : busy).push(r.name);
       }
       return send(res, 200, { started, busy });
     }
@@ -1466,4 +1553,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

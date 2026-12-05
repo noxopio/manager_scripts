@@ -72,13 +72,13 @@ async function checkLatestVersion() {
 function fillCommands() {
   const i = mfsInfo || {};
   const list = toShell(listName());
-  const branch = toShell($('#branch').value.trim() || 'main');
+  const branchVal = $('#branch').value.trim();
   const update = latestInfo?.newer;
   const cmds = [
     update && ['mfs update', `Hay una versión nueva (${latestInfo.latest}): actualiza mfs desde su repo de origen`, 'new'],
     i.workDir && [`cd ${toShell(i.workDir)}`, 'Ir a la carpeta de trabajo del panel'],
     [`mfs ui ${list}`, 'Abrir el panel con la lista activa'],
-    [`mfs -b ${branch} pull ${list}`, 'Clonar o actualizar los repos de la lista'],
+    [`mfs ${branchVal ? '-b ' + toShell(branchVal) + ' ' : ''}pull ${list}`, 'Clonar o actualizar los repos de la lista'],
     [`mfs status ${list}`, 'Ver los cambios de todos los repos'],
     [`mfs -r "mkdir test" run ${list}`, 'Ejecutar un comando cualquiera en la carpeta de cada repo (-r sustituye al comando run del .txt)'],
     [`mfs -r "git log -1 --oneline" run ${list}`, '⚠ -r se ejecuta en TODOS los repos de la lista a la vez: nunca lo uses con rm -rf ni con comandos que borren', 'warn'],
@@ -209,7 +209,7 @@ applySidebar(localStorage.getItem('mfs.sidebarOpen') !== '0');
 export function updateSummaries() {
   const v = (id) => $(id).value.trim();
   const sum = (sec, text, title = text) => { const n = document.querySelector(`.hsec[data-sec="${sec}"] .hsec-summary`); n.textContent = text; n.title = title; };
-  const branch = 'rama: ' + (v('#branch') || 'main');
+  const branch = 'rama: ' + (v('#branch') || 'auto');
   const token = 'token: ' + (state.hasToken ? 'cargado' : 'no');
   const running = state.repos.filter((r) => r.status === 'running' || r.status === 'stopping').length;
   const changes = state.repos.filter((r) => r.cloned && r.changes).length;

@@ -188,8 +188,9 @@ dialog.neon-card::backdrop { background: color-mix(in srgb, var(--accent) 8%, rg
 .shutdown-list li.done { color: var(--muted); text-decoration: line-through; }
 .shutdown-list li.done .dot { background: var(--ok); animation: none; }
 
-/* Nueva rama */
-#newBranchDialog { width: min(660px, 95vw); }
+/* Nueva rama · Comandos del repo (⚙) */
+#newBranchDialog, #repoCmdDialog { width: min(660px, 95vw); }
+#repoCmdDialog .spacer { flex: 1; }
 .branch-field { display: flex; flex-direction: column; gap: 5px; margin-top: 10px; color: var(--muted); font-size: 13px; }
 .branch-field input[type=text] { width: 100%; }
 .branch-preview { margin: 12px 0 0; padding: 10px; max-height: 32vh; overflow: auto; border-radius: var(--radius-sm); background: var(--field-bg); color: var(--text); font: 12px/1.5 ui-monospace, Consolas, monospace; white-space: pre-wrap; }

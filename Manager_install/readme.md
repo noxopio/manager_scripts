@@ -97,6 +97,8 @@ https://github.com/org/catalog.git
 ## Servicios
 https://github.com/org/api-mock.git node server.js
 #> health: /health
+#> install: pnpm install
+#> branch: develop
 https://github.com/org/legacy.git #EXCLUDE
 https://usuario@dev.azure.com/org/proyecto/_git/pagos
 ```
@@ -110,6 +112,18 @@ https://usuario@dev.azure.com/org/proyecto/_git/pagos
 | `# …` | Línea de comentario (aunque tenga espacios delante) |
 | `## Nombre` | Solo panel: agrupa los repos de debajo. La terminal lo ignora |
 | `#> health: /ruta` | Solo panel: bajo un repo, health check cada 15 s mientras corre (ruta o URL completa) |
+| `#> install: cmd` | Bajo un repo: su comando de `install` y `updeps`. `-i` (o Install con en el panel) manda sobre él |
+| `#> branch: rama` | Bajo un repo: su rama de `pull`. `-b` (o el campo Rama del panel) manda sobre ella |
+
+**Qué comando y qué rama se usan**
+
+| Acción | Botones de la tarjeta (y P / I / R) | Terminal y botones globales o de grupo |
+|---|---|---|
+| Run | Comando de la línea del repo; si no tiene, Run con; si no, `npm run start` | `-r` / Run con; si está vacío, el de cada línea |
+| Install / Updeps | `#> install:`; si no hay, Install con; si no, `npm install` | `-i` / Install con; si está vacío, el `#> install:` de cada repo |
+| Pull | `-b` / campo Rama → `#> branch:` → rama por defecto del remoto | igual |
+
+En el panel, el botón ⚙ de cada tarjeta edita estos tres valores (run, install y rama) y los guarda en el `.txt`. Un campo vacío los quita.
 
 - Se admiten saltos de línea de Windows (CRLF).
 - El archivo debe terminar en salto de línea: sin él, la terminal ignora la última línea.
@@ -193,7 +207,7 @@ Las opciones van antes del comando y se pueden combinar.
 
 | Comando | Qué hace | Ejecución |
 |---|---|---|
-| `pull` | Clona los repos que faltan (`--depth=1 -b <rama>`). En los existentes cambia a `<rama>` y hace `git pull` | Paralelo |
+| `pull` | Clona los repos que faltan (`--depth=1`) y en los existentes cambia a su rama y hace `git pull`. La rama es `-b`, o el `#> branch:` del repo, o la rama por defecto del remoto | Paralelo |
 | `install` | Comando de instalación solo en los repos sin `node_modules` | Paralelo |
 | `updeps` | Comando de instalación en todos los repos (no borra `node_modules`) | Paralelo |
 | `run` | Comando de cada repo; `#NEW` en otra ventana | Paralelo, en primer plano |
@@ -223,9 +237,9 @@ Las opciones van antes del comando y se pueden combinar.
 
 | Opción | Uso | Por defecto |
 |---|---|---|
-| `-b <rama>` | Rama de `pull` y `checkout`; nombre de la rama nueva en `newbranch` (obligatorio) | `main` |
+| `-b <rama>` | Rama de `pull` y `checkout`; nombre de la rama nueva en `newbranch` (obligatorio) | en `pull`: `#> branch:` o la rama por defecto del remoto |
 | `-B <rama>` | Rama base de `newbranch` (local o remota) | rama actual |
-| `-i "<cmd>"` | Comando de instalación de `install` y `updeps` | `npm install` |
+| `-i "<cmd>"` | Comando de instalación de `install` y `updeps` | `#> install:` del repo, o `npm install` |
 | `-r "<cmd>"` | Sustituye el comando de `run` de todos los repos | el de cada línea |
 | `-m "<msg>"` | Mensaje de `commit` (obligatorio) | — |
 
@@ -234,7 +248,7 @@ Las opciones van antes del comando y se pueden combinar.
 ## ⌘ Ejemplos de uso
 
 ```bash
-mfs pull                                    # clona o actualiza en main
+mfs pull                                    # clona o actualiza en la rama de cada repo (#> branch: o la del remoto)
 mfs -b develop pull                         # clona o actualiza en develop
 mfs install                                 # instala donde falte node_modules
 mfs -i "npm i --legacy-peer-deps" install   # con otro comando
@@ -257,7 +271,7 @@ MFS_ONLY=nombre-del-repo mfs pull           # un solo repo de la lista
 ### Comportamiento que conviene conocer
 
 > [!WARNING]
-> `mfs pull` sin `-b` usa `main`. Si algún repo ya clonado está en otra rama, lo avisa y pregunta: **m** o Enter mantiene la rama de cada repo (solo `git pull`), **c** cambia a `main` y **n** cancela. Sin terminal (scripts) cambia a `main` como antes; `MFS_KEEP_BRANCH=1` mantiene la rama sin preguntar. El panel pregunta lo mismo si el campo Rama está vacío.
+> `mfs pull` sin `-b` usa la rama de cada repo: su `#> branch:` o, si no tiene, la rama por defecto del remoto (`main`, `master`, `develop`…). Si algún repo ya clonado está en otra rama, lo avisa y pregunta: **m** o Enter mantiene la rama de cada repo (solo `git pull`), **c** cambia cada repo a la suya y **n** cancela. Sin terminal (scripts) cambia sin preguntar; `MFS_KEEP_BRANCH=1` mantiene la rama sin preguntar. El panel pregunta lo mismo si el campo Rama está vacío.
 
 - **Clon superficial**: `pull` clona con `--depth=1`. Para el historial completo, ejecuta `git pull --unshallow` dentro del repo. El clon falla si la rama no existe en el remoto.
 - **`commit` incluye todo**: `git add .` añade también los archivos sin seguimiento (por ejemplo un `package-lock.json` nuevo). Cada repo hace commit en su rama actual. Revisa antes con `mfs status`.
@@ -339,6 +353,7 @@ La tarjeta muestra:
 - **Commit…** muestra antes los archivos y el `git diff --stat` de cada repo, y solo actúa sobre los repos con cambios.
 - Push, Checkout y Nueva rama piden confirmación con la lista de repos.
 - **Install con** y **Run con** equivalen a `-i` y `-r`. Run con se recuerda por lista en el navegador y no modifica el `.txt`.
+- **⚙ en cada tarjeta** guarda en el `.txt` el run, el install y la rama de Pull de ese repo. Los botones de la tarjeta los usan siempre; los globales, solo si su campo está vacío.
 - Al terminar una acción sobre varios repos aparece un resumen y un botón **Reintentar fallidos**.
 - En Run, la tarjeta muestra *compilando…* hasta que el log indica que el servidor está listo (webpack, Angular, Vite, Next, Nest o `listening on 3000`). Si no hay empaquetador, lo da por listo cuando el puerto acepta conexiones.
 
@@ -466,7 +481,7 @@ Si algo no funciona, empieza por `mfs doctor` (o Herramientas → Doctor en el p
 | `El archivo listRep.txt no existe` | Entra en la carpeta de la lista, pásala como argumento o créala con `mfs list` |
 | Falta el último repo de la lista | Añade un salto de línea al final del archivo |
 | `Another git process seems to be running` | `mfs unlock`, o Desbloquear en el panel |
-| El clon falla en `mfs pull` | La rama de `-b` (por defecto `main`) no existe en el remoto |
+| El clon falla en `mfs pull` | La rama de `-b` o de `#> branch:` no existe en el remoto |
 | Push o pull privado falla en el panel | Introduce el token en Token o configura un gestor de credenciales |
 | El panel no puede ejecutar bash | `export MFS_BASH="C:\Program Files\Git\bin\bash.exe"` |
 | `El puerto N está en uso` | Otro `--port`, o arranca sin `--port` |

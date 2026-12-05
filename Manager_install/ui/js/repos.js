@@ -5,6 +5,7 @@ import { emptyArtState, resetEmptyArt } from './empty-art.js';
 import { listArtNode } from './list-art.js';
 import { updateSummaries } from './sidebar.js';
 import { openCommit, gitPush, unlockRepo } from './git.js';
+import { openRepoCmd } from './repo-cmd.js';
 import { setLog } from './logview.js';
 import { elapsedText } from './time.js';
 
@@ -177,9 +178,9 @@ if (typeof document !== 'undefined') {
       Home: () => focusCard(cards[0]), End: () => focusCard(cards[cards.length - 1]),
       Enter: () => selectRepo(name),
       ' ': () => { const cb = card.querySelector('input[type=checkbox]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); },
-      r: () => !busy && r?.cloned && runAction('run', [name]),
-      p: () => !busy && runAction('pull', [name]),
-      i: () => !busy && r?.cloned && runAction('install', [name]),
+      r: () => !busy && r?.cloned && runAction('run', [name], { scope: 'card' }),
+      p: () => !busy && runAction('pull', [name], { scope: 'card' }),
+      i: () => !busy && r?.cloned && runAction('install', [name], { scope: 'card' }),
       d: () => r?.status === 'running' && stop(name),
       o: () => r?.cloned && openRepo(name, 'code'),
       t: () => r?.cloned && openRepo(name, 'terminal'),
@@ -300,7 +301,8 @@ export function repoCard(r) {
       if (state.repos.some((x) => x.group)) render(); // actualiza el checkbox del grupo (marcado / indeterminado)
     } });
     cb.checked = state.checked.has(r.name);
-    const act = (a) => (ev) => { ev.stopPropagation(); runAction(a, [r.name]); };
+    // Botones de la tarjeta: scope "card" = mandan el run/install/rama propios del repo (⚙) sobre los globales
+    const act = (a) => (ev) => { ev.stopPropagation(); runAction(a, [r.name], { scope: 'card' }); };
     const meta = el('div', { class: 'meta' },
       r.cloned ? el('span', { class: 'badge branch-badge', title: r.upstream ? 'upstream: ' + r.upstream : 'sin upstream (push lo publicará con -u)' }, icon('branch'), r.branch || '?') : el('span', { class: 'badge warn' }, 'sin clonar'),
       r.locked ? el('span', { class: 'badge warn lock-badge', title: 'Existe .git/index.lock: git cree que otra operación está en curso y rechaza commit/pull/checkout. Suele quedar al cortar un git a mitad (cerrar el panel, Detener o mfs kill durante un pull o commit).' }, icon('lock'), `bloqueado${r.lockAge >= 60 ? ` (${Math.round(r.lockAge / 60)} min)` : ''}`) : null,
@@ -310,7 +312,9 @@ export function repoCard(r) {
       r.cloned && r.behind ? el('span', { class: 'badge', title: 'Commits en el remoto por traer (pull)' }, `↓${r.behind}`) : null,
       r.cloned ? (r.hasDeps ? el('span', { class: 'badge' }, 'node_modules ✓') : el('span', { class: 'badge warn' }, 'sin dependencias')) : null,
       r.isNew ? el('span', { class: 'badge' }, '#NEW ventana externa') : null,
-      el('span', { title: r.url }, r.command),
+      el('span', { title: r.hasCommand ? 'Comando run propio (⚙)' : 'Comando run por defecto' }, r.command),
+      r.installCmd ? el('span', { class: 'badge', title: 'Comando install propio (⚙)' }, `install: ${r.installCmd}`) : null,
+      r.branchPref ? el('span', { class: 'badge', title: 'Rama propia para Pull (⚙)' }, icon('branch'), `pull → ${r.branchPref}`) : null,
       portNode(r),
       elapsedNode(r),
     );
@@ -323,6 +327,7 @@ export function repoCard(r) {
     },
       el('div', { class: 'top' }, cb, el('span', { class: 'name', title: r.url }, r.name), healthNode(r), compactPort, statusNode(r),
         el('span', { class: 'act-open' },
+          el('button', { class: 'sm icon-only' + (r.hasCommand || r.installCmd || r.branchPref ? ' has-own' : ''), title: 'Comandos de este repo: run, install y rama', 'aria-label': `Comandos de ${r.name}`, onclick: (ev) => { ev.stopPropagation(); openRepoCmd(r.name); } }, '⚙'),
           el('button', { class: 'sm icon-only', title: 'Abrir en VS Code (O)', 'aria-label': `Abrir ${r.name} en VS Code`, onclick: open('code'), ...(r.cloned ? {} : { disabled: '' }) }, icon('code')),
           el('button', { class: 'sm icon-only', title: 'Abrir la carpeta', 'aria-label': `Abrir la carpeta de ${r.name}`, onclick: open('folder'), ...(r.cloned ? {} : { disabled: '' }) }, icon('folder')),
           el('button', { class: 'sm icon-only', title: 'Abrir una terminal en el repo (T)', 'aria-label': `Abrir una terminal en ${r.name}`, onclick: open('terminal'), ...(r.cloned ? {} : { disabled: '' }) }, icon('terminal')),
@@ -363,16 +368,17 @@ export async function selectRepo(name) {
 export async function runAction(action, names, extra = {}) {
   if (!names.length) return toast('No hay repos seleccionados');
   const branch = $('#branch').value.trim();
-  // Pull con Rama vacía usaba main y cambiaba de rama en silencio: si afecta a algún repo, se pregunta
+  // Pull con Rama vacía va a la rama de cada repo ("#> branch:" o la rama por defecto del remoto):
+  // si eso cambia de rama a alguno, se pregunta antes
   if (action === 'pull' && !branch && !extra.keepBranch) {
     const { pullBranchSwitches } = await import('./repo-filter.js');
-    const sw = pullBranchSwitches(state.repos, names, 'main');
+    const sw = pullBranchSwitches(state.repos, names);
     if (sw.length) {
       const { ask } = await import('./dialogs.js');
       const ok = await ask({
         title: 'Pull sin rama',
-        message: `Con el campo Rama vacío, Pull usa main. Estos repos están en otra rama:\n\n${sw.map((s) => `  ${s.name}  (${s.from} → main)`).join('\n')}`
-          + '\n\n"Mantener su rama" hace solo git pull, sin cambiar de rama.\nPara pasarlos a main, escribe main en el campo Rama y vuelve a pulsar Pull.',
+        message: `Con el campo Rama vacío, Pull usa la rama de cada repo (⚙ o la rama por defecto del remoto). Estos repos están en otra:\n\n${sw.map((s) => `  ${s.name}  (${s.from} → ${s.to})`).join('\n')}`
+          + '\n\n"Mantener su rama" hace solo git pull, sin cambiar de rama.\nPara cambiarlos, escribe la rama en el campo Rama (o en ⚙ de la tarjeta) y vuelve a pulsar Pull.',
         okText: 'Mantener su rama',
       });
       if (!ok) return;

@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
-  parseList, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -54,6 +54,68 @@ test('parseList: directiva "#> health:" bajo el repo', () => {
   assert.equal(a.command, 'npm run dev');
   assert.equal(b.health, undefined);
   assert.equal(c.health, 'http://localhost:9000/ping');
+});
+
+test('parseList: directivas "#> install:" y "#> branch:" y comando propio', () => {
+  const [a, b] = parseList([
+    'https://github.com/u/api.git npm run dev',
+    '#> install: pnpm install',
+    '#> branch: develop',
+    '#> health: /health',
+    'https://github.com/u/web.git',
+  ].join('\n'));
+  assert.deepEqual([a.installCmd, a.branchPref, a.health, a.hasCommand], ['pnpm install', 'develop', '/health', true]);
+  assert.deepEqual([b.installCmd, b.branchPref, b.hasCommand, b.command], [undefined, undefined, false, 'npm run start']);
+});
+
+test('updateRepoEntry: cambia solo la entrada del repo y conserva el resto', () => {
+  const src = [
+    '## Front',
+    'https://github.com/u/api.git npm run dev #NEW',
+    '#> health: /health',
+    '#> install: npm ci',
+    'https://github.com/u/web.git',
+    'https://github.com/u/old.git #EXCLUDE',
+    '',
+  ].join('\r\n');
+  const out = updateRepoEntry(src, 'api', { run: 'npm run start:x', install: 'pnpm i', branch: 'develop' });
+  assert.equal(out, [
+    '## Front',
+    'https://github.com/u/api.git npm run start:x #NEW',
+    '#> health: /health',
+    '#> install: pnpm i',
+    '#> branch: develop',
+    'https://github.com/u/web.git',
+    'https://github.com/u/old.git #EXCLUDE',
+    '',
+  ].join('\r\n')); // conserva CRLF
+  // Vacío = quitar: comando por defecto y sin directivas propias (health se queda)
+  const cleared = updateRepoEntry(out, 'api', {});
+  assert.match(cleared, /^https:\/\/github\.com\/u\/api\.git #NEW\r\n#> health: \/health\r\nhttps:\/\/github\.com\/u\/web\.git/m);
+  // Repo sin directivas: se añaden debajo de su línea
+  const [w] = parseList(updateRepoEntry(src, 'web', { install: 'yarn' }).split('\r\n').slice(4).join('\n'));
+  assert.equal(w.installCmd, 'yarn');
+  // Excluidos o inexistentes: null
+  assert.equal(updateRepoEntry(src, 'old', { run: 'x' }), null);
+  assert.equal(updateRepoEntry(src, 'nada', { run: 'x' }), null);
+});
+
+test('jobOptionsFor: tarjeta = lo del repo primero; global/grupo = el global primero', () => {
+  const own = { hasCommand: true, installCmd: 'pnpm i', branchPref: 'develop' };
+  const none = { hasCommand: false };
+  const g = { installCmd: 'npm ci', runCmd: 'npm run x', branch: '' };
+  // Tarjeta: el run propio (sin -r: bash usa el de la lista) y el install propio, aunque haya globales
+  assert.deepEqual(pick(jobOptionsFor(own, g, 'card')), ['pnpm i', '', 'develop']);
+  // Tarjeta sin nada propio: los globales
+  assert.deepEqual(pick(jobOptionsFor(none, g, 'card')), ['npm ci', 'npm run x', '']);
+  // Global relleno: manda el global
+  assert.deepEqual(pick(jobOptionsFor(own, g)), ['npm ci', 'npm run x', 'develop']);
+  // Global vacío: lo del repo
+  assert.deepEqual(pick(jobOptionsFor(own, { installCmd: '', runCmd: '', branch: '' })), ['pnpm i', '', 'develop']);
+  // La rama global manda siempre; "Mantener su rama" anula la del repo
+  assert.equal(jobOptionsFor(own, { branch: 'main' }, 'card').branch, 'main');
+  assert.equal(jobOptionsFor(own, { branch: '', keepBranch: true }, 'card').branch, '');
+  function pick(o) { return [o.installCmd, o.runCmd, o.branch]; }
 });
 
 test('healthUrl: ruta relativa al puerto o URL completa', () => {
@@ -759,9 +821,25 @@ test('pull sin rama: qué repos cambiarían a main', async () => {
     { name: 'd', cloned: true, branch: 'HEAD (sin rama)' },
     { name: 'e', cloned: true, branch: 'feature/x' },
   ];
-  assert.deepEqual(pullBranchSwitches(repos, ['a', 'b', 'c', 'd']), [{ name: 'b', from: 'develop' }]);
-  assert.deepEqual(pullBranchSwitches(repos, ['a']), []);
-  assert.deepEqual(pullBranchSwitches(repos, ['b', 'e'], 'develop'), [{ name: 'e', from: 'feature/x' }]);
+  assert.deepEqual(pullBranchSwitches(repos, ['a', 'b', 'c', 'd'], 'main'), [{ name: 'b', from: 'develop', to: 'main' }]);
+  assert.deepEqual(pullBranchSwitches(repos, ['a'], 'main'), []);
+  assert.deepEqual(pullBranchSwitches(repos, ['b', 'e'], 'develop'), [{ name: 'e', from: 'feature/x', to: 'develop' }]);
+});
+
+test('pull sin rama: cada repo va a su "#> branch:" o a la rama por defecto del remoto', async () => {
+  const { pullBranchSwitches, pullTarget } = await import('../Manager_install/ui/js/repo-filter.js');
+  const repos = [
+    { name: 'a', cloned: true, branch: 'master', defaultBranch: 'master' },        // ya en su rama por defecto
+    { name: 'b', cloned: true, branch: 'feature/x', defaultBranch: 'develop' },
+    { name: 'c', cloned: true, branch: 'develop', defaultBranch: 'develop', branchPref: 'release/2' },
+    { name: 'd', cloned: true, branch: 'feature/y' },                              // sin datos: main
+  ];
+  assert.equal(pullTarget(repos[2]), 'release/2');
+  assert.deepEqual(pullBranchSwitches(repos, ['a', 'b', 'c', 'd']), [
+    { name: 'b', from: 'feature/x', to: 'develop' },
+    { name: 'c', from: 'develop', to: 'release/2' },
+    { name: 'd', from: 'feature/y', to: 'main' },
+  ]);
 });
 
 test('curl-history: modos de guardado del historial', async () => {
@@ -780,7 +858,7 @@ test('mfs pull / kill: avisos y confirmación (bash)', { skip: !BASH_FOR_TESTS &
   const src = require('node:fs').readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
   // pull sin -b solo pregunta si no hay -b ni MFS_KEEP_BRANCH; con KEEP_BRANCH no hace checkout
   assert.match(src, /\[ "\$BRANCH_SET" -eq 1 \] \|\| \[ "\$KEEP_BRANCH" = 1 \] \|\| confirm_pull_default_branch/);
-  assert.match(src, /\[ "\$KEEP_BRANCH" = 1 \] \|\| checkout_branch "\$BRANCH"/);
+  assert.match(src, /if \[ "\$KEEP_BRANCH" != 1 \]; then\s+target=\$\(target_branch "\$repo_url" \.\)/);
   // kill sin terminal y sin MFS_YES=1 se niega (no termina nada)
   const { spawnSync } = require('node:child_process');
   const out = spawnSync(BASH_FOR_TESTS, [path.join(__dirname, '../Manager_install/manager_repo.sh'), 'kill'], { encoding: 'utf8', input: '' });

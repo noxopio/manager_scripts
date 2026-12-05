@@ -116,8 +116,9 @@ FILE_NAME="$(basename "$0")"
 COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor")
 # Las lecturas de git (status) no toman el index.lock "opcional": si se cortan no dejan bloqueos.
 export GIT_OPTIONAL_LOCKS=0
-BRANCH="main"  # Rama por defecto
+BRANCH="main"  # Rama por defecto (sin -b, pull usa la de cada repo: "#> branch:" o la rama por defecto del remoto)
 BRANCH_SET=0
+INSTALL_SET=0  # 1 si se pasó -i: entonces manda sobre el "#> install:" de cada repo
 BASE_BRANCH=""  # Rama base opcional solo para newbranch; vacío = HEAD actual
 INSTALL_CMD="npm install"  # Comando de instalación por defecto (install / updeps)
 RUN_CMD=""  # Sobrescritura opcional del comando run (vacío = usar el comando de la lista)
@@ -221,7 +222,7 @@ while getopts ":b:B:i:r:m:" opt; do
     case "$opt" in
         b) BRANCH="$OPTARG"; BRANCH_SET=1 ;;  # Rama objetivo personalizada
         B) BASE_BRANCH="$OPTARG" ;;  # Rama base de newbranch
-        i) INSTALL_CMD="$OPTARG" ;;  # Comando de instalación personalizado
+        i) INSTALL_CMD="$OPTARG"; INSTALL_SET=1 ;;  # Comando de instalación personalizado
         r) RUN_CMD="$OPTARG" ;;  # Comando run personalizado
         m) COMMIT_MSG="$OPTARG" ;;  # Mensaje de commit
         \?) echo "Opción no válida: -$OPTARG"; exit 1 ;;
@@ -407,6 +408,8 @@ fi
 # source_repos=()
 declare -A source_repos        # Almacenar URL → comando
 declare -A external_repos      # Almacenar URL → flag de ventana externa
+declare -A repo_install        # URL → "#> install: ..." (comando de install propio del repo)
+declare -A repo_branch         # URL → "#> branch: ..." (rama propia del repo para pull)
 
 ## Separa una línea de la lista en URL, comando y marca #NEW sin modificar el comando: conserva las comillas
 ## y los espacios internos (antes "xargs" quitaba las comillas y "awk" juntaba los espacios, y fallaban
@@ -431,8 +434,20 @@ parse_repo_line() {
 }
 
 # Leer el archivo y procesar las líneas
+last_repo_url=""  # repo de la última línea leída: las directivas "#>" de debajo son suyas
+directive_re='^[[:space:]]*#>[[:space:]]*(install|branch)[[:space:]]*:[[:space:]]*(.*[^[:space:]])[[:space:]]*$'
 while IFS= read -r line; do
     line="${line%$'\r'}"   # Soportar archivos con saltos de línea Windows (CRLF)
+    # Directivas por repo bajo su línea: "#> install: pnpm i" y "#> branch: develop"
+    if [[ "$line" =~ $directive_re ]]; then
+        if [[ -n "$last_repo_url" ]]; then
+            case "${BASH_REMATCH[1]}" in
+                install) repo_install["$last_repo_url"]="${BASH_REMATCH[2]}" ;;
+                branch) repo_branch["$last_repo_url"]="${BASH_REMATCH[2]}" ;;
+            esac
+        fi
+        continue
+    fi
     # Ignorar líneas vacías, comentarios (empiezan con "#", aunque tengan espacios delante) o que contengan "#EXCLUDE"
     if [[ -z "$line" || "$line" == *"#EXCLUDE"* || "$line" =~ ^[[:space:]]*# ]]; then
         continue
@@ -444,12 +459,14 @@ while IFS= read -r line; do
     repo_url="${repo_url/:@/@}"
 
     # Filtro opcional (usado por el panel 'mfs ui'): procesar solo el repo indicado en MFS_ONLY
+    last_repo_url=""
     if [[ -n "$MFS_ONLY" && "$(basename "$repo_url" .git)" != "$MFS_ONLY" ]]; then
         continue
     fi
 
     # Guardar en array asociativo
     source_repos["$repo_url"]="$repo_command"
+    last_repo_url="$repo_url"
 
     # Si el flag es "#NEW", marcarlo
     [[ "$repo_flag" == *"#NEW"* ]] && external_repos["$repo_url"]=true
@@ -533,20 +550,42 @@ unlock_repos() {
 ## se avisa y (en una terminal) se elige: mantener la rama de cada repo (solo git pull), cambiar a main o cancelar.
 ## Sin terminal (panel, scripts) se mantiene el comportamiento anterior; MFS_KEEP_BRANCH=1 fuerza mantener la rama.
 KEEP_BRANCH="${MFS_KEEP_BRANCH:-0}"
+
+## Rama por defecto del remoto de un repo clonado: refs/remotes/origin/HEAD (local) o, si el clon no la
+## guarda, la que anuncia el remoto (git ls-remote). Si no se puede saber: main.
+default_branch() {
+    local dir="$1" ref
+    ref=$(git -C "$dir" symbolic-ref --quiet --short refs/remotes/origin/HEAD 2>/dev/null) && { echo "${ref#origin/}"; return; }
+    ref=$(git -C "$dir" ls-remote --symref origin HEAD 2>/dev/null | sed -n 's|^ref: refs/heads/\(.*\)[[:space:]]HEAD$|\1|p')
+    echo "${ref:-main}"
+}
+
+## Rama objetivo de pull para un repo: -b → "#> branch:" del repo → rama por defecto del remoto.
+## Vacío (repo sin clonar y sin -b ni "#> branch:") = clonar la rama por defecto del remoto.
+target_branch() {
+    local url="$1" dir="$2"
+    if [ "$BRANCH_SET" -eq 1 ]; then echo "$BRANCH"
+    elif [ -n "${repo_branch[$url]}" ]; then echo "${repo_branch[$url]}"
+    elif [ -d "$dir/.git" ]; then default_branch "$dir"
+    fi
+    return 0  # con "set -e", un estado distinto de 0 en target=$(target_branch …) cortaría el script
+}
+
 confirm_pull_default_branch() {
-    local changes=() name cur answer
+    local changes=() name cur target answer
     for repo_url in "${!source_repos[@]}"; do
         name=$(basename "$repo_url" .git)
         [ -d "$name/.git" ] || continue
         cur=$(git -C "$name" rev-parse --abbrev-ref HEAD 2>/dev/null) || continue
-        if [ "$cur" != "$BRANCH" ]; then changes+=("$name ($cur → $BRANCH)"); fi
+        target=$(target_branch "$repo_url" "$name")
+        if [ "$cur" != "$target" ]; then changes+=("$name ($cur → $target)"); fi
     done
     [ ${#changes[@]} -eq 0 ] && return 0
-    log_warning "Sin -b, pull usa '$BRANCH'. Estos repos están en otra rama:"
+    log_warning "Sin -b, pull usa la rama de cada repo (#> branch: o la rama por defecto del remoto). Estos repos están en otra:"
     printf '\t%s\n' "${changes[@]}"
     [ -t 0 ] || return 0
     log_info "¿Qué hago con ellos?"
-    printf "\t[m] mantener su rama (solo git pull)  ·  [c] cambiar a %s  ·  [n] cancelar (Enter = m): " "$BRANCH"
+    printf "\t[m] mantener su rama (solo git pull)  ·  [c] cambiar a la indicada  ·  [n] cancelar (Enter = m): "
     read -r answer
     case "$answer" in
         [cC]) ;;
@@ -556,20 +595,31 @@ confirm_pull_default_branch() {
 }
 
 pull_repos() {
-    local pids=()
+    local pids=() target
     for repo_url in "${!source_repos[@]}"; do
         repo_name=$(basename "$repo_url" .git)  # git clone crea la carpeta sin ".git"
         log_info "Procesando $repo_name"
         if [ ! -d "$repo_name" ]; then
+            target=$(target_branch "$repo_url" "$repo_name")
             # Clon parcial de los repositorios,usar git pull fetch --unshallow para obtener el historial completo.
-            git clone -q -b "$BRANCH" "$repo_url" --depth=1 &
+            # Sin rama indicada, git clona la rama por defecto del remoto (main, master, develop…).
+            if [ -n "$target" ]; then
+                git clone -q -b "$target" "$repo_url" --depth=1 &
+            else
+                log_info "Clonando $repo_name en la rama por defecto del remoto"
+                git clone -q "$repo_url" --depth=1 &
+            fi
         elif repo_locked "$repo_name"; then
             warn_locked "$repo_name"
             continue
         else
             (
                 cd "$repo_name" || exit
-                [ "$KEEP_BRANCH" = 1 ] || checkout_branch "$BRANCH"
+                if [ "$KEEP_BRANCH" != 1 ]; then
+                    target=$(target_branch "$repo_url" .)
+                    log_info "Pull en $repo_name -> $target"
+                    checkout_branch "$target" || exit 1
+                fi
                 git pull
             ) &
         fi
@@ -668,18 +718,21 @@ manage_deps() {
         repo_name=$(basename "$repo_url" .git)  # git clone crea la carpeta sin ".git"
         log_info "Procesando $repo_name"
         if [ -d "$repo_name" ]; then
+            # -i manda; si no se pasó, el "#> install:" del repo; si tampoco hay, el de por defecto
+            local cmd="$INSTALL_CMD"
+            if [ "$INSTALL_SET" -eq 0 ] && [ -n "${repo_install[$repo_url]}" ]; then cmd="${repo_install[$repo_url]}"; fi
             (
                 cd "$repo_name" || exit
                 if [ "$action" == "install" ]; then
                     if [ ! -d "node_modules" ]; then
-                        log_info "Instalando dependencias en $repo_name con: $INSTALL_CMD"
-                        eval "$INSTALL_CMD"
+                        log_info "Instalando dependencias en $repo_name con: $cmd"
+                        eval "$cmd"
                     else
                         log_warning "Dependencias ya instaladas en $repo_name"
                     fi
                 else
-                    log_info "Instalando dependencias en $repo_name con: $INSTALL_CMD"
-                    eval "$INSTALL_CMD"
+                    log_info "Instalando dependencias en $repo_name con: $cmd"
+                    eval "$cmd"
                 fi
             ) &
             pids+=($!)

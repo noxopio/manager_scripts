@@ -60,6 +60,7 @@
 /* Botones solo con icono (VS Code, carpeta, grupos, vista compacta) */
 button.icon-only { display: inline-flex; align-items: center; justify-content: center; padding: 3px 7px; }
 button.icon-only .icon { width: 14px; height: 14px; flex-basis: 14px; }
+button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo tiene run/install/rama propios */
 #compactToggle, #toggleGroups { height: 32px; padding: 0 10px; border-radius: var(--radius-pill); }
 #compactToggle .icon, #toggleGroups .icon { width: 17px; height: 17px; flex-basis: 17px; }
 #compactToggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); box-shadow: var(--neu-in-sm); }

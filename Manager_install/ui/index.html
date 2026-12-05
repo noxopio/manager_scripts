@@ -82,8 +82,8 @@
   <section class="hsec" data-sec="repos">
     <button class="hsec-head" aria-expanded="true" aria-controls="sec-repos">Repos</button>
     <div class="hsec-body" id="sec-repos">
-      <label class="sfield" title="Rama para Pull y Checkout. Nueva rama permite elegir nombre y base en su propio diálogo.">Rama (Pull / Checkout)
-        <input type="text" id="branch" placeholder="main" list="branches"></label>
+      <label class="sfield" title="Rama para Pull y Checkout. Vacío en Pull = la rama de cada repo (⚙ de la tarjeta o la rama por defecto del remoto). Nueva rama permite elegir nombre y base en su propio diálogo.">Rama (Pull / Checkout)
+        <input type="text" id="branch" placeholder="auto (la de cada repo)" list="branches"></label>
       <datalist id="branches"><option value="main"><option value="develop"><option value="master"></datalist>
       <label class="sfield" title="Comando que usan Install y Updeps (equivale a mfs -i). Vacío = npm install">Install con
         <input type="text" id="installCmd" placeholder="npm install" list="installCmds"></label>
@@ -353,6 +353,30 @@
   <div class="row dlg-foot">
     <button id="commitCancel">Cancelar</button>
     <button class="primary" id="commitOk">Hacer commit</button>
+  </div>
+</dialog>
+
+<dialog id="repoCmdDialog">
+  <div class="row dlg-head">
+    <strong>Comandos de <span id="repoCmdName"></span></strong>
+    <span class="muted">Se guardan en la lista (.txt)</span>
+  </div>
+  <p class="muted m0">Los botones de esta tarjeta usan siempre lo de aquí. Los botones globales y de grupo usan el campo global si está relleno; si está vacío, usan lo de aquí. Deja un campo vacío para usar el global o el valor por defecto.</p>
+  <label class="branch-field" for="repoCmdRun">Run
+    <input type="text" id="repoCmdRun" maxlength="500" autocomplete="off" spellcheck="false">
+  </label>
+  <label class="branch-field" for="repoCmdInstall">Install
+    <input type="text" id="repoCmdInstall" maxlength="200" autocomplete="off" spellcheck="false">
+  </label>
+  <label class="branch-field" for="repoCmdBranch">Rama para Pull
+    <input type="text" id="repoCmdBranch" maxlength="200" autocomplete="off" spellcheck="false">
+  </label>
+  <p class="branch-warning" id="repoCmdError" hidden></p>
+  <div class="row dlg-foot">
+    <button id="repoCmdClear" title="Vaciar los tres campos (después hay que pulsar Guardar)">Limpiar</button>
+    <span class="spacer"></span>
+    <button id="repoCmdCancel">Cancelar</button>
+    <button class="primary" id="repoCmdSave">Guardar</button>
   </div>
 </dialog>
 
