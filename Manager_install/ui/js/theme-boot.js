@@ -1,8 +1,28 @@
-// Aplica el color de acento guardado antes de pintar la página (script clásico y síncrono en <head>,
-// para que no se vea un parpadeo del violeta por defecto). El selector está en el pie del panel lateral (sidebar.js).
+// Aplica tema, color de acento y "sin transparencias" guardados antes de pintar la página (script clásico y
+// síncrono en <head>, para que no se vea un parpadeo). Los selectores están en LAUNCH PAD → Preferencias (sidebar.js).
+// Tema: mfs.theme = auto | light | dark. <html data-theme> lleva SIEMPRE el tema efectivo (light | dark):
+// en auto se resuelve con el del sistema y se sigue si cambia. El CSS solo mira data-theme (tokens.css).
 (function () {
-  try {
-    var accent = localStorage.getItem('mfs.accent');
-    if (accent && accent !== 'violeta') document.documentElement.setAttribute('data-accent', accent);
-  } catch (e) { /* sin localStorage: violeta */ }
+  var root = document.documentElement;
+  var get = function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  var media = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  window.mfsApplyTheme = function (mode) {
+    mode = mode === 'light' || mode === 'dark' ? mode : 'auto';
+    var light = mode === 'light' || (mode === 'auto' && !!media && media.matches);
+    root.setAttribute('data-theme', light ? 'light' : 'dark');
+    root.setAttribute('data-theme-mode', mode);
+    return mode;
+  };
+  window.mfsApplyTheme(get('mfs.theme'));
+  if (media && media.addEventListener) {
+    media.addEventListener('change', function () {
+      if (root.getAttribute('data-theme-mode') === 'auto') {
+        window.mfsApplyTheme('auto');
+        root.dispatchEvent(new CustomEvent('mfs-theme')); // el favicon toma el nuevo acento (favicon.js)
+      }
+    });
+  }
+  var accent = get('mfs.accent');
+  if (accent && accent !== 'violeta') root.setAttribute('data-accent', accent);
+  if (get('mfs.solid') === '1') root.setAttribute('data-solid', '');
 })();

@@ -179,6 +179,12 @@
   <section class="mfs-info-pane mfs-info-prefs" role="tabpanel" id="launchPane-prefs" aria-labelledby="launchTab-prefs">
     <div class="mfs-info-wide">
       <div class="mfs-info-section">APARIENCIA</div>
+      <div class="appearance-row">
+      <div class="theme-picker" id="themePicker" role="radiogroup" aria-label="Tema (se guarda en este navegador)">
+        <button class="sm theme-opt" data-theme-opt="auto" role="radio" title="Seguir el tema del sistema">Auto</button>
+        <button class="sm theme-opt" data-theme-opt="light" role="radio" title="Tema claro">Claro</button>
+        <button class="sm theme-opt" data-theme-opt="dark" role="radio" title="Tema oscuro">Oscuro</button>
+      </div>
       <div class="accent-picker" id="accentPicker" role="radiogroup" aria-label="Color de acento (se guarda en este navegador)">
         <button class="accent-swatch" data-accent="violeta" role="radio" title="Violeta" aria-label="Violeta" style="--sw:#b4a7f5"><span class="sw-dot"></span></button>
         <button class="accent-swatch" data-accent="verde" role="radio" title="Verde neón" aria-label="Verde neón" style="--sw:#3dff9e"><span class="sw-dot"></span></button>
@@ -187,6 +193,10 @@
         <button class="accent-swatch" data-accent="rojo" role="radio" title="Rojo" aria-label="Rojo" style="--sw:#ff5a4e"><span class="sw-dot"></span></button>
         <button class="accent-swatch" data-accent="blanco" role="radio" title="Blanco (grafito en tema claro)" aria-label="Blanco" style="--sw:#f2f4f8"><span class="sw-dot"></span></button>
       </div>
+      </div>
+      <label class="work-pref notify-pref solid-pref" title="Fondos opacos y sin desenfoque: mismo diseño, más fluido con muchos repos o en equipos modestos.">
+        <input type="checkbox" id="solidToggle"> Sin transparencias (más fluido con muchos repos)
+      </label>
     </div>
     <div class="mfs-info-wide">
       <div class="mfs-info-section">AVISOS</div>

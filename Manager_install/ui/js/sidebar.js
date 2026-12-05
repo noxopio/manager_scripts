@@ -155,6 +155,25 @@ document.querySelectorAll('#accentPicker .accent-swatch').forEach((b) => b.addEv
 }));
 applyAccent(localStorage.getItem('mfs.accent'));
 
+// ── Tema (Auto / Claro / Oscuro): lo aplica window.mfsApplyTheme de theme-boot.js (también antes de pintar) ──
+function applyTheme(mode) {
+  const m = window.mfsApplyTheme ? window.mfsApplyTheme(mode) : 'auto';
+  document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeOpt === m)));
+  refreshFavicon(); // algunos acentos cambian en claro (blanco → grafito)
+}
+document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.addEventListener('click', () => {
+  localStorage.setItem('mfs.theme', b.dataset.themeOpt);
+  applyTheme(b.dataset.themeOpt);
+}));
+applyTheme(localStorage.getItem('mfs.theme'));
+
+// ── Sin transparencias: fondos opacos y sin blur (data-solid, ver base.css) ──
+$('#solidToggle').checked = localStorage.getItem('mfs.solid') === '1';
+$('#solidToggle').addEventListener('change', (ev) => {
+  localStorage.setItem('mfs.solid', ev.target.checked ? '1' : '0');
+  document.documentElement.toggleAttribute('data-solid', ev.target.checked);
+});
+
 export function loadRunCmd() { $('#runCmd').value = localStorage.getItem(runCmdKey()) || ''; updateSummaries(); }
 
 // ── Token git (solo en memoria del servidor) ──

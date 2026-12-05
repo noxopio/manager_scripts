@@ -28,6 +28,19 @@ body {
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass, .card, dialog, .group > summary { background: var(--glass-bg-strong) !important; }
 }
+/* Sin transparencias: Preferencias → "Sin transparencias" (data-solid) o el sistema lo pide */
+:root[data-solid] :is(.glass, .card, dialog, .group > summary, .toast, .idle-overlay),
+:root[data-solid] dialog::backdrop {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+:root[data-solid] :is(.glass, .card, dialog, .group > summary) { background: var(--glass-bg-strong) !important; }
+@media (prefers-reduced-transparency: reduce) {
+  :root { --blur: 0px; }
+  :is(.glass, .card, dialog, .group > summary, .toast, .idle-overlay), dialog::backdrop {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  :is(.glass, .card, dialog, .group > summary) { background: var(--glass-bg-strong) !important; }
+}
 
 a { color: var(--accent); }
 code { font: 12px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 6px; background: var(--field-bg); }

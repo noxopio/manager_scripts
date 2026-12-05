@@ -407,7 +407,7 @@ En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas po
 ### LAUNCH PAD
 
 Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: color de acento, avisos y decoración.
+- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración.
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 

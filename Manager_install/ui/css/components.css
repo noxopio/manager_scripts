@@ -100,7 +100,11 @@ button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo
 .card.status-running::before { background: var(--run); box-shadow: 0 0 8px var(--run); }
 .card.status-stopping::before { background: var(--warn); }
 .card.status-ok::before { background: var(--ok); }
-.card.status-error::before { background: var(--err); }
+/* Error: barra más ancha y a rayas, para no confundirla con el borde de selección (acento) aunque los colores se parezcan */
+.card.status-error::before {
+  width: 4px; left: 4px;
+  background: repeating-linear-gradient(180deg, var(--err) 0 6px, color-mix(in srgb, var(--err) 35%, transparent) 6px 9px);
+}
 .card.status-stopped::before { background: var(--muted); }
 .card.selected { border-color: var(--accent); box-shadow: var(--neu-in), 0 0 16px var(--accent-soft); }
 .card .top { display: flex; align-items: center; gap: 8px; }

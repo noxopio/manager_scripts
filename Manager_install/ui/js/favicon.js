@@ -36,6 +36,7 @@ export function setFaviconBadge(on) {
 
 if (typeof document !== 'undefined') {
   refreshFavicon();
-  // El acento cambia con el tema del sistema (p. ej. blanco → grafito en claro)
-  window.matchMedia('(prefers-color-scheme: light)').addEventListener('change', refreshFavicon);
+  // El acento cambia con el tema (p. ej. blanco → grafito en claro): theme-boot.js avisa en modo auto
+  // y sidebar.js llama a refreshFavicon al elegir tema a mano
+  document.documentElement.addEventListener('mfs-theme', refreshFavicon);
 }

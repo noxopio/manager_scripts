@@ -39,12 +39,14 @@ export const scheduleRefresh = () => { clearTimeout(refreshTimer); refreshTimer 
 
 export function statusNode(r) {
   // El texto va en .st-text para que la vista compacta pueda dejar solo el punto (con el texto en el tooltip)
+  // Error y compilación fallida llevan ⚠: el estado no depende solo del color (que puede parecerse al acento)
+  const warn = (s) => (s === 'error' || s === 'failed' ? '⚠ ' : '');
   if (r.status === 'running' && r.action === 'run' && r.compile) {
     const label = `${COMPILE_LABEL[r.compile]} · run`;
-    return el('span', { class: 'status ' + r.compile, title: label }, el('span', { class: 'dot' }), el('span', { class: 'st-text' }, label));
+    return el('span', { class: 'status ' + r.compile, title: label }, el('span', { class: 'dot' }), el('span', { class: 'st-text' }, warn(r.compile) + label));
   }
   const label = STATUS_LABEL[r.status] + (r.action && r.status !== 'idle' ? ` · ${ACTION_LABEL[r.action]}` : '');
-  return el('span', { class: 'status ' + r.status, title: label }, el('span', { class: 'dot' }), el('span', { class: 'st-text' }, label));
+  return el('span', { class: 'status ' + r.status, title: label }, el('span', { class: 'dot' }), el('span', { class: 'st-text' }, warn(r.status) + label));
 }
 
 // Eventos del filtro (solo en el navegador)
