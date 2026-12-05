@@ -156,19 +156,34 @@ node_procs() {
         ps aux | awk 'NR > 1 { cmd = $8; for (i = 9; i <= NF; i++) cmd = cmd " " $i; if (cmd ~ /(^|\/)node(\.exe)?$/) print $1 "\t" $4 "\t" cmd }'
     fi
 }
+## Puertos TCP en escucha: una línea "PID<TAB>puertos" (PID de Windows en Git Bash; varios puertos separados por coma).
+## - Windows: "netstat -ano -p TCP". Se reconoce la escucha por la dirección remota ":0" y no por la palabra
+##   LISTENING, que cambia con el idioma del sistema (ESCUCHANDO en español). Igual que parseNetstat del panel.
+## - Linux/macOS: "lsof -nP -iTCP -sTCP:LISTEN". Sin la herramienta no imprime nada (la columna queda en "-").
+proc_ports() {
+    if command -v tasklist >/dev/null 2>&1; then
+        netstat -ano -p TCP 2>/dev/null | awk '$1 ~ /^TCP/ && $3 ~ /:0$/ { n = split($2, a, ":"); print $NF "\t" a[n] }'
+    elif command -v lsof >/dev/null 2>&1; then
+        lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 { n = split($9, a, ":"); print $2 "\t" a[n] }'
+    fi | awk -F'\t' '!seen[$0]++ { p[$1] = ($1 in p) ? p[$1] "," $2 : $2 } END { for (k in p) print k "\t" p[k] }'
+}
 ## PIDs (de Windows en Git Bash) de los paneles "mfs ui" abiertos: los registra el panel en ~/.mfs_ui/panels/<pid>.json
 panel_pids() {
     cat "$HOME"/.mfs_ui/panels/*.json 2>/dev/null | grep -o '"pid":[0-9]*' | cut -d: -f2
 }
-## Pinta la lista de NODE_PROCS (PID, comando y si es un panel), sin mensajes. Quien la llama decide la cabecera.
+## Pinta la lista de NODE_PROCS (PID, puerto en escucha, comando y si es un panel), sin mensajes.
+## Quien la llama decide el mensaje de antes.
 list_node_procs() {
-    local panels pid winpid cmd tag
+    local panels pid winpid cmd tag ports
+    local -A port_of=()
     panels=" $(panel_pids | tr '\n' ' ') "
+    while IFS=$'\t' read -r pid ports; do [ -n "$pid" ] && port_of["$pid"]="$ports"; done <<< "$(proc_ports)"
     NODE_PANEL_COUNT=0
+    printf '\t%-8s %-12s %s\n' "PID" "PUERTO" "COMANDO"
     while IFS=$'\t' read -r pid winpid cmd; do
         tag=""
         if [[ "$panels" == *" $winpid "* ]]; then tag="  ← panel mfs ui"; NODE_PANEL_COUNT=$((NODE_PANEL_COUNT + 1)); fi
-        printf '\t%-8s %s%s\n' "$pid" "$cmd" "$tag"
+        printf '\t%-8s %-12s %s%s\n' "$pid" "${port_of[$winpid]:--}" "$cmd" "$tag"
     done <<< "$NODE_PROCS"
 }
 

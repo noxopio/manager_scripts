@@ -111,6 +111,13 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 @media (max-width: 640px) { .gh-filters { grid-template-columns: 1fr; } }
 .chips { display: flex; gap: 4px; flex-wrap: wrap; }
 .chips button { border-radius: var(--radius-pill); }
+/* Importar repos: organizaciones recientes (chip = cargar, × = quitar) */
+.gh-recent { margin: -2px 0 10px; }
+.gh-recent[hidden] { display: none; }
+.gh-chip { display: inline-flex; }
+.gh-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gh-chip > .x { border-top-left-radius: 0; border-bottom-left-radius: 0; padding-inline: 7px; color: var(--muted); }
+.gh-chip > .x:hover { color: var(--err); }
 
 /* Confirmación / entrada */
 #askDialog { width: min(560px, 95vw); }

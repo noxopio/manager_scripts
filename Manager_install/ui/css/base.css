@@ -26,8 +26,15 @@ body {
   backdrop-filter: blur(var(--blur)) saturate(140%);
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .glass, .card, dialog, .group > summary { background: var(--glass-bg-strong) !important; }
+  .glass, .card, dialog, .group-bar { background: var(--glass-bg-strong) !important; }
 }
+/* Sin transparencias: solo con la casilla de Preferencias (data-solid). No se activa sola con el ajuste del
+   sistema, para conservar siempre el aspecto transparente por defecto */
+:root[data-solid] :is(.glass, .card, dialog, .toast, .idle-overlay),
+:root[data-solid] dialog::backdrop, :root[data-solid] .group > summary::after {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+:root[data-solid] :is(.glass, .card, dialog, .group-bar) { background: var(--glass-bg-strong) !important; }
 
 a { color: var(--accent); }
 code { font: 12px ui-monospace, Consolas, monospace; padding: 1px 5px; border-radius: 6px; background: var(--field-bg); }

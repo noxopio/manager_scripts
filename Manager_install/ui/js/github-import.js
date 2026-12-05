@@ -2,25 +2,36 @@
 // Se carga la organización una vez y el filtro se aplica aquí, al instante, sin más llamadas a la API.
 import { $, el, api, toast } from './core.js';
 import { ask } from './dialogs.js';
-import { filterRepos, parseTerms, termMatches, appendToList, fmtAgo } from './repo-filter.js';
+import { filterRepos, parseTerms, termMatches, appendToList, fmtAgo, stripPassword, pushRecent, recentLabel } from './repo-filter.js';
 
 const PREFS_KEY = 'mfs.ghImport';
 const gh = { repos: [], shown: [], unchecked: new Set(), provider: '' }; // unchecked: URLs desmarcadas a mano
 
-// Una URL pegada como https://usuario:token@dev.azure.com/... no debe guardar el token (ni en localStorage ni en el campo)
-function stripPassword(v) {
-  if (!/^https?:\/\/[^/]*:[^/]*@/i.test(v)) return v;
-  try { const u = new URL(v); u.password = ''; return u.toString(); } catch { return v; }
-}
-
 function loadPrefs() {
   try { return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}'); } catch { return {}; }
 }
-function savePrefs() {
+// Organizaciones recientes (sin token). Versiones anteriores solo guardaban la última: se usa como semilla.
+function loadRecent() {
+  const p = loadPrefs();
+  return Array.isArray(p.recent) ? pushRecent(p.recent, '') : pushRecent([], p.org || '');
+}
+function savePrefs(recent = loadRecent()) {
   localStorage.setItem(PREFS_KEY, JSON.stringify({
     org: stripPassword($('#ghOrg').value.trim()), include: $('#ghInclude').value, exclude: $('#ghExclude').value,
     skipArchived: $('#ghSkipArchived').checked, skipForks: $('#ghSkipForks').checked,
+    recent: pushRecent(recent, ''),
   }));
+}
+
+// Chips de organizaciones recientes: clic = cargarla; × = quitarla de la lista
+function renderRecent() {
+  const box = $('#ghRecent');
+  const recent = loadRecent();
+  box.replaceChildren(...recent.map((org) => el('span', { class: 'gh-chip' },
+    el('button', { class: 'sm', title: `Cargar ${org}`, onclick: () => { $('#ghOrg').value = org; gh.repos = []; load(); } }, recentLabel(org)),
+    el('button', { class: 'sm x', title: `Quitar ${org} de recientes`, 'aria-label': `Quitar ${org} de recientes`,
+      onclick: () => { savePrefs(recent.filter((x) => x !== org)); renderRecent(); } }, '×'))));
+  box.hidden = !recent.length;
 }
 
 const filters = () => ({
@@ -96,7 +107,8 @@ async function load() {
   try {
     const { repos, providerLabel } = await api('/api/github', { method: 'POST', body: JSON.stringify({ org, token: $('#ghToken').value }) });
     gh.repos = repos; gh.provider = providerLabel || ''; gh.unchecked = new Set();
-    savePrefs(); render();
+    savePrefs(pushRecent(loadRecent(), org)); // solo tras una carga correcta: un nombre mal escrito no se guarda
+    renderRecent(); render();
     $('#ghInclude').focus();
   } catch (e) { gh.repos = []; render(); toast(e.message); }
   finally { btn.disabled = false; btn.textContent = 'Cargar'; }
@@ -132,6 +144,7 @@ $('#ghImport').onclick = () => {
   if (p.skipArchived != null) $('#ghSkipArchived').checked = p.skipArchived;
   if (p.skipForks != null) $('#ghSkipForks').checked = p.skipForks;
   $('#ghGroup').value = '';
+  renderRecent();
   render();
   $('#ghDialog').showModal();
   (gh.repos.length ? $('#ghInclude') : $('#ghOrg')).focus();

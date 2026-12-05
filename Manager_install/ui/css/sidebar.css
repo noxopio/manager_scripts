@@ -194,6 +194,15 @@ body.sidebar-closed .sidebar { display: none; }
 /* ── Preferencias (tarjeta de información) ── */
 .mfs-info-prefs { display: grid; grid-template-columns: 1fr auto; gap: 14px; align-items: end; margin-bottom: 14px; }
 .mfs-info-prefs .mfs-info-section { margin-top: 0; }
+/* Apariencia: tema (Auto / Claro / Oscuro) + acento en una fila; "Sin transparencias" debajo */
+.appearance-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.theme-picker {
+  display: flex; align-items: center; gap: 4px; padding: 4px; height: 40px;
+  border-radius: var(--radius); background: var(--field-bg); box-shadow: var(--neu-in);
+}
+.theme-picker .theme-opt { height: 30px; padding: 0 12px; }
+.theme-picker .theme-opt[aria-checked="true"] { color: var(--accent-text); background: var(--accent); border-color: var(--accent); }
+.solid-pref { margin-top: 10px; }
 .accent-picker {
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; height: 40px;
   border-radius: var(--radius); background: var(--field-bg); box-shadow: var(--neu-in);

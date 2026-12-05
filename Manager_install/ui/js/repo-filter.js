@@ -51,6 +51,28 @@ export function urlKey(url) {
 
 // Añade URLs al final del texto de una lista sin repetir las que ya están (activas o no).
 // group: si se indica, escribe "## group" antes de las nuevas. Devuelve { text, added, skipped }.
+// Una URL pegada como https://usuario:token@dev.azure.com/... no debe guardar el token (ni en localStorage ni en el campo)
+export function stripPassword(v) {
+  if (!/^https?:\/\/[^/]*:[^/]*@/i.test(v)) return v;
+  try { const u = new URL(v); u.password = ''; return u.toString(); } catch { return v; }
+}
+
+// Organizaciones recientes del importador: `org` al principio, sin duplicados (mayúsculas y barra final
+// no cuentan) y como mucho `max`. Nunca guarda un valor con credenciales. Pura, para los tests.
+export function pushRecent(list, org, max = 8) {
+  const clean = stripPassword(String(org || '').trim());
+  const key = (s) => s.replace(/\/+$/, '').toLowerCase();
+  const prev = (Array.isArray(list) ? list : []).filter((x) => typeof x === 'string' && x && key(x) !== key(clean));
+  if (!clean || /^https?:\/\/[^/]*:[^/]*@/i.test(clean)) return prev.slice(0, max);
+  return [clean, ...prev].slice(0, max);
+}
+
+// Texto corto de un chip: la URL de Azure DevOps como "org/proyecto"; GitHub tal cual
+export function recentLabel(org) {
+  const m = /dev\.azure\.com\/([^/]+)\/([^/?#]+)/i.exec(org) || /\/\/([^./]+)\.visualstudio\.com\/([^/?#]+)/i.exec(org);
+  return m ? `${decodeURIComponent(m[1])}/${decodeURIComponent(m[2])}` : org;
+}
+
 export function appendToList(text, urls, group = '') {
   const have = new Set();
   for (const line of String(text || '').split(/\r?\n/)) {

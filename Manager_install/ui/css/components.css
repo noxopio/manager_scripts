@@ -86,7 +86,7 @@ button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo
 .compact-list .card .top > :not(.name) { flex: none; }
 .compact-list .card .actions { margin-top: 0; flex-wrap: nowrap; }
 .compact-list .card .port-compact { display: inline; font-size: 12px; }
-.compact-list .group > summary { padding-block: 3px; }
+.compact-list .group-bar { padding-block: 3px; }
 .compact-list .group > .card { margin-top: 6px; }
 .card {
   position: relative; flex: none; padding: 11px 12px 11px 16px; cursor: pointer;
@@ -100,7 +100,8 @@ button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo
 .card.status-running::before { background: var(--run); box-shadow: 0 0 8px var(--run); }
 .card.status-stopping::before { background: var(--warn); }
 .card.status-ok::before { background: var(--ok); }
-.card.status-error::before { background: var(--err); }
+/* Error: línea roja neón continua (fija, no depende del acento), con brillo como la de "running" */
+.card.status-error::before { background: var(--err-neon); box-shadow: 0 0 6px var(--err-neon), 0 0 12px color-mix(in srgb, var(--err-neon) 60%, transparent); }
 .card.status-stopped::before { background: var(--muted); }
 .card.selected { border-color: var(--accent); box-shadow: var(--neu-in), 0 0 16px var(--accent-soft); }
 .card .top { display: flex; align-items: center; gap: 8px; }
@@ -112,17 +113,38 @@ button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo
 
 /* ── Grupos (## Nombre en el .txt) ── */
 .group { display: flex; flex-direction: column; }
-/* Cabecera del grupo: pestaña en relieve, como las del panel lateral */
+/* Cabecera del grupo. El summary es la franja fija al hacer scroll: llega a los bordes de la lista (cubre el
+   padding de 12 px de .list) y, pegada arriba, se vuelve esmerilada y casi opaca para que las tarjetas que pasan
+   por detrás no se lean. En reposo es transparente: se ve igual que antes. Dentro, .group-bar es la píldora. */
 .group > summary {
-  position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
-  padding: 6px 8px 6px 14px; cursor: pointer; list-style: none; user-select: none;
-  background: color-mix(in srgb, var(--bg) 90%, transparent); border: 1px solid var(--glass-border); border-radius: var(--radius-pill);
-  box-shadow: var(--neu-out);
+  position: sticky; top: -12px; z-index: 1; display: block; margin: -12px -12px 0; padding: 12px 12px 8px; /* top -12px: sticky descuenta el padding de .list */
+  cursor: pointer; list-style: none; user-select: none;
+  container-type: scroll-state;
+}
+/* La franja: detrás de la píldora (z-index -1 dentro del contexto del summary) */
+.group > summary::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: color-mix(in srgb, var(--bg) 97%, transparent);
+  -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 3px), transparent);
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 3px), transparent);
+  transition: opacity .15s;
+}
+/* Con scroll-state (Chrome/Edge 133+): sin franja mientras la cabecera no está pegada arriba.
+   En los demás navegadores la franja queda siempre: así nunca se ve el contenido por detrás. */
+@container scroll-state(not (stuck: top)) {
+  .group > summary::after { opacity: 0; }
 }
 .group > summary::-webkit-details-marker { display: none; }
-.group > summary::before { content: ""; width: 0; height: 0; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; }
-.group[open] > summary::before { transform: rotate(90deg); }
-.group > summary:hover { border-color: var(--accent); }
+.group-bar {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+  padding: 6px 8px 6px 14px;
+  background: color-mix(in srgb, var(--bg) 96%, transparent); border: 1px solid var(--glass-border); border-radius: var(--radius-pill);
+  box-shadow: var(--neu-out);
+}
+.group-bar::before { content: ""; width: 0; height: 0; border-left: 5px solid var(--muted); border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; }
+.group[open] .group-bar::before { transform: rotate(90deg); }
+.group > summary:hover .group-bar { border-color: var(--accent); }
 .group .group-name { font-weight: 700; font-size: 12px; letter-spacing: .25em; text-transform: uppercase; }
 .group .group-actions { margin-left: auto; display: flex; gap: 4px; }
 .group > .card { margin: 10px 0 0 12px; } /* margen, no gap: dentro de <details> el gap no se aplica a las cards */

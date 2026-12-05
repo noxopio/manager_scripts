@@ -225,7 +225,7 @@ Las opciones van antes del comando y se pueden combinar.
 | `help` | Ejemplos de uso; ofrece abrir este README con VS Code (`code`) |
 | `list` | Genera `listRep.txt` (plantilla o importación) |
 | `ui [lista] [--port N] [--no-open]` | Panel web local |
-| `ps` | Lista los procesos Node con su PID y comando, y marca los paneles `mfs ui` |
+| `ps` | Lista los procesos Node con su PID, el puerto en el que escuchan (o `-`) y el comando, y marca los paneles `mfs ui` |
 | `kill` | Muestra esos procesos y, tras confirmar, los termina (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
 | `border` | Activa o desactiva los bordes de los mensajes |
 | `version` | Versión instalada |
@@ -407,7 +407,7 @@ En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas po
 ### LAUNCH PAD
 
 Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: color de acento, avisos y decoración.
+- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración.
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 

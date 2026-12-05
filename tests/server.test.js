@@ -474,6 +474,31 @@ test('palette: secciones con la caja vacía, @ para repos y categorías', async 
   assert.deepEqual(shape(buildRows(cmds, 'ver', { cat: 'Repos' })), ['log:api-pagos', 'log:web']);
 });
 
+test('importar: organizaciones recientes sin duplicados, máximo 8 y nunca con token', async () => {
+  const { pushRecent, recentLabel, stripPassword } = await import('../Manager_install/ui/js/repo-filter.js');
+  let r = pushRecent([], 'octocat');
+  r = pushRecent(r, 'https://dev.azure.com/org/proj');
+  r = pushRecent(r, 'Octocat/'); // mismo que octocat: sube al principio, sin duplicar
+  assert.deepEqual(r, ['Octocat/', 'https://dev.azure.com/org/proj']);
+  // Máximo 8, el más reciente primero
+  let many = [];
+  for (let i = 1; i <= 10; i++) many = pushRecent(many, `org${i}`);
+  assert.equal(many.length, 8);
+  assert.equal(many[0], 'org10');
+  // Con credenciales en la URL: se guarda sin el token
+  const withTok = pushRecent([], 'https://usuario:secreto@dev.azure.com/org/proj');
+  assert.deepEqual(withTok, ['https://usuario@dev.azure.com/org/proj']);
+  assert.doesNotMatch(JSON.stringify(withTok), /secreto/);
+  assert.equal(stripPassword('octocat'), 'octocat');
+  // Valores vacíos o basura en localStorage no rompen
+  assert.deepEqual(pushRecent(['a', '', null, 3], ''), ['a']);
+  assert.deepEqual(pushRecent(undefined, ''), []);
+  // Etiqueta corta del chip
+  assert.equal(recentLabel('https://dev.azure.com/mi%20org/Pagos'), 'mi org/Pagos');
+  assert.equal(recentLabel('https://empresa.visualstudio.com/Pagos/_git/api'), 'empresa/Pagos');
+  assert.equal(recentLabel('octocat'), 'octocat');
+});
+
 test('empty-art: personaje al azar sin repetir y frases suficientes', async () => {
   const { EMPTY_ARTS, pickEmptyArt, pickPhrase } = await import('../Manager_install/ui/js/empty-art.js');
   const ids = EMPTY_ARTS.map((a) => a.id);
@@ -875,11 +900,40 @@ test('mfs ps sin procesos: solo "No hay procesos", sin cabecera', { skip: !BASH_
   const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
   const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
   const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('list_node_procs'), fn('ps_process'),
-    'node_procs() { :; }', 'ps_process'].join('\n');
+    'node_procs() { :; }', 'proc_ports() { echo "no debe llamarse"; }', 'ps_process'].join('\n');
   const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
   assert.match(out.stdout, /No hay procesos de Node en ejecución/);
-  assert.doesNotMatch(out.stdout, /Procesos de Node en ejecución:/);
+  assert.doesNotMatch(out.stdout, /Procesos de Node en ejecución:|no debe llamarse/); // sin procesos no busca puertos
   assert.equal(out.status, 0);
+});
+test('mfs ps: columna PUERTO por PID (de Windows en Git Bash)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const dir = path.join(__dirname, '../Manager_install');
+  const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
+  const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
+  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('list_node_procs'), fn('ps_process'),
+    `node_procs() { printf '5849\\t1234\\t/c/Program Files/nodejs/node\\n5850\\t1240\\t/c/Program Files/nodejs/node\\n'; }`,
+    `proc_ports() { printf '1234\\t4200,4201\\n9999\\t80\\n'; }`, 'ps_process'].join('\n');
+  const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
+  assert.match(out.stdout, /PID +PUERTO +COMANDO/);
+  assert.match(out.stdout, /5849 +4200,4201 +\/c\/Program Files\/nodejs\/node/); // se cruza por el PID de Windows (1234)
+  assert.match(out.stdout, /5850 +- +\/c\/Program Files\/nodejs\/node/);        // sin puerto en escucha
+  assert.equal(out.status, 0);
+});
+test('proc_ports: netstat en cualquier idioma (escucha = remota :0) y varios puertos por PID', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const src = fs.readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  const fn = /^proc_ports\(\) \{[\s\S]*?^\}/m.exec(src)[0];
+  const netstat = [
+    '  Proto  Dirección local    Dirección remota   Estado       PID',
+    '  TCP    0.0.0.0:4200       0.0.0.0:0          ESCUCHANDO   1234',
+    '  TCP    [::]:4200          [::]:0             ESCUCHANDO   1234',
+    '  TCP    127.0.0.1:9229     0.0.0.0:0          LISTENING    1234',
+    '  TCP    127.0.0.1:50123    127.0.0.1:4200     ESTABLISHED  1240',
+  ].join('\n');
+  const script = [`tasklist() { :; }`, `netstat() { cat <<'EOF'\n${netstat}\nEOF\n}`, fn, 'proc_ports'].join('\n');
+  const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
+  assert.equal(out.stdout.trim(), '1234\t4200,9229'); // sin duplicar IPv4/IPv6 ni contar conexiones establecidas
 });
 test('versión nueva: semver numérico y último tag vX.Y.Z publicado', () => {
   assert.equal(isNewer('8.10.0', '8.9.0'), true);   // numérico, no alfabético

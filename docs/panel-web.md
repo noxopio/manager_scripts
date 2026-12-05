@@ -37,7 +37,7 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 ![Aviso de inactividad](img/inactividad.png)
 
 **LAUNCH PAD.** Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: color de acento, avisos y decoración;
+- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias", avisos y decoración;
 - **Bienestar**: inactividad, jornada y pausas activas;
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 
@@ -219,7 +219,7 @@ Además:
 - Vista compacta.
 - Divisor redimensionable entre lista y log.
 - Grupos plegables.
-- Tema y color de acento.
+- Tema (Auto sigue al sistema, o Claro / Oscuro fijo), color de acento y modo sin transparencias.
 - Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano.
 - Aviso de inactividad, pausas activas y barra de jornada.
 
