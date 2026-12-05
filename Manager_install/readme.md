@@ -121,7 +121,7 @@ https://usuario@dev.azure.com/org/proyecto/_git/pagos
 |---|---|---|
 | Run | Comando de la línea del repo; si no tiene, Run con; si no, `npm run start` | `-r` / Run con; si está vacío, el de cada línea |
 | Install / Updeps | `#> install:`; si no hay, Install con; si no, `npm install` | `-i` / Install con; si está vacío, el `#> install:` de cada repo |
-| Pull | `-b` / campo Rama → `#> branch:` → rama por defecto del remoto | igual |
+| Pull | `#> branch:` → campo Rama → rama por defecto del remoto | `-b` / campo Rama → `#> branch:` → rama por defecto del remoto |
 
 En el panel, el botón ⚙ de cada tarjeta edita estos tres valores (run, install y rama) y los guarda en el `.txt`. Un campo vacío los quita.
 

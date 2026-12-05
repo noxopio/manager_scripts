@@ -268,16 +268,18 @@ function updateRepoEntry(content, name, { run = '', install = '', branch = '' } 
 //  · scope "card" (botón de la tarjeta): manda lo del repo; el global solo si el repo no tiene.
 //  · resto (botones globales y de grupo): manda el global si está relleno; si no, lo del repo.
 // Run: si el repo tiene comando propio en el .txt, no se pasa -r y bash usa el de la lista.
-// Rama: campo global → "#> branch:" del repo → (vacío) bash detecta la rama por defecto del remoto.
+// Rama, igual: tarjeta = "#> branch:" → campo global; global/grupo = campo global → "#> branch:".
+// Vacía: bash detecta la rama por defecto del remoto.
 function jobOptionsFor(repo, extra = {}, scope = 'bulk') {
   const card = scope === 'card';
   const pick = (own, global) => (card ? own || global : global || own) || '';
+  // "Mantener su rama" (keepBranch) sin rama global: solo git pull, también si el repo tiene "#> branch:"
+  const ownBranch = extra.keepBranch && !extra.branch ? '' : repo.branchPref;
   return {
     ...extra,
     installCmd: pick(repo.installCmd, extra.installCmd),
     runCmd: card && repo.hasCommand ? '' : extra.runCmd || '',
-    // "Mantener su rama" (keepBranch) sin rama global: solo git pull, también si el repo tiene "#> branch:"
-    branch: extra.branch || (extra.keepBranch ? '' : repo.branchPref) || '',
+    branch: pick(ownBranch, extra.branch),
   };
 }
 

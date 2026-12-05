@@ -369,8 +369,9 @@ export async function runAction(action, names, extra = {}) {
   if (!names.length) return toast('No hay repos seleccionados');
   const branch = $('#branch').value.trim();
   // Pull con Rama vacía va a la rama de cada repo ("#> branch:" o la rama por defecto del remoto):
-  // si eso cambia de rama a alguno, se pregunta antes
-  if (action === 'pull' && !branch && !extra.keepBranch) {
+  // si eso cambia de rama a alguno, se pregunta antes. En la tarjeta, una rama puesta en ⚙ es explícita (como -b).
+  const ownBranch = extra.scope === 'card' && state.repos.find((r) => r.name === names[0])?.branchPref;
+  if (action === 'pull' && !branch && !ownBranch && !extra.keepBranch) {
     const { pullBranchSwitches } = await import('./repo-filter.js');
     const sw = pullBranchSwitches(state.repos, names);
     if (sw.length) {

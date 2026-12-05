@@ -112,8 +112,11 @@ test('jobOptionsFor: tarjeta = lo del repo primero; global/grupo = el global pri
   assert.deepEqual(pick(jobOptionsFor(own, g)), ['npm ci', 'npm run x', 'develop']);
   // Global vacío: lo del repo
   assert.deepEqual(pick(jobOptionsFor(own, { installCmd: '', runCmd: '', branch: '' })), ['pnpm i', '', 'develop']);
-  // La rama global manda siempre; "Mantener su rama" anula la del repo
-  assert.equal(jobOptionsFor(own, { branch: 'main' }, 'card').branch, 'main');
+  // Rama: en la tarjeta manda la del repo aunque el campo global tenga "main"; en global/grupo, el campo global
+  assert.equal(jobOptionsFor(own, { branch: 'main' }, 'card').branch, 'develop');
+  assert.equal(jobOptionsFor(own, { branch: 'main' }).branch, 'main');
+  assert.equal(jobOptionsFor(none, { branch: 'main' }, 'card').branch, 'main');
+  // "Mantener su rama" (sin rama global) anula la del repo
   assert.equal(jobOptionsFor(own, { branch: '', keepBranch: true }, 'card').branch, '');
   function pick(o) { return [o.installCmd, o.runCmd, o.branch]; }
 });
