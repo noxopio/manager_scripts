@@ -48,7 +48,7 @@ function isCandidate(entry) {
  * @returns {{ endpoints: Map<string, Endpoint>, stats: {entries, json, noContent, notJson} }}
  */
 function loadHar(text) {
-  const har = JSON.parse(String(text).replace(/^﻿/, ''));
+  const har = typeof text === 'string' ? JSON.parse(text.replace(/^﻿/, '')) : text; // texto o HAR ya parseado
   const entries = har?.log?.entries;
   if (!Array.isArray(entries)) throw new Error('No parece un HAR: falta log.entries');
   const stats = { entries: entries.length, json: 0, noContent: 0, notJson: 0 };
@@ -81,6 +81,17 @@ function loadHar(text) {
     endpoints.set(g.key, { key: g.key, statuses: g.statuses, count: g.count, samples: values.length, fromErrors: !g.ok.length && g.other.length > 0, shape });
   }
   return { endpoints, stats };
+}
+
+/**
+ * Respuestas JSON sueltas (sin HAR): [{ key, value }] → misma forma que loadHar, para compareHars.
+ */
+function loadJsonSet(items) {
+  const endpoints = new Map();
+  for (const { key, value } of items) {
+    endpoints.set(key, { key, statuses: new Set(), count: 1, samples: 1, fromErrors: false, shape: shapeOf(value) });
+  }
+  return { endpoints, stats: { entries: items.length, json: items.length, noContent: 0, notJson: 0 } };
 }
 
 // ── Forma de un JSON ─────────────────────────────────────────────────────────
@@ -247,4 +258,4 @@ function compareHars(harA, harB, opts = {}) {
   };
 }
 
-module.exports = { loadHar, endpointKey, shapeOf, compareShapes, compareHars, looksLikeId };
+module.exports = { loadHar, loadJsonSet,endpointKey, shapeOf, compareShapes, compareHars, looksLikeId };

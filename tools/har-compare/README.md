@@ -14,6 +14,12 @@ En cada ambiente:
 ```bash
 node tools/har-compare/cli.js dev.har pp.har --names dev,pp --out reporte.md
 ```
+**Captura por partes**: puedes guardar varios HAR por ambiente (uno por flujo: login, pedidos, reportes…) en una carpeta para cada uno. Los HAR de cada carpeta se unen y los endpoints se emparejan por URL, así que los nombres de archivo no tienen que coincidir. Si una sección cambia, vuelves a capturar solo ese HAR.
+```bash
+#   dev/login.har  dev/pedidos.har      pp/login.har  pp/pedidos.har
+node tools/har-compare/cli.js dev/ pp/ --names dev,pp --out reporte.md
+```
+
 | Opción | Qué hace |
 |---|---|
 | `--names dev,pp` | nombres de los ambientes en el informe |
@@ -22,6 +28,17 @@ node tools/har-compare/cli.js dev.har pp.har --names dev,pp --out reporte.md
 | `--all` | en consola, lista también los endpoints sin cambios |
 
 Código de salida: `0` sin cambios, `1` hay cambios, `2` error de lectura.
+
+## 3. Comparar JSON sueltos (sin HAR)
+Útil cuando solo son uno o dos endpoints, o cuando la respuesta viene de `curl` o Postman. Para obtener la respuesta desde el navegador: en **Network**, clic derecho en la petición → **Copy** → **Copy response**, y pégala en un archivo `.json`.
+```bash
+# una respuesta frente a otra
+node tools/har-compare/cli.js dev.json pp.json --names dev,pp
+# varias: una carpeta por ambiente; se emparejan los .json con el mismo nombre
+#   dev/users.json ↔ pp/users.json · dev/orders.json ↔ pp/orders.json
+node tools/har-compare/cli.js dev/ pp/ --names dev,pp --out reporte.md
+```
+El modo se elige solo según lo que le pases. No se puede mezclar un HAR con JSON, ni dentro de una carpeta. Un JSON copiado no lleva cookies ni tokens.
 
 ## Cómo lee los resultados
 - **Endpoints**: se emparejan por `MÉTODO /ruta?nombres-de-params`. Los segmentos que parecen ids (números, UUID, hashes) pasan a `:id`, así que `/users/123` y `/users/999` son el mismo endpoint.
@@ -36,4 +53,8 @@ Código de salida: `0` sin cambios, `1` hay cambios, `2` error de lectura.
   - campos que no se pueden comparar porque en el otro ambiente su contenedor era `null` o un array vacío.
 - **Respuestas de error**: si un endpoint solo responde con error en uno de los ambientes, se informa del **status** y no se comparan sus campos.
 - **Varias respuestas del mismo endpoint**: se unen las formas de todas. La forma sale de las respuestas 2xx.
-##node tools/har-compare/cli.js ../127.0.0.1.har ../127.0.021.har --names 127.0.0.1,127.0.0.21 --out reporte.md
+
+
+```bash 
+node tools/har-compare/cli.js ../127.0.0.1.har ../127.0.021.har --names 127.0.0.1,127.0.0.21 --out reporte.md
+```

@@ -4,7 +4,37 @@
 // Código de salida: 0 sin cambios · 1 hay cambios · 2 error de lectura / argumentos
 const fs = require('fs');
 const path = require('path');
-const { loadHar, compareHars } = require('./har-compare');
+const { loadHar, loadJsonSet, compareHars } = require('./har-compare');
+
+function parseJsonFile(file) {
+  const text = fs.readFileSync(file, 'utf8').replace(/^﻿/, '');
+  try { return JSON.parse(text); } catch (err) { throw new Error(`${file}: no es JSON válido (${err.message})`); }
+}
+
+// Carpeta con .har → se unen (emparejado por URL) · carpeta con .json → emparejados por nombre de archivo
+// Archivo HAR → loadHar · otro archivo JSON → una respuesta
+function loadInput(p) {
+  if (fs.statSync(p).isDirectory()) {
+    const names = fs.readdirSync(p).sort();
+    const hars = names.filter((f) => f.toLowerCase().endsWith('.har'));
+    const files = names.filter((f) => f.toLowerCase().endsWith('.json'));
+    if (hars.length && files.length) throw new Error(`${p}: la carpeta mezcla .har y .json; deja solo un tipo`);
+    if (hars.length) {
+      const entries = [];
+      for (const f of hars) {
+        const har = parseJsonFile(path.join(p, f));
+        if (!Array.isArray(har?.log?.entries)) throw new Error(`${path.join(p, f)}: no parece un HAR (falta log.entries)`);
+        entries.push(...har.log.entries);
+      }
+      return { kind: 'har', data: loadHar({ log: { entries } }) };
+    }
+    if (!files.length) throw new Error(`${p}: la carpeta no tiene archivos .har ni .json`);
+    return { kind: 'json', data: loadJsonSet(files.map((f) => ({ key: f.replace(/\.json$/i, ''), value: parseJsonFile(path.join(p, f)) }))) };
+  }
+  const value = parseJsonFile(p);
+  if (Array.isArray(value?.log?.entries)) return { kind: 'har', data: loadHar(value) };
+  return { kind: 'json', data: loadJsonSet([{ key: 'respuesta', value }]) };
+}
 
 function parseArgs(argv) {
   const args = { files: [], names: null, ignore: null, out: null, all: false };
@@ -20,9 +50,12 @@ function parseArgs(argv) {
   return args;
 }
 
-const USAGE = `Compara la ESTRUCTURA (campos y tipos, no valores) de las respuestas JSON de dos HAR.
+const USAGE = `Compara la ESTRUCTURA (campos y tipos, no valores) de respuestas JSON de dos ambientes.
 
-  node cli.js <a.har> <b.har> [opciones]
+  node cli.js <a.har> <b.har> [opciones]      dos HAR exportados del navegador
+  node cli.js <a.json> <b.json> [opciones]    una respuesta frente a otra
+  node cli.js <carpetaA> <carpetaB> [opciones] con .har: se unen los HAR de cada carpeta (por URL)
+                                               con .json: emparejados por nombre de archivo
 
   --names dev,pp        nombres de los ambientes en el informe (por defecto, los de los archivos)
   --ignore ignore.json  rutas a ignorar: ["$.meta.timestamp", "*.updatedAt", "$.debug.*"]
@@ -83,6 +116,7 @@ function markdown(report, A, B) {
   L.push(`- Endpoints comparados: **${summary.compared}** · con cambios: **${summary.withChanges}**`);
   L.push(`- Solo en ${A}: **${summary.onlyA}** · solo en ${B}: **${summary.onlyB}**`);
   for (const [name, s] of [[A, summary.statsA], [B, summary.statsB]]) {
+    if (report.kind === 'json') { L.push(`- ${name}: ${plural(s.json, 'archivo')} JSON`); continue; }
     L.push(`- ${name}: ${s.entries} peticiones, ${s.json} respuestas JSON` + (s.noContent ? `, **${plural(s.noContent, "respuesta")} sin contenido** (¿HAR exportado sin contenido?)` : '') + (s.notJson ? `, ${s.notJson} no parseables` : ''));
   }
   L.push('', 'Leyenda: −quitado (está en ' + A + ', no en ' + B + ') · +añadido · ~tipo cambiado · ⇄posible renombre', '');
@@ -120,19 +154,21 @@ function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.help || args.files.length !== 2) { console.log(USAGE); return process.exit(args.help ? 0 : 2); }
   const [fa, fb] = args.files;
-  const [A, B] = args.names ? args.names.split(',') : [path.basename(fa, '.har'), path.basename(fb, '.har')];
+  const [A, B] = args.names ? args.names.split(',') : [fa, fb].map((f) => path.basename(f).replace(/\.(har|json)$/i, ''));
 
-  let harA, harB, ignore = [];
+  let inA, inB, ignore = [];
   try {
-    harA = loadHar(fs.readFileSync(fa, 'utf8'));
-    harB = loadHar(fs.readFileSync(fb, 'utf8'));
-    if (args.ignore) ignore = JSON.parse(fs.readFileSync(args.ignore, 'utf8').replace(/^﻿/, ''));
+    inA = loadInput(fa);
+    inB = loadInput(fb);
+    if (inA.kind !== inB.kind) throw new Error(`no se puede comparar un HAR con JSON sueltos (${fa}: ${inA.kind}, ${fb}: ${inB.kind})`);
+    if (args.ignore) ignore = parseJsonFile(args.ignore);
   } catch (err) {
     console.error(`[ERROR] ${err.message}`);
     return process.exit(2);
   }
 
-  const report = compareHars(harA, harB, { ignore });
+  const report = compareHars(inA.data, inB.data, { ignore });
+  report.kind = inA.kind;
   const { results, summary } = report;
 
   // Consola: primero los cambios, luego solo-en-uno; los iguales solo con --all
@@ -145,7 +181,7 @@ function main() {
   if (args.all) for (const r of results.filter((x) => !x.only && !x.changes)) console.log(`${C.green('✔')} ${r.key}${r.nullWarn.length ? '  ' + C.dim('null:' + r.nullWarn.length) : ''}`);
 
   console.log('');
-  console.log(C.bold(`${summary.compared} endpoints comparados · ${summary.withChanges} con cambios · ${summary.onlyA} solo en ${A} · ${summary.onlyB} solo en ${B}`));
+  console.log(C.bold(`${plural(summary.compared, 'endpoint')} comparado${summary.compared === 1 ? '' : 's'} · ${summary.withChanges} con cambios · ${summary.onlyA} solo en ${A} · ${summary.onlyB} solo en ${B}`));
   console.log(C.dim('−quitado +añadido ~tipo ⇄renombre (de ' + A + ' a ' + B + ')'));
   for (const [name, s] of [[A, summary.statsA], [B, summary.statsB]]) {
     if (s.noContent) console.log(C.yellow(`[aviso] ${name}: ${plural(s.noContent, "respuesta")} sin contenido en el HAR (expórtalo "with content")`));
