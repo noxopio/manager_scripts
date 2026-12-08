@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="css/sidebar.css">
 <link rel="stylesheet" href="css/idle.css">
 <link rel="stylesheet" href="css/guide.css">
+<link rel="stylesheet" href="css/theme-editorial.css">
 <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -184,6 +185,7 @@
         <button class="sm theme-opt" data-theme-opt="auto" role="radio" title="Seguir el tema del sistema">Auto</button>
         <button class="sm theme-opt" data-theme-opt="light" role="radio" title="Tema claro">Claro</button>
         <button class="sm theme-opt" data-theme-opt="dark" role="radio" title="Tema oscuro">Oscuro</button>
+        <button class="sm theme-opt" data-theme-opt="ink" role="radio" title="Oscuro editorial: plano y de alto contraste">Tinta</button>
       </div>
       <div class="accent-picker" id="accentPicker" role="radiogroup" aria-label="Color de acento (se guarda en este navegador)">
         <button class="accent-swatch" data-accent="violeta" role="radio" title="Violeta" aria-label="Violeta" style="--sw:#b4a7f5"><span class="sw-dot"></span></button>
@@ -622,18 +624,33 @@
 <!-- Ayuda de atajos de teclado ("?") -->
 <dialog id="keysHelp" class="keys-help" aria-label="Atajos de teclado">
   <div class="row dlg-head"><strong>Atajos de teclado</strong><button id="keysHelpClose">Cerrar</button></div>
-  <table class="keys-table">
-    <tr><th colspan="2">En la lista de repos (con una tarjeta enfocada)</th></tr>
-    <tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>k</kbd> <kbd>j</kbd></td><td>Repo anterior / siguiente (<kbd>Inicio</kbd> <kbd>Fin</kbd>: primero / último)</td></tr>
-    <tr><td><kbd>Enter</kbd></td><td>Ver su log</td></tr>
-    <tr><td><kbd>Espacio</kbd></td><td>Marcar / desmarcar</td></tr>
-    <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
-    <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
-    <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
-    <tr><td><kbd>T</kbd></td><td>Abrir una terminal en el repo</td></tr>
-    <!-- El resto (todo el panel y "g + letra") lo genera js/palette.js desde los comandos -->
-    <tbody id="keysGlobal"></tbody>
-  </table>
+  <!-- Pestañas (js/palette.js): cada tabla cabe sin scroll; se recuerda la última pestaña -->
+  <div class="mfs-info-tabs keys-tabs" role="tablist" aria-label="Grupos de atajos">
+    <button role="tab" id="keysTab-repo" data-tab="repo" aria-controls="keysPane-repo">Lista</button>
+    <button role="tab" id="keysTab-global" data-tab="global" aria-controls="keysPane-global">Panel</button>
+    <button role="tab" id="keysTab-chord" data-tab="chord" aria-controls="keysPane-chord">Ir a… (g + letra)</button>
+  </div>
+  <div class="keys-panes">
+    <table class="keys-table" role="tabpanel" id="keysPane-repo" aria-labelledby="keysTab-repo">
+      <caption class="hint">Con una tarjeta de la lista enfocada</caption>
+      <tr><td><kbd>↑</kbd> <kbd>↓</kbd> · <kbd>k</kbd> <kbd>j</kbd></td><td>Repo anterior / siguiente (<kbd>Inicio</kbd> <kbd>Fin</kbd>: primero / último)</td></tr>
+      <tr><td><kbd>Enter</kbd></td><td>Ver su log</td></tr>
+      <tr><td><kbd>Espacio</kbd></td><td>Marcar / desmarcar</td></tr>
+      <tr><td><kbd>R</kbd> <kbd>P</kbd> <kbd>I</kbd></td><td>Run / Pull / Install de ese repo</td></tr>
+      <tr><td><kbd>D</kbd></td><td>Detener</td></tr>
+      <tr><td><kbd>O</kbd></td><td>Abrir en VS Code</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Abrir una terminal en el repo</td></tr>
+    </table>
+    <!-- Panel e "Ir a…" los genera js/palette.js desde los comandos -->
+    <table class="keys-table" role="tabpanel" id="keysPane-global" aria-labelledby="keysTab-global" hidden>
+      <caption class="hint">En todo el panel</caption>
+      <tbody id="keysGlobal"></tbody>
+    </table>
+    <table class="keys-table" role="tabpanel" id="keysPane-chord" aria-labelledby="keysTab-chord" hidden>
+      <caption class="hint">Pulsa <kbd>g</kbd> y después la letra</caption>
+      <tbody id="keysChord"></tbody>
+    </table>
+  </div>
 </dialog>
 
 <!-- Paleta de comandos (Ctrl+K, js/palette.js) -->

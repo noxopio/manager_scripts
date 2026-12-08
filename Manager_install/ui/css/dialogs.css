@@ -54,7 +54,11 @@ dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Conso
 
 /* Ayuda de atajos de teclado */
 .keys-help { width: min(560px, 94vw); }
+.keys-tabs { margin: 4px 0 10px; }
+/* Alto fijo = el de la pestaña más larga: el diálogo no salta al cambiar de pestaña */
+.keys-panes { min-height: 320px; }
 .keys-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.keys-table caption { text-align: left; padding: 2px 0 8px; }
 .keys-table th { text-align: left; padding: 12px 0 6px; font-size: 10.5px; letter-spacing: .25em; text-transform: uppercase; color: var(--muted); }
 .keys-table td { padding: 5px 8px 5px 0; vertical-align: top; }
 .keys-table td:first-child { white-space: nowrap; width: 1%; padding-right: 16px; }

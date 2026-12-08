@@ -238,13 +238,37 @@ if (typeof document !== 'undefined' && $('#cmdPalette')) {
   // sep ' + ' para teclas a la vez (Ctrl + K); ' ' para una después de otra (g l)
   const keyRow = (keys, text, sep = ' ') => el('tr', {}, el('td', {}, ...keys.flatMap((k, i) => (i ? [sep, el('kbd', {}, k)] : [el('kbd', {}, k)]))), el('td', {}, text));
   $('#keysGlobal').replaceChildren(
-    el('tr', {}, el('th', { colspan: '2' }, 'En todo el panel')),
     keyRow(['Ctrl', 'K'], 'Paleta de comandos (Tab cambia de categoría, @ busca repos)', ' + '),
     keyRow(['/'], 'Filtrar repos (Esc limpia)'),
     keyRow(['Ctrl', 'F'], 'Buscar en el log (con el foco en el log)', ' + '),
-    keyRow(['?'], 'Esta ayuda'),
-    el('tr', {}, el('th', { colspan: '2' }, 'Ir a… (pulsa g y después la letra)')),
-    ...commands().filter((c) => c.chord).map((c) => keyRow(['g', c.chord], c.label)));
+    keyRow(['?'], 'Esta ayuda'));
+  $('#keysChord').replaceChildren(...commands().filter((c) => c.chord).map((c) => keyRow(['g', c.chord], c.label)));
+
+  // Pestañas de la ayuda (Lista · Panel · Ir a…): mismo patrón ARIA que las de LAUNCH PAD; se recuerda la última
+  const KEYS_TABS = ['repo', 'global', 'chord'], KEYS_TAB_KEY = 'mfs.keysTab';
+  const showKeysTab = (tab, { focus = false } = {}) => {
+    if (!KEYS_TABS.includes(tab)) tab = 'repo';
+    for (const t of KEYS_TABS) {
+      const on = t === tab, btn = $(`#keysTab-${t}`);
+      btn.setAttribute('aria-selected', String(on));
+      btn.tabIndex = on ? 0 : -1;
+      $(`#keysPane-${t}`).hidden = !on;
+    }
+    if (focus) $(`#keysTab-${tab}`).focus();
+    localStorage.setItem(KEYS_TAB_KEY, tab);
+  };
+  const keysTabs = $('#keysHelp .keys-tabs');
+  keysTabs.addEventListener('click', (ev) => { const b = ev.target.closest('[role=tab]'); if (b) showKeysTab(b.dataset.tab); });
+  keysTabs.addEventListener('keydown', (ev) => {
+    const i = KEYS_TABS.indexOf(document.activeElement?.dataset?.tab);
+    if (i < 0) return;
+    const n = KEYS_TABS.length;
+    const next = { ArrowRight: (i + 1) % n, ArrowLeft: (i - 1 + n) % n, Home: 0, End: n - 1 }[ev.key];
+    if (next == null) return;
+    ev.preventDefault();
+    showKeysTab(KEYS_TABS[next], { focus: true });
+  });
+  showKeysTab(localStorage.getItem(KEYS_TAB_KEY));
   $('#keysHelpClose').onclick = () => $('#keysHelp').close();
   $('#keysHelp').addEventListener('click', (ev) => { if (ev.target === $('#keysHelp')) $('#keysHelp').close(); });
 }

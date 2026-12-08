@@ -1,0 +1,276 @@
+/* Estética "editorial" (temas Claro y Tinta): superficies planas y opacas, tinta de alto contraste (--text),
+   contenedores muy redondeados, botones y etiquetas en píldora con contorno, franja LAUNCH PAD negra.
+   Solo se aplica con <html data-style="editorial"> (js/theme-boot.js). Colores en tokens.css:
+   --text = tinta · --ed-on-ink = texto sobre la tinta · --ed-surface = superficie elevada · --ed-* el resto.
+   Se carga el último para ganar en cascada a las hojas del tema clásico. */
+
+/* ── Base ── */
+:root[data-style="editorial"] body {
+  font-family: var(--font-ui);
+  background: var(--bg);
+  background-attachment: scroll;
+  gap: 14px; padding: 14px;
+}
+:root[data-style="editorial"] .layout { gap: 14px; }
+
+/* Contenedores: paneles opacos, sin blur */
+:root[data-style="editorial"] .glass {
+  background: var(--glass-bg);
+  border-color: transparent;
+  border-radius: 28px;
+  box-shadow: var(--glass-shadow);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* ── Barra superior ── */
+:root[data-style="editorial"] .topbar { padding: 10px 14px; }
+:root[data-style="editorial"] h1 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
+:root[data-style="editorial"] .sep { background: var(--border); }
+
+/* ── Botones: píldoras con contorno de tinta; hover = relleno de tinta ── */
+:root[data-style="editorial"] button {
+  border: 1.5px solid var(--control-border); border-radius: var(--radius-pill);
+  background: var(--control-bg); box-shadow: none;
+  font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+}
+:root[data-style="editorial"] button:hover { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] button:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
+:root[data-style="editorial"] button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 20%, transparent); border-color: var(--text); }
+:root[data-style="editorial"] button:disabled:hover { background: var(--control-bg); color: var(--text); border-color: var(--control-border); }
+:root[data-style="editorial"] button.sm { border-radius: var(--radius-pill); font-size: 11px; padding: 3px 10px; }
+:root[data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+:root[data-style="editorial"] button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); box-shadow: none; }
+:root[data-style="editorial"] button.primary:disabled:hover { background: var(--accent); }
+:root[data-style="editorial"] button.danger { color: var(--err); border-color: var(--err); }
+:root[data-style="editorial"] button.danger:hover { background: var(--err); color: #fff; border-color: var(--err); }
+:root[data-style="editorial"] button.danger-solid { border-color: var(--err); }
+/* Solo icono: círculos */
+:root[data-style="editorial"] button.icon-only { border-radius: 50%; min-width: 30px; min-height: 30px; padding: 4px; }
+:root[data-style="editorial"] :is(#refresh, #shutdownBtn, #sidebarToggle) { border-radius: 50%; width: 34px; height: 34px; padding: 0; justify-content: center; }
+:root[data-style="editorial"] #refresh { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] #refresh:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); }
+:root[data-style="editorial"] #sidebarToggle[aria-expanded="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] #compactToggle, :root[data-style="editorial"] #toggleGroups { border-radius: 50%; width: 32px; padding: 0; justify-content: center; }
+:root[data-style="editorial"] #compactToggle[aria-pressed="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] button.icon-only.has-own { color: var(--accent); }
+:root[data-style="editorial"] button.icon-only.has-own:hover { color: var(--ed-on-ink); }
+
+/* Menú Herramientas: píldora con contorno, tarjeta flotante */
+:root[data-style="editorial"] #toolsMenu > summary {
+  height: 34px; border: 1.5px solid var(--text); background: var(--ed-surface); color: var(--text); box-shadow: none; letter-spacing: .22em;
+}
+:root[data-style="editorial"] :is(#toolsMenu > summary:hover, #toolsMenu > summary:focus-visible, #toolsMenu[open] > summary) { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; }
+:root[data-style="editorial"] .menu-list { background: var(--ed-surface); border-radius: 24px; box-shadow: var(--ed-pop-shadow); }
+:root[data-style="editorial"] .menu-list button:hover, :root[data-style="editorial"] .menu-list button:focus-visible { background: var(--text); color: var(--ed-on-ink); box-shadow: none; }
+:root[data-style="editorial"] .tools-card-head { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; letter-spacing: .22em; }
+:root[data-style="editorial"] .tools-card .btn-grid > button { border: 1.5px solid var(--text); border-radius: var(--radius-pill); background: var(--ed-surface); box-shadow: none; }
+:root[data-style="editorial"] :is(.tools-card .btn-grid > button:hover, .tools-card .btn-grid > button:focus-visible) { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; }
+:root[data-style="editorial"] .matrix-status { background: var(--ed-console); color: rgba(255, 255, 255, .8); }
+
+/* Toast, resumen de lote y vacíos */
+:root[data-style="editorial"] .toast { background: var(--text); color: var(--ed-on-ink); border: 0; border-radius: var(--radius-pill); padding: 10px 20px; box-shadow: var(--ed-pop-shadow); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="editorial"] .batch-bar { border-radius: var(--radius-pill); box-shadow: none; padding: 6px 8px 6px 16px; }
+:root[data-style="editorial"] .list > .empty-state { border-radius: 22px; box-shadow: none; }
+
+/* ── Campos: píldoras planas; foco = contorno de tinta ── */
+:root[data-style="editorial"] :is(input[type=text], input[type=password], select, textarea) {
+  background: var(--field-bg); border: 1.5px solid transparent; box-shadow: none;
+}
+:root[data-style="editorial"] :is(input[type=text], input[type=password], select) { border-radius: var(--radius-pill); padding-inline: 14px; }
+:root[data-style="editorial"] textarea { border-radius: 16px; }
+:root[data-style="editorial"] :is(input, select, textarea):focus-visible { border-color: var(--text); box-shadow: none; background: var(--ed-surface); }
+:root[data-style="editorial"] select option { background: var(--ed-surface); }
+
+/* ── Lista de repos ── */
+:root[data-style="editorial"] .list-filter { padding: 14px 14px 0; }
+:root[data-style="editorial"] .list { padding: 14px; }
+:root[data-style="editorial"] .sum-chip { border: 1px solid var(--border); text-transform: none; letter-spacing: 0; font-weight: 500; background: transparent; }
+:root[data-style="editorial"] .sum-chip:hover { background: transparent; color: inherit; border-color: currentColor; }
+:root[data-style="editorial"] .sum-chip.active { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+
+/* Tarjetas: bloque plano muy redondeado. El borde se ve siempre en el color de acento;
+   al pasar el ratón, acento pleno con un halo difuso leve */
+:root[data-style="editorial"] .card {
+  background: var(--field-bg); border: 1.5px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 22px;
+  box-shadow: none; padding: 13px 14px 12px 20px;
+}
+:root[data-style="editorial"] .card:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+:root[data-style="editorial"] .card.selected {
+  border-color: var(--accent); background: var(--ed-surface);
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+:root[data-style="editorial"] .card:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); }
+/* Estado: línea fina */
+:root[data-style="editorial"] .card::before { left: 8px; top: 14px; bottom: 14px; width: 3px; border-radius: 3px; }
+:root[data-style="editorial"] .card.status-running::before { box-shadow: none; }
+:root[data-style="editorial"] .card .name { font-weight: 650; letter-spacing: -.01em; }
+:root[data-style="editorial"] .card .actions button.sm { background: transparent; }
+:root[data-style="editorial"] .card .actions button.sm:hover { background: var(--text); }
+:root[data-style="editorial"] .compact-list .card { border-radius: var(--radius-pill); padding-left: 20px; }
+
+/* Ilustración del final de la lista (abre los atajos): decoración pulsable, NO un botón en píldora.
+   Sin borde ni fondo en ningún estado; al pasar el ratón cambia el color de la figura (acento + brillo leve),
+   como la franja LAUNCH PAD. Antes el relleno de hover era del mismo color que la figura y la ocultaba */
+:root[data-style="editorial"] :is(.list-art-btn, .list-art-btn:hover, .list-art-btn:active:not(:disabled), .list-art-btn:focus-visible) {
+  border: 0; border-radius: 12px; background: none; box-shadow: none; padding: 4px;
+  text-transform: none; letter-spacing: normal; color: inherit;
+}
+:root[data-style="editorial"] .list-art-btn:active:not(:disabled) { transform: scale(.96); }
+:root[data-style="editorial"] .list-art-btn:focus-visible { outline: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent); outline-offset: 4px; }
+:root[data-style="editorial"] .list-art { color: var(--engrave-fill); filter: none; }
+:root[data-style="editorial"] :is(.list-art-btn:hover, .list-art-btn:focus-visible) .list-art {
+  color: var(--accent);
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--accent) 45%, transparent));
+}
+
+/* Etiquetas: píldoras con contorno fino */
+:root[data-style="editorial"] .badge { background: transparent; border-color: var(--ed-line); color: var(--text); box-shadow: none; font-size: 10.5px; letter-spacing: .03em; }
+:root[data-style="editorial"] .badge.branch-badge { background: var(--text); border-color: var(--text); color: var(--ed-on-ink); }
+:root[data-style="editorial"] .badge.warn { border-color: var(--warn); color: var(--warn); background: transparent; }
+:root[data-style="editorial"] :is(.status, .health) { background: var(--ed-surface); box-shadow: none; }
+:root[data-style="editorial"] :is(.status.running, .status.ok, .status.error, .status.stopping, .status.compiling, .status.ready, .status.failed) { background: color-mix(in srgb, currentColor 12%, var(--ed-surface)); }
+:root[data-style="editorial"] :is(.status.running .dot, .health.up .health-dot, .health.down .health-dot) { box-shadow: none; }
+
+/* Grupos: píldora con contorno de tinta; franja fija opaca. Al pasar el ratón el fondo y el texto NO cambian
+   (el nombre debe seguir leyéndose): solo el borde toma el acento con un halo difuso leve */
+:root[data-style="editorial"] .group > summary { top: -14px; margin: -14px -14px 0; padding: 14px 14px 8px; }
+:root[data-style="editorial"] .group > summary::after { background: var(--glass-bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-style="editorial"] .group-bar {
+  background: var(--ed-surface); border: 1.5px solid var(--text); box-shadow: none; padding: 5px 6px 5px 16px;
+  transition: border-color .15s, box-shadow .15s;
+}
+:root[data-style="editorial"] .group > summary:hover .group-bar {
+  border-color: var(--accent);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--accent) 40%, transparent);
+}
+:root[data-style="editorial"] .group-bar::before { border-left-color: var(--text); }
+:root[data-style="editorial"] .group .group-name { font-weight: 650; letter-spacing: .2em; }
+
+/* Divisor */
+:root[data-style="editorial"] .splitter::before { background: var(--border); }
+:root[data-style="editorial"] :is(.splitter:hover, .splitter:focus-visible, .splitter.dragging)::after { background: var(--accent); box-shadow: none; }
+
+/* ── Log: consola oscura, como un bloque negro muy redondeado ── */
+:root[data-style="editorial"] .logpane .head strong { font-weight: 650; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; }
+:root[data-style="editorial"] .log-wrap { --log-bg: var(--ed-console); margin: 0 12px 12px; border-radius: 22px; box-shadow: none; }
+
+/* ── Diálogos ── */
+:root[data-style="editorial"] dialog {
+  background: var(--ed-surface); border: 0; border-radius: 28px;
+  box-shadow: var(--ed-pop-shadow);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-theme="dark"][data-style="editorial"] dialog { border: 1px solid var(--border); }
+:root[data-style="editorial"] dialog::backdrop { background: var(--ed-scrim); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+:root[data-style="editorial"] dialog.neon-card { border: 1.5px solid var(--text); box-shadow: var(--ed-pop-shadow); background-color: var(--ed-surface); }
+:root[data-style="editorial"] dialog.neon-card::backdrop { background: var(--ed-scrim); }
+:root[data-style="editorial"] :is(.neon-card .neon-title, .neon-card #askTitle) { color: var(--text); -webkit-text-stroke: 0; text-shadow: none; font-style: normal; letter-spacing: .06em; }
+:root[data-style="editorial"] .gh-chip > button:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+:root[data-style="editorial"] .gh-chip > .x { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: 0; }
+
+/* Avisos de inactividad / descanso */
+:root[data-style="editorial"] .idle-overlay { background: var(--ed-scrim); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+:root[data-style="editorial"] :is(.idle-card, .break-card) {
+  background-color: var(--ed-surface); border: 1.5px solid var(--text); border-radius: 28px;
+  box-shadow: var(--ed-pop-shadow);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* ── Panel LAUNCH PAD ── */
+/* Franja: píldora negra con el texto en blanco (en los dos modos) */
+:root[data-style="editorial"] .sidebar-rail,
+:root[data-style="editorial"] .sidebar-rail:hover,
+:root[data-style="editorial"] .sidebar-rail:active:not(:disabled) {
+  width: 64px; margin: 12px 0 12px 12px; padding: 22px 0 20px;
+  background: #0d0d0f; color: #fff; border: 0; border-radius: var(--radius-pill); box-shadow: none;
+  text-transform: none; letter-spacing: normal;
+}
+/* En Tinta, negro puro con un filo para separarse del panel carbón */
+:root[data-theme="dark"][data-style="editorial"] :is(.sidebar-rail, .sidebar-rail:hover, .sidebar-rail:active:not(:disabled)) {
+  background: #000; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12);
+}
+:root[data-style="editorial"] .sidebar-rail:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--ed-rail-hover) 45%, transparent); }
+:root[data-style="editorial"] .sidebar-rail .rail-title { color: #fff; text-shadow: none; -webkit-text-stroke: 0; font-weight: 700; letter-spacing: .28em; transition: color .25s, text-shadow .25s; }
+:root[data-style="editorial"] .sidebar-rail .rail-barcode { filter: none; }
+:root[data-style="editorial"] .sidebar-rail .rail-barcode::before { background: #fff; }
+:root[data-style="editorial"] .sidebar-rail .rail-barcode > svg { color: #fff; }
+:root[data-style="editorial"] .sidebar-rail .rail-digits { color: rgba(255, 255, 255, .6); }
+/* Hover / foco: texto y barras en el color de acento elegido, con un brillo leve del mismo color */
+:root[data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-title {
+  color: var(--ed-rail-hover); -webkit-text-stroke: 0;
+  text-shadow: 0 0 8px color-mix(in srgb, var(--ed-rail-hover) 55%, transparent);
+}
+:root[data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-barcode { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--ed-rail-hover) 50%, transparent)); }
+:root[data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-barcode::before { background: var(--ed-rail-hover); }
+:root[data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-barcode > svg { color: var(--ed-rail-hover); }
+:root[data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-digits { color: var(--ed-rail-hover); text-shadow: none; }
+:root[data-style="editorial"] .sidebar-rail.has-update::after { top: 14px; right: 50%; transform: translateX(50%); background: var(--ed-rail-hover); box-shadow: none; }
+
+/* Secciones: bloques planos; título en píldora con contorno */
+:root[data-style="editorial"] .sidebar-body { padding: 10px 16px 14px; }
+:root[data-style="editorial"] .hsec { background: var(--field-bg); border-radius: 22px; box-shadow: none; padding: 22px 14px 14px; }
+:root[data-style="editorial"] .hsec-head {
+  background: var(--ed-surface); border: 1.5px solid var(--text); color: var(--text); box-shadow: none;
+  font-size: 10px; letter-spacing: .22em;
+}
+:root[data-style="editorial"] .hsec-head:hover,
+:root[data-style="editorial"] .hsec-head:focus-visible { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] .hsec-body button { background: var(--ed-surface); }
+/* Rejillas de botones estrechas: mayúsculas compactas para que quepan en una línea */
+:root[data-style="editorial"] .btn-grid > button { min-width: 0; padding-inline: 6px; font-size: 11px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+:root[data-style="editorial"] .hsec-body button:hover { background: var(--text); }
+:root[data-style="editorial"] .hsec-body button.primary { background: var(--accent); }
+:root[data-style="editorial"] .hsec-body :is(input[type=text], input[type=password], select) { background: var(--ed-surface); }
+
+/* Jornada: línea fina y relleno de tinta */
+:root[data-style="editorial"] .workday-art { filter: none; color: color-mix(in srgb, var(--text) calc(var(--on) * 100%), var(--engrave-fill)); }
+:root[data-style="editorial"] .workday:hover .workday-art { color: var(--accent); filter: none; }
+:root[data-style="editorial"] .workday-bar { height: 3px; background: var(--border); }
+:root[data-style="editorial"] .workday-fill { background: var(--text); box-shadow: none; }
+
+/* ── Tarjeta de información / Preferencias ── */
+:root[data-style="editorial"] .mfs-info {
+  background-color: var(--ed-surface); border: 0; border-radius: 28px;
+  box-shadow: var(--ed-pop-shadow);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-theme="dark"][data-style="editorial"] .mfs-info { border: 1px solid var(--border); }
+:root[data-style="editorial"] .mfs-info::backdrop { background: var(--ed-scrim); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+:root[data-style="editorial"] .mfs-info-title { color: var(--text); text-shadow: none; font-family: var(--font-ui); font-weight: 700; letter-spacing: .18em; }
+:root[data-style="editorial"] .mfs-info-version { color: var(--ed-on-ink); background: var(--text); }
+:root[data-style="editorial"] .mfs-info-clock { background: var(--field-bg); border-radius: 22px; }
+:root[data-style="editorial"] .mfs-info-time { color: var(--text); text-shadow: none; font-family: var(--font-ui); font-weight: 300; font-size: 38px; letter-spacing: -.02em; }
+:root[data-style="editorial"] .mfs-info-section { border-left: 0; padding-left: 0; color: var(--text); letter-spacing: .22em; }
+:root[data-style="editorial"] .mfs-info-section::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+:root[data-style="editorial"] .mfs-info-cmds li { background: var(--field-bg); border-radius: 18px; }
+:root[data-style="editorial"] .mfs-info-update { color: var(--ed-on-ink); background: var(--text); box-shadow: none; }
+/* Pestañas (LAUNCH PAD y atajos de teclado): la activa con relleno de tinta */
+:root[data-style="editorial"] .mfs-info-tabs { background: var(--field-bg); }
+:root[data-style="editorial"] .mfs-info-tabs [role=tab] { border: 0; background: transparent; color: var(--muted); }
+:root[data-style="editorial"] .mfs-info-tabs [role=tab]:hover { background: transparent; color: var(--text); }
+:root[data-style="editorial"] .mfs-info-tabs [role=tab][aria-selected=true] { background: var(--text); color: var(--ed-on-ink); box-shadow: none; text-shadow: none; }
+:root[data-style="editorial"] :is(.theme-picker, .accent-picker) { background: var(--field-bg); border-radius: var(--radius-pill); }
+:root[data-style="editorial"] .theme-picker .theme-opt { border-color: transparent; background: transparent; }
+:root[data-style="editorial"] .theme-picker .theme-opt:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+:root[data-style="editorial"] .theme-picker .theme-opt[aria-checked="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] .accent-swatch, :root[data-style="editorial"] .accent-swatch:hover { border: 0; background: transparent; }
+:root[data-style="editorial"] .sw-dot { box-shadow: 0 0 0 1px var(--ed-line); }
+:root[data-style="editorial"] .accent-swatch:hover .sw-dot { box-shadow: 0 0 0 2px var(--ed-line); }
+:root[data-style="editorial"] .accent-swatch[aria-checked="true"] .sw-dot { border-color: var(--ed-surface); box-shadow: 0 0 0 2px var(--text); }
+:root[data-style="editorial"] :is(.idle-pref select, .work-pref input, .work-pref select) { border-radius: var(--radius-pill); }
+
+/* Atajos de teclado: teclas planas */
+:root[data-style="editorial"] kbd { box-shadow: none; border-color: var(--ed-line); background: var(--field-bg); border-radius: 8px; }
+
+/* ── Scrollbars ── */
+:root[data-style="editorial"] * { scrollbar-color: var(--ed-scroll) transparent; }
+:root[data-style="editorial"] ::-webkit-scrollbar-thumb { background: var(--ed-scroll); background-clip: padding-box; }
+
+@media (max-width: 900px) {
+  :root[data-style="editorial"] .sidebar-rail,
+  :root[data-style="editorial"] .sidebar-rail:hover { width: auto; height: 50px; margin: 12px 12px 0; padding: 0 18px; }
+  :root[data-style="editorial"] .sidebar-rail .rail-title { text-shadow: none; }
+}
