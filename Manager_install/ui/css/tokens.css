@@ -108,11 +108,12 @@
   --muted: #646a78; /* >= 4.5:1 sobre --field-bg */
   --border: rgba(0, 0, 0, .10);
 
-  /* Acento por defecto (violeta) en claro: negro, como la tinta. Los demás acentos se conservan abajo */
-  --accent: #0d0d0f;
-  --accent-strong: #2a2d35;
+  /* Acento por defecto (violeta) en claro: más oscuro que el del oscuro para leerse sobre fondos claros.
+     La tinta (contornos, rellenos de hover) es --text; el acento colorea Run, bordes de tarjeta, hovers… */
+  --accent: #6b5bd6;
+  --accent-strong: #5a49c8;
   --accent-text: #fff;
-  --accent-soft: rgba(0, 0, 0, .08);
+  --accent-soft: rgba(107, 91, 214, .12);
 
   /* Más oscuros que los del oscuro: >= 4.5:1 (WCAG AA) sobre las tarjetas claras en textos pequeños */
   --ok: #15735c;
@@ -134,7 +135,6 @@
   --ed-console: #0d0d0f;
   --ed-scroll: rgba(0, 0, 0, .18);
 }
-:root[data-theme="light"]:not([data-accent]) { --ed-rail-hover: #fff; }
 
 /* Tinta: oscuro editorial (modo "ink"). Marco negro, paneles carbón, tinta blanca */
 :root[data-theme="dark"][data-style="editorial"] {
@@ -162,10 +162,7 @@
   --ed-pop-shadow: 0 20px 60px rgba(0, 0, 0, .55);
   --ed-console: #0a0a0c;
   --ed-scroll: rgba(255, 255, 255, .18);
-}
-/* Acento por defecto en Tinta: tinta blanca (los acentos elegidos mantienen sus valores del oscuro) */
-:root[data-theme="dark"][data-style="editorial"]:not([data-accent]) {
-  --accent: #f2f2f4; --accent-strong: #ffffff; --accent-text: #0d0d0f; --accent-soft: rgba(255, 255, 255, .10);
+  /* El acento (violeta por defecto, o el elegido) se hereda del oscuro */
 }
 
 /* ── Colores de acento ──

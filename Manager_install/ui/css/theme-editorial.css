@@ -36,7 +36,7 @@
 :root[data-style="editorial"] button:hover { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
 :root[data-style="editorial"] button:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
 :root[data-style="editorial"] button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 20%, transparent); border-color: var(--text); }
-:root[data-style="editorial"] button:disabled:hover { background: var(--control-bg); color: var(--text); border-color: var(--control-border); }
+:root[data-style="editorial"] button:disabled:hover { background: var(--control-bg); color: var(--text); border-color: var(--control-border); box-shadow: none; }
 :root[data-style="editorial"] button.sm { border-radius: var(--radius-pill); font-size: 11px; padding: 3px 10px; }
 :root[data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 :root[data-style="editorial"] button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); box-shadow: none; }
@@ -53,7 +53,6 @@
 :root[data-style="editorial"] #compactToggle, :root[data-style="editorial"] #toggleGroups { border-radius: 50%; width: 32px; padding: 0; justify-content: center; }
 :root[data-style="editorial"] #compactToggle[aria-pressed="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
 :root[data-style="editorial"] button.icon-only.has-own { color: var(--accent); }
-:root[data-style="editorial"] button.icon-only.has-own:hover { color: var(--ed-on-ink); }
 
 /* Menú Herramientas: píldora con contorno, tarjeta flotante */
 :root[data-style="editorial"] #toolsMenu > summary {
@@ -108,7 +107,19 @@
 :root[data-style="editorial"] .card.status-running::before { box-shadow: none; }
 :root[data-style="editorial"] .card .name { font-weight: 650; letter-spacing: -.01em; }
 :root[data-style="editorial"] .card .actions button.sm { background: transparent; }
-:root[data-style="editorial"] .card .actions button.sm:hover { background: var(--text); }
+/* Botones de la tarjeta (acciones y ⚙ / VS Code / carpeta / terminal): al pasar el ratón, contorno de acento
+   con halo leve, sin relleno (como el borde de la tarjeta). Detener, en rojo. Los desactivados no reaccionan:
+   antes el relleno de tinta igualaba fondo y texto y el texto desaparecía */
+:root[data-style="editorial"] .card button:hover:not(:disabled) {
+  background: transparent; color: var(--accent); border-color: var(--accent);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+:root[data-style="editorial"] .card button.danger:hover:not(:disabled) {
+  background: transparent; color: var(--err); border-color: var(--err);
+  box-shadow: 0 0 8px color-mix(in srgb, var(--err) 35%, transparent);
+}
+:root[data-style="editorial"] .card button:disabled:hover { background: transparent; color: var(--text); border-color: var(--control-border); box-shadow: none; }
+:root[data-style="editorial"] .card button.danger:disabled:hover { color: var(--err); border-color: var(--err); }
 :root[data-style="editorial"] .compact-list .card { border-radius: var(--radius-pill); padding-left: 20px; }
 
 /* Ilustración del final de la lista (abre los atajos): decoración pulsable, NO un botón en píldora.
