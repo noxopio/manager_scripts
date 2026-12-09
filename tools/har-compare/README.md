@@ -1,6 +1,8 @@
 # Comparador HAR — estructura de respuestas JSON
 
-Requiere **Node.js >= 16**; sin paquetes npm externos. Compara dos HAR de Chrome/Edge exportados *with content*, dos JSON o carpetas homogéneas. No compara valores de negocio, solo las rutas de los campos, tipos y códigos de estado HTTP.
+Requiere **Node.js >= 16**; sin paquetes npm externos. Compara dos HAR de Chrome/Edge exportados *with content*, dos JSON o carpetas homogéneas.
+
+**Nunca compara valores**: los datos de cada ambiente pueden ser distintos (`name` puede ser cualquier nombre). Compara rutas de campos, tipos, **subtipos** (entero/decimal; fecha, UUID, email, URL o número dentro de un `string`), presencia, nulabilidad, el cuerpo de la **petición**, los parámetros de query, el `Content-Type` y el status HTTP. Los subtipos se infieren al leer cada valor, pero el valor no se guarda ni se escribe en el reporte.
 
 ## Uso
 
@@ -14,6 +16,8 @@ node cli.js dev.har pp.har --out reporte.md
 node cli.js dev/ pp/ --names dev,pp --out reporte.md
 node cli.js dev.har pp.har --ignore ignore.example.json --out reporte.md
 node cli.js dev.har pp.har --renames renames.example.json --out reporte.md
+node cli.js dev.har pp.har --strip-prefix /dev-api,/api --out reporte.md   # la ruta base cambia entre ambientes
+node cli.js dev.har pp.har --strict --out reporte.md                      # los puntos "revisar" cuentan como cambio
 node tests/test.js
 ```
 
@@ -23,7 +27,19 @@ node tests/test.js
 - `+` **agregado**: ruta encontrada solo en B.
 - `~` **tipo cambiado**: misma ruta con tipos distintos.
 - `⇄` **renombrado**: emparejamiento entre ruta eliminada y ruta agregada. Se señala si es **confirmado por configuración** o **sugerido por heurística**.
+  Si además cambió el tipo (`userId: number` → `user_id: string`) se indica como **renombrado + tipo**.
 - `?` **ambigüedad**: candidatos alternativos. En caso de empate no se confirma el cambio: los campos siguen como agregado y eliminado.
+- `req` **petición**: las mismas marcas aplicadas al cuerpo enviado (`postData` JSON o nombres de un formulario).
+- **query**: mismo método y ruta con parámetros distintos (`?page&size` → `?page&limit`); se emparejan en vez de salir como "solo en A" / "solo en B".
+- **Content-Type**: el tipo de contenido de la respuesta cambió.
+- `△` **revisar**: diferencias que dependen de los datos de la muestra, por eso no cuentan como cambio salvo con `--strict`:
+  - `número`: solo enteros en un lado, con decimales en el otro;
+  - `subtipo`: `string(date-time)` → `string(texto)`, etc. (solo si cada lado tiene un único subtipo);
+  - `presencia`: el campo está siempre en un lado y solo a veces en el otro (requiere al menos 2 objetos por lado);
+  - `nulabilidad`: en un lado también llega `null`.
+- **No verificado** (sección del reporte): lo que estas capturas no permiten afirmar, como una sola muestra, respuestas sin cuerpo, solo errores o contenedores vacíos. Un "sin cambios" en esos endpoints es parcial: captura más muestras para confirmarlo.
+
+Código de salida: `0` sin cambios, `1` hay cambios (incluye petición, query y Content-Type; los `△` solo con `--strict`), `2` error de lectura.
 
 La puntuación de confianza (0–100) **no es una probabilidad calibrada**. Se basa en alias conocidos, distancia entre nombres, igualdad de tipos y similitud de campos hijos; nunca se infieren renombres a partir de valores reales. Un campo `createdAt` no se supone equivalente a `updatedAt`.
 
@@ -41,7 +57,7 @@ El archivo `renames.example.json` trae un ejemplo; **no debes mantenerlo para ca
 
 ## Cómo empareja
 
-Las respuestas se agrupan por `MÉTODO + path + nombres de query params`, omitiendo dominio y normalizando IDs evidentes. Una URL de endpoint distinta no se empareja con otra automáticamente. Para múltiples capturas de una ruta se fusionan las estructuras de las respuestas exitosas 2xx. Si solo hay errores se usa su esquema; si una captura solo contiene errores y la otra éxito, se omite la comparación de campos para evitar falsos positivos.
+Las respuestas se agrupan por `MÉTODO + path + nombres de query params`, omitiendo dominio y normalizando IDs evidentes. Si solo cambian los parámetros de query y hay un único candidato por lado, se emparejan y se reporta la diferencia de query. Una ruta distinta no se empareja salvo con `--strip-prefix`. Para múltiples capturas de una ruta se fusionan las estructuras de las respuestas exitosas 2xx. Si solo hay errores se usa su esquema; si una captura solo contiene errores y la otra éxito, se omite la comparación de campos para evitar falsos positivos.
 
 Los arrays se representan con `[]` y los objetos anidados con sus rutas JSON (`$.data.items[].name`). Cuando el contenedor es `null` o array vacío, puede ser imposible comparar campos internos; se indica como aviso, no como eliminación.
 
@@ -49,4 +65,4 @@ Los arrays se representan con `[]` y los objetos anidados con sus rutas JSON (`$
 
 Los HAR originales pueden contener **cookies, cabeceras Authorization, tokens y datos sensibles**. No publiques HAR sin anonimizar y usa este programa localmente. El reporte incluye rutas de endpoints, nombres de campos y estados HTTP, pero no escribe cuerpos, tokens ni cookies. El algoritmo sí lee los cuerpos JSON en memoria para extraer su estructura.
 
-Los renombres muy distintos que no comparten estructura pueden no reconocerse; preferimos no inventar correspondencias. El comparador no valida compatibilidad de negocio ni analiza esquemas de `request.postData`; compara principalmente **respuestas JSON**.
+Los renombres muy distintos que no comparten estructura pueden no reconocerse (`cd` → `code`, `status` → `state`); aparecen como eliminado + agregado, nunca se pierden. El comparador no valida compatibilidad de negocio. No detecta, por diseño, cambios de valor (`version: "v1"` → `"v2"`, un enum `USER` → `ADMIN`) ni claves concretas de diccionarios por id (`{*}`).
