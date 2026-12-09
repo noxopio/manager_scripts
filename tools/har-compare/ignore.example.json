@@ -1,7 +1,0 @@
-[
-  "*.timestamp",
-  "*.updatedAt",
-  "*.createdAt",
-  "$.meta.requestId",
-  "$.debug.*"
-]
