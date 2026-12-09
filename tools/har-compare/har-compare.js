@@ -167,6 +167,21 @@ function levenshtein(a, b) {
 const normName = (s) => s.toLowerCase().replace(/[_\-\s]/g, '');
 const similarNames = (a, b) => normName(a) === normName(b) || (Math.min(a.length, b.length) > 3 && levenshtein(a.toLowerCase(), b.toLowerCase()) <= 2);
 
+// Alias habituales de APIs: son SUGERENCIAS, no renombres confirmados.
+// Se aplican solo entre campos hermanos, con tipos compatibles y emparejamiento no ambiguo.
+const FIELD_ALIASES = [
+  ['id', 'accountId'],
+  ['firstName', 'givenName'],
+  ['lastName', 'familyName'],
+  ['email', 'emailAddress'],
+  ['role', 'accessLevel'],
+  ['active', 'enabled'],
+];
+const knownAlias = (a, b) => FIELD_ALIASES.some(([left, right]) =>
+  (normName(a) === normName(left) && normName(b) === normName(right)) ||
+  (normName(a) === normName(right) && normName(b) === normName(left))
+);
+
 // Quita los hijos cuyo ancestro ya está en la lista; el ancestro lleva la cuenta de campos que contiene
 function collapse(paths, shape) {
   const set = new Set(paths);
@@ -205,45 +220,65 @@ function compareShapes(shapeA, shapeB, renames = {}) {
   let removed = collapse(removedRaw, shapeA);
   let added = collapse(addedRaw, shapeB);
 
-  // Renombres confirmados por mapeo explícito o inferidos conservadoramente.
-  // No podemos demostrar un renombre usando solo dos estructuras JSON.
-  const renamed = [];
-  const used = new Set();
+  // Confirmación explícita + propuestas conservadoras por similitud, nombre, tipo y estructura.
+  // El porcentaje es una puntuación heurística, NO una probabilidad estadística.
+  const renamed = [], suggestions = [];
+  const usedA = new Set(), usedB = new Set();
   for (const r of removed) {
-    const ra = shapeA.get(r.path);
+    if (!Object.prototype.hasOwnProperty.call(renames, r.path)) continue;
     const target = renames[r.path];
-    let match;
-    let detection;
-    if (target) {
-      match = added.find((x) => x.path === target && !used.has(x.path));
-      if (match && shapeB.get(match.path).parent === ra.parent) detection = 'confirmado por configuración';
-      else match = null;
-    } else {
-      const candidates = added.filter((x) => {
-        const rb = shapeB.get(x.path);
-        return !used.has(x.path) && rb.parent === ra.parent &&
-          nonNull(rb.types).join('|') === nonNull(ra.types).join('|') &&
-          similarNames(ra.key, rb.key);
-      });
-      if (candidates.length === 1 && removed.filter((other) => {
-        const ro = shapeA.get(other.path);
-        return ro.parent === ra.parent &&
-          nonNull(ro.types).join('|') === nonNull(shapeB.get(candidates[0].path).types).join('|') &&
-          similarNames(ro.key, shapeB.get(candidates[0].path).key);
-      }).length === 1) {
-        match = candidates[0];
-        detection = 'posible (similitud de nombre y tipo)';
-      }
-    }
-    if (match) {
-      renamed.push({ from: r.path, to: match.path, types: r.types, detection });
-      used.add(match.path);
-      r.renamed = true;
+    const match = added.find(x => x.path === target);
+    if (!match) continue;
+    if (usedB.has(match.path)) continue;
+    renamed.push({ from: r.path, to: match.path, types: r.types,
+      confidence: 100, detection: 'confirmado por configuración', confirmed: true });
+    usedA.add(r.path); usedB.add(match.path);
+  }
+
+  const candidates = [];
+  for (const r of removed.filter(x => !usedA.has(x.path))) {
+    const old = shapeA.get(r.path);
+    for (const x of added.filter(y => !usedB.has(y.path))) {
+      const next = shapeB.get(x.path);
+      if (old.parent !== next.parent) continue;
+      if (nonNull(old.types).join('|') !== nonNull(next.types).join('|')) continue;
+      if (!nonNull(old.types).length) continue;
+      // Comparar firmas de hijos inmediatos, sin leer ni conservar valores de respuesta.
+      const signature = (shape, root) => new Set([...shape.values()]
+        .filter(rec => rec.parent === root).map(rec => rec.key + ':' + nonNull(rec.types).join('|')));
+      const sa = signature(shapeA, r.path), sb = signature(shapeB, x.path);
+      const union = new Set([...sa, ...sb]);
+      const overlap = union.size ? [...sa].filter(v => sb.has(v)).length / union.size : 0;
+      const aName = normName(old.key), bName = normName(next.key);
+      const maxLen = Math.max(aName.length, bName.length, 1);
+      const nameScore = 1 - levenshtein(aName, bName) / maxLen;
+      const alias = knownAlias(old.key, next.key);
+      const structural = sa.size && sb.size && overlap >= 0.65;
+      let confidence = Math.round(Math.max(alias ? 94 : 0, nameScore * 100, structural ? 70 + 25 * overlap : 0));
+      // No suponer equivalencia entre dos nombres no relacionados por compartir tipo.
+      if (!alias && nameScore < 0.65 && !structural) continue;
+      if (confidence < 70) continue;
+      candidates.push({ from: r.path, to: x.path, types: r.types,
+        confidence, detection: alias ? 'alias conocido' : structural && nameScore < 0.65 ? 'estructura de hijos' : 'similitud de nombre',
+        confirmed: false });
     }
   }
-  added = added.filter((x) => !used.has(x.path));
-  removed = removed.filter((r) => !r.renamed);
-  return { removed, added, typeChanged, renamed, nullWarn, notes };
+  candidates.sort((a, b) => b.confidence - a.confidence || a.from.localeCompare(b.from) || a.to.localeCompare(b.to));
+  for (const c of candidates) {
+    if (usedA.has(c.from) || usedB.has(c.to)) continue;
+    const rivalsOld = candidates.filter(x => x.from === c.from && x.to !== c.to && !usedB.has(x.to));
+    const rivalsNew = candidates.filter(x => x.to === c.to && x.from !== c.from && !usedA.has(x.from));
+    const runnerUp = Math.max(0, ...rivalsOld.map(x => x.confidence), ...rivalsNew.map(x => x.confidence));
+    // Si hay dos interpretaciones plausibles, conservar como agregado/eliminado y avisar.
+    if (runnerUp >= c.confidence - 10) {
+      suggestions.push({ ...c, reason: 'ambiguo: existen varias correspondencias parecidas' });
+      continue;
+    }
+    renamed.push(c); usedA.add(c.from); usedB.add(c.to);
+  }
+  added = added.filter(x => !usedB.has(x.path));
+  removed = removed.filter(x => !usedA.has(x.path));
+  return { removed, added, typeChanged, renamed, suggestions, nullWarn, notes };
 }
 
 /**
@@ -264,7 +299,7 @@ function compareHars(harA, harB, opts = {}) {
     // basta con el aviso de status
     const mixed = a.fromErrors !== b.fromErrors && (a.samples && b.samples);
     const diff = mixed
-      ? { removed: [], added: [], typeChanged: [], renamed: [], nullWarn: [], notes: [], skipped: true }
+      ? { removed: [], added: [], typeChanged: [], renamed: [], suggestions: [], nullWarn: [], notes: [], skipped: true }
       : compareShapes(applyIgnore(a.shape, ignoreRes), applyIgnore(b.shape, ignoreRes), renames);
     const changes = diff.removed.length + diff.added.length + diff.typeChanged.length + diff.renamed.length + (statusDiff ? 1 : 0);
     results.push({ key, ...diff, statusDiff, changes, fromErrors: { a: a.fromErrors, b: b.fromErrors }, samples: { a: a.samples, b: b.samples } });

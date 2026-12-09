@@ -20,9 +20,9 @@ Leyenda: −quitado (está en dev, no en pp) · +añadido · ~tipo cambiado · �
 | Agregado | — | $.department | string |
 | Agregado | — | $.locale | string |
 | Agregado | — | $.updatedAt | string |
-| Renombrado | $.id | $.accountId | number; confirmado por configuración |
-| Renombrado | $.firstName | $.givenName | string; confirmado por configuración |
-| Renombrado | $.lastName | $.familyName | string; confirmado por configuración |
-| Renombrado | $.email | $.emailAddress | string; confirmado por configuración |
-| Renombrado | $.role | $.accessLevel | string; confirmado por configuración |
-| Renombrado | $.active | $.enabled | boolean; confirmado por configuración |
+| Renombrado | $.active | $.enabled | boolean; alias conocido; 94% (estimación) |
+| Renombrado | $.email | $.emailAddress | string; alias conocido; 94% (estimación) |
+| Renombrado | $.firstName | $.givenName | string; alias conocido; 94% (estimación) |
+| Renombrado | $.id | $.accountId | number; alias conocido; 94% (estimación) |
+| Renombrado | $.lastName | $.familyName | string; alias conocido; 94% (estimación) |
+| Renombrado | $.role | $.accessLevel | string; alias conocido; 94% (estimación) |

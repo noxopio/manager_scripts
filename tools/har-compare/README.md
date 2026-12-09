@@ -1,78 +1,52 @@
-# har-compare (prototipo)
+# Comparador HAR — estructura de respuestas JSON
 
-Compara la **estructura** de las respuestas JSON de dos HAR (por ejemplo dev y pp): campos quitados, añadidos, renombrados y tipos cambiados. **No compara valores.** Solo necesita Node 16 o superior, sin dependencias.
+Requiere **Node.js >= 16**; sin paquetes npm externos. Compara dos HAR de Chrome/Edge exportados *with content*, dos JSON o carpetas homogéneas. No compara valores de negocio, solo las rutas de los campos, tipos y códigos de estado HTTP.
 
-## 1. Capturar los HAR
-En cada ambiente:
-1. Abre DevTools (F12) → **Network**. Marca **Preserve log** y filtra por **Fetch/XHR**.
-2. Haz el mismo recorrido por el portal en los dos ambientes.
-3. Clic derecho en la lista → **Save all as HAR with content** (en Chrome nuevo: el icono de descarga, *Export HAR*).
-
-> Los HAR incluyen cookies y tokens. No los subas al repositorio ni los compartas. El script no lee ni guarda cabeceras.
-
-## 2. Comparar
-```bash
-node tools/har-compare/cli.js dev.har pp.har --names dev,pp --out reporte.md
-```
-**Captura por partes**: puedes guardar varios HAR por ambiente (uno por flujo: login, pedidos, reportes…) en una carpeta para cada uno. Los HAR de cada carpeta se unen y los endpoints se emparejan por URL, así que los nombres de archivo no tienen que coincidir. Si una sección cambia, vuelves a capturar solo ese HAR.
-```bash
-#   dev/login.har  dev/pedidos.har      pp/login.har  pp/pedidos.har
-node tools/har-compare/cli.js dev/ pp/ --names dev,pp --out reporte.md
-```
-
-| Opción | Qué hace |
-|---|---|
-| `--names dev,pp` | nombres de los ambientes en el informe |
-| `--ignore ignore.json` | rutas a ignorar, con `*` (ver `ignore.example.json`) |
-| `--out reporte.md` | detalle de cada cambio en Markdown |
-| `--all` | en consola, lista también los endpoints sin cambios |
-
-Código de salida: `0` sin cambios, `1` hay cambios, `2` error de lectura.
-
-## 3. Comparar JSON sueltos (sin HAR)
-Útil cuando solo son uno o dos endpoints, o cuando la respuesta viene de `curl` o Postman. Para obtener la respuesta desde el navegador: en **Network**, clic derecho en la petición → **Copy** → **Copy response**, y pégala en un archivo `.json`.
-```bash
-# una respuesta frente a otra
-node tools/har-compare/cli.js dev.json pp.json --names dev,pp
-# varias: una carpeta por ambiente; se emparejan los .json con el mismo nombre
-#   dev/users.json ↔ pp/users.json · dev/orders.json ↔ pp/orders.json
-node tools/har-compare/cli.js dev/ pp/ --names dev,pp --out reporte.md
-```
-El modo se elige solo según lo que le pases. No se puede mezclar un HAR con JSON, ni dentro de una carpeta. Un JSON copiado no lleva cookies ni tokens.
-
-## Cómo lee los resultados
-- **Endpoints**: se emparejan por `MÉTODO /ruta?nombres-de-params`. Los segmentos que parecen ids (números, UUID, hashes) pasan a `:id`, así que `/users/123` y `/users/999` son el mismo endpoint.
-- **Rutas**: `$.data.items[].name`. `[]` significa "cada elemento del array"; `{*}` es un objeto usado como diccionario por id (`{"101": {...}, "102": {...}}`).
-- **Clasificación de los cambios**:
-  - `−` quitado: está en el primero y no en el segundo;
-  - `+` añadido;
-  - `~` el tipo cambió;
-  - `⇄` posible renombre: mismo padre, mismo tipo y nombre parecido (`userId` → `user_id`).
-- **Avisos, que no cuentan como cambio**:
-  - un campo `null` en un lado: suele ser un dato y no la estructura;
-  - campos que no se pueden comparar porque en el otro ambiente su contenedor era `null` o un array vacío.
-- **Respuestas de error**: si un endpoint solo responde con error en uno de los ambientes, se informa del **status** y no se comparan sus campos.
-- **Varias respuestas del mismo endpoint**: se unen las formas de todas. La forma sale de las respuestas 2xx.
-
-
-```bash 
-node tools/har-compare/cli.js ../127.0.0.1.har ../127.0.021.har --names 127.0.0.1,127.0.0.21 --out reporte.md
-```
-## Reporte mejorado de cambios de campos
-
-El archivo Markdown muestra una tabla por endpoint con **Eliminado**, **Agregado**,
-**Renombrado** y **Cambio de tipo**, además de un resumen de cantidades.
-La comparación por defecto inspecciona los **cuerpos de las respuestas JSON** (no los request bodies).
-
-Los renombres no se pueden demostrar solo mirando dos JSON: se sugieren de forma conservadora
-cuando el nombre y tipo se parecen. Si los nombres son muy distintos, usa un mapa:
+## Uso
 
 ```bash
-node cli.js dev.har pp.har --names dev,pp --renames renames.example.json --out reporte.md
+node cli.js tests/prueba-original.har tests/prueba-modificado.har --names dev,pp --out reporte.md --all
+# exit code 1 significa que sí hay cambios; no es error del programa
 ```
 
-El archivo `renames.example.json` mapea rutas completas de la respuesta anterior a
-la nueva; un mapeo solo se aplica si ambas rutas aparecen como eliminada/agregada
-y pertenecen al mismo objeto padre. Así evitas falsos positivos.
-Las diferencias de rutas de endpoint se muestran como endpoints solo en uno de los HAR;
-no se emparejan automáticamente endpoints cuya URL cambió.
+```bash
+node cli.js dev.har pp.har --out reporte.md
+node cli.js dev/ pp/ --names dev,pp --out reporte.md
+node cli.js dev.har pp.har --ignore ignore.example.json --out reporte.md
+node cli.js dev.har pp.har --renames renames.example.json --out reporte.md
+node tests/test.js
+```
+
+## Reporte
+
+- `−` **eliminado**: ruta encontrada solo en A.
+- `+` **agregado**: ruta encontrada solo en B.
+- `~` **tipo cambiado**: misma ruta con tipos distintos.
+- `⇄` **renombrado**: emparejamiento entre ruta eliminada y ruta agregada. Se señala si es **confirmado por configuración** o **sugerido por heurística**.
+- `?` **ambigüedad**: candidatos alternativos. En caso de empate no se confirma el cambio: los campos siguen como agregado y eliminado.
+
+La puntuación de confianza (0–100) **no es una probabilidad calibrada**. Se basa en alias conocidos, distancia entre nombres, igualdad de tipos y similitud de campos hijos; nunca se infieren renombres a partir de valores reales. Un campo `createdAt` no se supone equivalente a `updatedAt`.
+
+## Configuración opcional
+
+`--renames renames.json` utiliza el formato sencillo heredado para todos los endpoints coincidentes:
+
+```json
+{"$.firstName":"$.givenName","$.id":"$.accountId"}
+```
+
+El archivo `renames.example.json` trae un ejemplo; **no debes mantenerlo para cada servicio**. Solo úsalo para confirmar equivalencias conocidas. La comparación automática funciona sin él. Las asignaciones explícitas solo se aplican cuando existen ambas rutas. La herramienta no verifica semántica del contrato API.
+
+`--ignore ignore.json` acepta un array de patrones glob sobre rutas JSON; el ejemplo incluye campos de auditoría.
+
+## Cómo empareja
+
+Las respuestas se agrupan por `MÉTODO + path + nombres de query params`, omitiendo dominio y normalizando IDs evidentes. Una URL de endpoint distinta no se empareja con otra automáticamente. Para múltiples capturas de una ruta se fusionan las estructuras de las respuestas exitosas 2xx. Si solo hay errores se usa su esquema; si una captura solo contiene errores y la otra éxito, se omite la comparación de campos para evitar falsos positivos.
+
+Los arrays se representan con `[]` y los objetos anidados con sus rutas JSON (`$.data.items[].name`). Cuando el contenedor es `null` o array vacío, puede ser imposible comparar campos internos; se indica como aviso, no como eliminación.
+
+## Seguridad y limitaciones
+
+Los HAR originales pueden contener **cookies, cabeceras Authorization, tokens y datos sensibles**. No publiques HAR sin anonimizar y usa este programa localmente. El reporte incluye rutas de endpoints, nombres de campos y estados HTTP, pero no escribe cuerpos, tokens ni cookies. El algoritmo sí lee los cuerpos JSON en memoria para extraer su estructura.
+
+Los renombres muy distintos que no comparten estructura pueden no reconocerse; preferimos no inventar correspondencias. El comparador no valida compatibilidad de negocio ni analiza esquemas de `request.postData`; compara principalmente **respuestas JSON**.

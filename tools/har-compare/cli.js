@@ -60,7 +60,7 @@ const USAGE = `Compara la ESTRUCTURA (campos y tipos, no valores) de respuestas 
 
   --names dev,pp        nombres de los ambientes en el informe (por defecto, los de los archivos)
   --ignore ignore.json  rutas a ignorar: ["$.meta.timestamp", "*.updatedAt", "$.debug.*"]
-  --renames renames.json mapeo de renombres confirmados por ruta JSON
+  --renames renames.json mapeo OPCIONAL de renombres confirmados por ruta JSON
   --out reporte.md      escribe el detalle en Markdown
   --all                 en consola, lista también los endpoints sin cambios`;
 
@@ -87,11 +87,12 @@ function details(r, A, B) {
   const rows = [
     ...r.removed.map((x) => [C.red('−'), x.path, x.types + kids(x)]),
     ...r.typeChanged.map((x) => [C.yellow('~'), x.path, `${x.a} → ${x.b}`]),
-    ...r.renamed.map((x) => [C.yellow('⇄'), `${x.from} → ${x.to}`, `${x.types} · ${x.detection}`]),
+    ...r.renamed.map((x) => [C.yellow('⇄'), `${x.from} → ${x.to}`, `${x.types} · ${x.detection} · confianza heurística ${x.confidence}%`]),
     ...r.added.map((x) => [C.green('+'), x.path, x.types + kids(x)]),
   ];
   const w = Math.max(0, ...rows.map((x) => x[1].length));
   const out = rows.map(([s, p, t]) => `    ${s} ${p.padEnd(w)}  ${C.dim(t)}`);
+  for (const x of r.suggestions || []) out.push(C.yellow(`    ? ${x.from} → ${x.to} (${x.confidence}%; ${x.reason}; no confirmado)`));
   if (r.skipped) out.push(C.dim(`    campos sin comparar: ${r.fromErrors.a ? A : B} solo tiene respuestas de error`));
   return out;
 }
@@ -138,13 +139,17 @@ function markdown(report, A, B) {
     const changesTable = [
       ...r.removed.map((x) => ['Eliminado', x.path, '—', x.types]),
       ...r.added.map((x) => ['Agregado', '—', x.path, x.types]),
-      ...r.renamed.map((x) => ['Renombrado', x.from, x.to, `${x.types}; ${x.detection}`]),
+      ...r.renamed.map((x) => ['Renombrado', x.from, x.to, `${x.types}; ${x.detection}; ${x.confidence}% (estimación)`]),
       ...r.typeChanged.map((x) => ['Cambio de tipo', x.path, x.path, `${x.a} → ${x.b}`]),
     ];
     if (changesTable.length) {
       L.push('', `| Cambio | ${A}: ruta anterior | ${B}: ruta nueva | Tipo / criterio |`, '|---|---|---|---|');
       const esc = (v) => String(v).replace(/\|/g, '\\|').replace(/\n/g, ' ');
       for (const row of changesTable) L.push(`| ${row.map(esc).join(' | ')} |`);
+    }
+    if (r.suggestions?.length) {
+      L.push('', '**Candidatos ambiguos (sin confirmar, permanecen como campos agregados/eliminados):**');
+      for (const x of r.suggestions) L.push(`- ? \`${x.from}\` → \`${x.to}\` (${x.confidence}%; ${x.reason})`);
     }
     pushWarnings(L, r, A, B);
     L.push('');
@@ -176,6 +181,7 @@ function main() {
     inB = loadInput(fb);
     if (inA.kind !== inB.kind) throw new Error(`no se puede comparar un HAR con JSON sueltos (${fa}: ${inA.kind}, ${fb}: ${inB.kind})`);
     if (args.ignore) ignore = parseJsonFile(args.ignore);
+    if (!Array.isArray(ignore) || ignore.some(x => typeof x !== "string")) throw new Error("--ignore requiere una lista JSON de rutas");
     if (args.renames) args.renameMap = parseJsonFile(args.renames);
     if (args.renameMap && (typeof args.renameMap !== "object" || Array.isArray(args.renameMap) || Object.values(args.renameMap).some((v) => typeof v !== "string"))) throw new Error("--renames requiere un objeto JSON de rutas origen a rutas destino");
   } catch (err) {
@@ -183,7 +189,9 @@ function main() {
     return process.exit(2);
   }
 
-  const report = compareHars(inA.data, inB.data, { ignore, renames: args.renameMap || {} });
+  let report;
+  try { report = compareHars(inA.data, inB.data, { ignore, renames: args.renameMap || {} }); }
+  catch (err) { console.error(`[ERROR] ${err.message}`); return process.exit(2); }
   report.kind = inA.kind;
   const { results, summary } = report;
 
