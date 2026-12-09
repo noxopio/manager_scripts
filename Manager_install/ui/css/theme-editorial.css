@@ -43,7 +43,14 @@
 :root[data-style="editorial"] button.primary:disabled:hover { background: var(--accent); }
 :root[data-style="editorial"] button.danger { color: var(--err); border-color: var(--err); }
 :root[data-style="editorial"] button.danger:hover { background: var(--err); color: #fff; border-color: var(--err); }
-:root[data-style="editorial"] button.danger-solid { border-color: var(--err); }
+/* Peligro sólido (p. ej. "Cerrar panel"): relleno rojo en reposo y en hover. La regla general de botones de arriba
+   ponía el fondo neutro y dejaba el texto blanco (invisible en Claro). --ed-on-ink da el contraste en los dos modos:
+   blanco sobre el rojo oscuro de Claro, casi negro sobre el rosa de Tinta. Hover: el rojo se mezcla con la tinta */
+:root[data-style="editorial"] button.danger-solid { background: var(--err); color: var(--ed-on-ink); border-color: var(--err); }
+:root[data-style="editorial"] button.danger-solid:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--err) 82%, var(--text)); border-color: color-mix(in srgb, var(--err) 82%, var(--text)); color: var(--ed-on-ink);
+}
+:root[data-style="editorial"] button.danger-solid:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--err) 30%, transparent); border-color: var(--err); }
 /* Solo icono: círculos */
 :root[data-style="editorial"] button.icon-only { border-radius: 50%; min-width: 30px; min-height: 30px; padding: 4px; }
 :root[data-style="editorial"] :is(#refresh, #shutdownBtn, #sidebarToggle) { border-radius: 50%; width: 34px; height: 34px; padding: 0; justify-content: center; }
