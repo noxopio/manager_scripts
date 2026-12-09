@@ -1,0 +1,8 @@
+{
+  "$.firstName": "$.givenName",
+  "$.lastName": "$.familyName",
+  "$.email": "$.emailAddress",
+  "$.role": "$.accessLevel",
+  "$.active": "$.enabled",
+  "$.id": "$.accountId"
+}
