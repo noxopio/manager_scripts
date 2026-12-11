@@ -415,6 +415,66 @@ test('notify: qué cambios de estado generan aviso', async () => {
   assert.equal(notifyKind({ status: 'idle' }, { status: 'running', action: 'pull' }), null);
 });
 
+test('notify: aviso al terminar la acción git en paralelo al run', async () => {
+  const { notifyGitKind } = await import('../Manager_install/ui/js/notify.js');
+  assert.equal(notifyGitKind({ status: 'running' }, { status: 'ok' }), 'ok');
+  assert.equal(notifyGitKind({ status: 'running' }, { status: 'error' }), 'error');
+  assert.equal(notifyGitKind({ status: 'ok' }, { status: 'ok' }), null); // sin repetir
+  assert.equal(notifyGitKind(null, { status: 'running' }), null);
+  assert.equal(notifyGitKind({ status: 'running' }, null), null);
+});
+
+test('notify: agrupa varios avisos en una notificación (errores primero, sonora solo con error)', async () => {
+  const { groupNotices } = await import('../Manager_install/ui/js/notify.js');
+  const all = groupNotices([
+    { repo: 'a', kind: 'ready' }, { repo: 'b', kind: 'ready' }, { repo: 'c', kind: 'failed' }, { repo: 'd', kind: 'ok' },
+  ]);
+  assert.equal(all.title, '1 con error · 2 listos · 1 terminado');
+  assert.equal(all.body, 'c, a, b, d');
+  assert.equal(all.silent, false);
+  assert.deepEqual(all.errors, ['c']);
+  const many = groupNotices('abcdefg'.split('').map((repo) => ({ repo, kind: 'ready' })));
+  assert.equal(many.title, '7 listos');
+  assert.equal(many.body, 'a, b, c, d y 3 más');
+  assert.equal(many.silent, true);
+});
+
+test('notify: resumen de un lote', async () => {
+  const { batchNotice } = await import('../Manager_install/ui/js/notify.js');
+  assert.deepEqual(batchNotice({ action: 'pull', ok: ['a', 'b'], error: [] }), { title: 'pull: 2 ok', body: 'Todos terminaron sin errores.', silent: true });
+  const bad = batchNotice({ action: 'install', ok: ['a'], error: ['b', 'c'] });
+  assert.equal(bad.title, 'install: 1 ok · 2 con error');
+  assert.equal(bad.body, 'Con error: b, c');
+  assert.equal(bad.silent, false);
+});
+
+test('slot git: con Run vivo solo status/commit/push/pull van en paralelo; nunca dos git a la vez', async () => {
+  const { pickSlot } = require('../Manager_install/ui/server.js');
+  const run = { status: 'running', action: 'run' };
+  assert.equal(pickSlot(undefined, undefined, 'install'), 'main');
+  assert.equal(pickSlot(run, undefined, 'pull'), 'git');
+  assert.equal(pickSlot(run, undefined, 'commit'), 'git');
+  assert.equal(pickSlot(run, undefined, 'install'), null);
+  assert.equal(pickSlot(run, undefined, 'checkout'), null);
+  assert.equal(pickSlot(run, undefined, 'run'), null);
+  assert.equal(pickSlot({ status: 'stopping', action: 'run' }, undefined, 'pull'), null);
+  assert.equal(pickSlot({ status: 'running', action: 'install' }, undefined, 'pull'), null);
+  assert.equal(pickSlot(run, { status: 'running', action: 'pull' }, 'push'), null);
+  assert.equal(pickSlot({ status: 'stopped', action: 'run' }, { status: 'running', action: 'pull' }, 'checkout'), null);
+  assert.equal(pickSlot({ status: 'stopped', action: 'run' }, { status: 'running', action: 'pull' }, 'install'), 'main');
+  assert.equal(pickSlot(run, { status: 'ok', action: 'pull' }, 'push'), 'git');
+
+  const { canAct, gitSummary } = await import('../Manager_install/ui/js/core.js');
+  const card = { status: 'running', action: 'run', git: null };
+  assert.equal(canAct(card, 'pull'), true);
+  assert.equal(canAct(card, 'install'), false);
+  assert.equal(canAct({ ...card, git: { status: 'running', action: 'pull' } }, 'commit'), false);
+  assert.equal(canAct({ status: 'idle' }, 'install'), true);
+  assert.equal(gitSummary('pull', 'ok', ['Already up to date.']), 'pull: ya al día');
+  assert.equal(gitSummary('pull', 'ok', [' 3 files changed, 10 insertions(+)']), 'pull: 3 archivos actualizados');
+  assert.equal(gitSummary('push', 'error', []), 'push con error · ver el log Git');
+});
+
 test('palette: filtro de comandos por palabras, sin tildes', async () => {
   const { filterCommands } = await import('../Manager_install/ui/js/palette.js');
   const cmds = [

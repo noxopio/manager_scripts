@@ -54,3 +54,28 @@ export function el(tag, props = {}, ...children) {
 export const selectedNames = () => state.repos.map((r) => r.name).filter((n) => state.checked.has(n));
 export const repoBy = (n) => state.repos.find((r) => r.name === n);
 export const isBusy = (r) => r.status === 'running' || r.status === 'stopping';
+// Slot git paralelo (ver pickSlot en server.js): con un Run vivo se permiten status, commit, push y pull
+export const GIT_SIDE_ACTIONS = new Set(['status', 'commit', 'push', 'pull']);
+const GIT_ACTIONS = new Set([...GIT_SIDE_ACTIONS, 'checkout', 'newbranch']);
+export const gitBusy = (r) => !!r && !!r.git && r.git.status === 'running';
+// ¿Se puede lanzar ahora la acción en el repo? Mismo criterio que el servidor. Pura, para los tests.
+export function canAct(r, action) {
+  if (!r) return false;
+  if (gitBusy(r) && GIT_ACTIONS.has(action)) return false;
+  if (!isBusy(r)) return true;
+  return r.status === 'running' && r.action === 'run' && GIT_SIDE_ACTIONS.has(action);
+}
+// Resumen corto de una acción git a partir de sus líneas de log ("ya al día", "3 archivos"). Pura, para los tests.
+export function gitSummary(action, status, lines = []) {
+  const label = ACTION_LABEL[action] || action;
+  if (status === 'error') return `${label} con error · ver el log Git`;
+  if (action === 'pull') {
+    const text = lines.join('\n');
+    if (/Already up[ -]to[ -]date|Ya está actualizado/i.test(text)) return 'pull: ya al día';
+    const m = text.match(/(\d+) files? changed/);
+    if (m) return `pull: ${m[1]} archivo${m[1] === '1' ? '' : 's'} actualizado${m[1] === '1' ? '' : 's'}`;
+  }
+  return `${label} ok`;
+}
+// ¿La acción iría al slot git (en paralelo al Run)? Pura.
+export const goesToGitSlot = (r, action) => !!r && r.status === 'running' && r.action === 'run' && GIT_SIDE_ACTIONS.has(action);

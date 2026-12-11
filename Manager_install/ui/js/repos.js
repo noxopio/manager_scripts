@@ -1,5 +1,5 @@
 // Lista de repos: carga, pintado (cards y grupos), selección, log y acciones.
-import { $, el, api, toast, state, STATUS_LABEL, COMPILE_LABEL, ACTION_LABEL, listName, saveCollapsed, saveRunCmd, isBusy } from './core.js';
+import { $, el, api, toast, state, STATUS_LABEL, COMPILE_LABEL, ACTION_LABEL, listName, saveCollapsed, saveRunCmd, isBusy, canAct, gitBusy, goesToGitSlot } from './core.js';
 import { icon, cupSvg } from './icons.js';
 import { emptyArtState, resetEmptyArt } from './empty-art.js';
 import { listArtNode } from './list-art.js';
@@ -47,6 +47,17 @@ export function statusNode(r) {
   }
   const label = STATUS_LABEL[r.status] + (r.action && r.status !== 'idle' ? ` · ${ACTION_LABEL[r.action]}` : '');
   return el('span', { class: 'status ' + r.status, title: label }, el('span', { class: 'dot' }), el('span', { class: 'st-text' }, warn(r.status) + label));
+}
+
+// Acción git en paralelo al Run: chip junto al estado mientras corre (o si falló). Pulsarlo abre el log Git.
+export function gitNode(r) {
+  const g = r.git;
+  if (!g || (g.status !== 'running' && g.status !== 'error')) return null;
+  const label = g.status === 'running' ? `git: ${ACTION_LABEL[g.action] || g.action}…` : `⚠ git: ${ACTION_LABEL[g.action] || g.action}`;
+  return el('button', {
+    class: `sm git-chip ${g.status}`, title: 'Acción git en paralelo al run · ver su log', 'aria-label': `${label}: ver el log Git de ${r.name}`,
+    onclick: (ev) => { ev.stopPropagation(); selectRepo(r.name, 'git'); },
+  }, label);
 }
 
 // Eventos del filtro (solo en el navegador)
@@ -173,16 +184,15 @@ if (typeof document !== 'undefined') {
     const i = cards.indexOf(card);
     const key = ev.key.length === 1 ? ev.key.toLowerCase() : ev.key;
     const r = state.repos.find((x) => x.name === name);
-    const busy = r && isBusy(r);
     const actions = {
       ArrowDown: () => focusCard(cards[Math.min(cards.length - 1, i + 1)]), j: () => focusCard(cards[Math.min(cards.length - 1, i + 1)]),
       ArrowUp: () => focusCard(cards[Math.max(0, i - 1)]), k: () => focusCard(cards[Math.max(0, i - 1)]),
       Home: () => focusCard(cards[0]), End: () => focusCard(cards[cards.length - 1]),
       Enter: () => selectRepo(name),
       ' ': () => { const cb = card.querySelector('input[type=checkbox]'); cb.checked = !cb.checked; cb.dispatchEvent(new Event('change')); },
-      r: () => !busy && r?.cloned && runAction('run', [name], { scope: 'card' }),
-      p: () => !busy && runAction('pull', [name], { scope: 'card' }),
-      i: () => !busy && r?.cloned && runAction('install', [name], { scope: 'card' }),
+      r: () => canAct(r, 'run') && r.cloned && runAction('run', [name], { scope: 'card' }),
+      p: () => canAct(r, 'pull') && runAction('pull', [name], { scope: 'card' }),
+      i: () => canAct(r, 'install') && r.cloned && runAction('install', [name], { scope: 'card' }),
       d: () => r?.status === 'running' && stop(name),
       o: () => r?.cloned && openRepo(name, 'code'),
       t: () => r?.cloned && openRepo(name, 'terminal'),
@@ -296,7 +306,10 @@ export function groupNode(g, repos) {
 
 export function repoCard(r) {
   {
-    const running = r.status === 'running' || r.status === 'stopping'; // ocupado: sin acciones nuevas
+    const running = r.status === 'running' || r.status === 'stopping';
+    // Desactivado si la acción no se puede lanzar ahora (con Run vivo, las de git van al slot paralelo)
+    const off = (a, needClone = true) => (!canAct(r, a) || (needClone && !r.cloned) ? { disabled: '' } : {});
+    const sideTitle = (a, base) => (goesToGitSlot(r, a) ? `${base} · en paralelo al run (log en la pestaña Git)` : base);
     const cb = el('input', { type: 'checkbox', onclick: (ev) => ev.stopPropagation(), onchange: (ev) => {
       ev.target.checked ? state.checked.add(r.name) : state.checked.delete(r.name);
       $('#selectAll').checked = state.checked.size === state.repos.length;
@@ -309,7 +322,7 @@ export function repoCard(r) {
     const meta = el('div', { class: 'meta' },
       r.cloned ? el('span', { class: 'badge branch-badge', title: r.upstream ? 'upstream: ' + r.upstream : 'sin upstream (push lo publicará con -u)' }, icon('branch'), r.branch || '?') : el('span', { class: 'badge warn' }, 'sin clonar'),
       r.locked ? el('span', { class: 'badge warn lock-badge', title: 'Existe .git/index.lock: git cree que otra operación está en curso y rechaza commit/pull/checkout. Suele quedar al cortar un git a mitad (cerrar el panel, Detener o mfs kill durante un pull o commit).' }, icon('lock'), `bloqueado${r.lockAge >= 60 ? ` (${Math.round(r.lockAge / 60)} min)` : ''}`) : null,
-      r.locked ? el('button', { class: 'sm', title: 'Quitar el bloqueo .git/index.lock', onclick: (ev) => { ev.stopPropagation(); unlockRepo(r); }, ...(running ? { disabled: '' } : {}) }, 'Desbloquear') : null,
+      r.locked ? el('button', { class: 'sm', title: 'Quitar el bloqueo .git/index.lock', onclick: (ev) => { ev.stopPropagation(); unlockRepo(r); }, ...(running || gitBusy(r) ? { disabled: '' } : {}) }, 'Desbloquear') : null,
       r.cloned && r.changes ? el('span', { class: 'badge warn', title: 'Archivos modificados o nuevos sin commit' }, `● ${r.changes} cambio${r.changes > 1 ? 's' : ''}`) : null,
       r.cloned && r.ahead ? el('span', { class: 'badge', title: 'Commits pendientes de push' }, `↑${r.ahead}`) : null,
       r.cloned && r.behind ? el('span', { class: 'badge', title: 'Commits en el remoto por traer (pull)' }, `↓${r.behind}`) : null,
@@ -328,7 +341,7 @@ export function repoCard(r) {
       class: `card status-${r.status}` + (state.selected === r.name ? ' selected' : ''), 'data-repo': r.name, tabindex: '0',
       'aria-label': `${r.name}: ${STATUS_LABEL[r.status] || r.status}`, onclick: () => selectRepo(r.name),
     },
-      el('div', { class: 'top' }, cb, el('span', { class: 'name', title: r.url }, r.name), healthNode(r), compactPort, statusNode(r),
+      el('div', { class: 'top' }, cb, el('span', { class: 'name', title: r.url }, r.name), healthNode(r), compactPort, statusNode(r), gitNode(r),
         el('span', { class: 'act-open' },
           el('button', { class: 'sm icon-only' + (r.hasCommand || r.installCmd || r.branchPref ? ' has-own' : ''), title: 'Comandos de este repo: run, install y rama', 'aria-label': `Comandos de ${r.name}`, onclick: (ev) => { ev.stopPropagation(); openRepoCmd(r.name); } }, '⚙'),
           el('button', { class: 'sm icon-only', title: 'Abrir en VS Code (O)', 'aria-label': `Abrir ${r.name} en VS Code`, onclick: open('code'), ...(r.cloned ? {} : { disabled: '' }) }, icon('code')),
@@ -337,14 +350,14 @@ export function repoCard(r) {
         )),
       meta,
       el('div', { class: 'actions' },
-        el('button', { class: 'sm', title: 'Pull (P)', onclick: act('pull'), ...(running ? { disabled: '' } : {}) }, 'Pull'),
-        el('button', { class: 'sm', title: 'Install (I)', onclick: act('install'), ...(running || !r.cloned ? { disabled: '' } : {}) }, 'Install'),
-        el('button', { class: 'sm', title: 'Run (R)', onclick: act('run'), ...(running || !r.cloned ? { disabled: '' } : {}) }, 'Run'),
+        el('button', { class: 'sm', title: sideTitle('pull', 'Pull (P)') + (goesToGitSlot(r, 'pull') ? ' · mantiene la rama actual' : ''), onclick: act('pull'), ...off('pull', false) }, 'Pull'),
+        el('button', { class: 'sm', title: running ? 'Install (I) · detén el run primero: tocaría node_modules en uso' : 'Install (I)', onclick: act('install'), ...off('install') }, 'Install'),
+        el('button', { class: 'sm', title: 'Run (R)', onclick: act('run'), ...off('run') }, 'Run'),
         el('button', { class: 'sm danger', title: 'Detener (D)', onclick: (ev) => { ev.stopPropagation(); stop(r.name); }, ...(r.status === 'running' ? {} : { disabled: '' }) }, 'Detener'),
         el('span', { class: 'sep act-git' }),
-        el('button', { class: 'sm act-git', title: 'git status', onclick: act('status'), ...(running || !r.cloned ? { disabled: '' } : {}) }, 'Cambios'),
-        el('button', { class: 'sm act-git', title: 'git add . + commit', onclick: (ev) => { ev.stopPropagation(); openCommit([r.name]); }, ...(running || !r.cloned ? { disabled: '' } : {}) }, 'Commit'),
-        el('button', { class: 'sm act-git', title: 'git push', onclick: (ev) => { ev.stopPropagation(); gitPush([r.name]); }, ...(running || !r.cloned ? { disabled: '' } : {}) }, 'Push'),
+        el('button', { class: 'sm act-git', title: sideTitle('status', 'git status'), onclick: act('status'), ...off('status') }, 'Cambios'),
+        el('button', { class: 'sm act-git', title: sideTitle('commit', 'git add . + commit'), onclick: (ev) => { ev.stopPropagation(); openCommit([r.name]); }, ...off('commit') }, 'Commit'),
+        el('button', { class: 'sm act-git', title: sideTitle('push', 'git push'), onclick: (ev) => { ev.stopPropagation(); gitPush([r.name]); }, ...off('push') }, 'Push'),
       ),
     );
     return card;
@@ -359,13 +372,36 @@ export function updateActivityIndicator() {
   if (count) $('#matrixText').textContent = count === 1 ? '1 comando en ejecución' : `${count} comandos en ejecución`;
 }
 
-export async function selectRepo(name) {
+// slot: 'main' (log del trabajo principal, p. ej. el Run) o 'git' (acción git en paralelo al Run)
+export async function selectRepo(name, slot = 'main') {
+  if (slot === 'git' && !state.repos.find((x) => x.name === name)?.git) slot = 'main';
   state.selected = name;
+  state.logSlot = slot;
   $('#logTitle').textContent = name;
+  renderLogTabs();
   render();
-  const { lines, fromDisk, savedAt } = await api('/api/log?repo=' + encodeURIComponent(name));
+  const { lines, fromDisk, savedAt } = await api('/api/log?repo=' + encodeURIComponent(name) + (slot === 'git' ? '&slot=git' : ''));
+  if (state.selected !== name || state.logSlot !== slot) return; // se cambió de repo o de pestaña mientras cargaba
   const head = fromDisk && lines.length ? `── log guardado de la última ejecución (${new Date(savedAt).toLocaleString()}) ──` : '';
   setLog(lines, head);
+}
+
+// Pestañas Run | Git del panel de log: solo cuando el repo seleccionado tiene una acción git en paralelo
+export function renderLogTabs() {
+  const tabs = $('#logTabs');
+  const r = state.repos.find((x) => x.name === state.selected);
+  tabs.hidden = !r || !r.git;
+  for (const b of tabs.querySelectorAll('[data-slot]')) {
+    const on = b.dataset.slot === (state.logSlot || 'main');
+    b.setAttribute('aria-selected', String(on));
+    b.tabIndex = on ? 0 : -1;
+  }
+}
+if (typeof document !== 'undefined') {
+  $('#logTabs').addEventListener('click', (ev) => {
+    const b = ev.target.closest('[data-slot]');
+    if (b && state.selected && b.dataset.slot !== state.logSlot) selectRepo(state.selected, b.dataset.slot);
+  });
 }
 
 export async function runAction(action, names, extra = {}) {
@@ -394,10 +430,20 @@ export async function runAction(action, names, extra = {}) {
   localStorage.setItem('mfs.branch', branch);
   localStorage.setItem('mfs.installCmd', installCmd);
   if (action === 'run') saveRunCmd();
+  // Repos donde la acción irá en paralelo a su Run (se decide antes: el estado cambia al lanzarla)
+  const side = new Set(names.filter((n) => goesToGitSlot(state.repos.find((x) => x.name === n), action)));
   try {
     const r = await api('/api/action', { method: 'POST', body: JSON.stringify({ action, repos: names, branch, installCmd, runCmd, list: listName(), ...extra }) });
-    toast(`${ACTION_LABEL[action] || action}: ${r.started.length} iniciado(s)` + (r.busy.length ? `, ${r.busy.length} ocupado(s)` : ''));
-    if (r.started[0] && (!state.selected || !r.started.includes(state.selected))) selectRepo(r.started[0]);
+    const label = ACTION_LABEL[action] || action;
+    const nSide = r.started.filter((n) => side.has(n)).length;
+    const busyText = !r.busy.length ? ''
+      : r.busy.length <= 3 ? ` · sin lanzar en ${r.busy.join(', ')} (ya en ejecución)` : ` · ${r.busy.length} sin lanzar (ya en ejecución)`;
+    toast(`${label}: ${r.started.length} iniciado(s)` + (nSide ? ` (${nSide} en paralelo al run)` : '') + busyText);
+    const first = r.started[0];
+    // Por si la respuesta llega antes que el evento SSE de estado: el repo ya tiene slot git
+    for (const n of r.started) { const x = side.has(n) && state.repos.find((y) => y.name === n); if (x && !gitBusy(x)) x.git = { action, status: 'running' }; }
+    if (first && side.has(first) && (extra.scope === 'card' || state.selected === first)) selectRepo(first, 'git');
+    else if (first && (!state.selected || !r.started.includes(state.selected))) selectRepo(first);
   } catch (e) { toast(e.message); }
 }
 

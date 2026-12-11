@@ -8,7 +8,7 @@
 .guide-brand { font: italic 800 22px/1 var(--font-display); letter-spacing: .18em; text-transform: uppercase; }
 .guide-tabs { display: flex; gap: 4px; padding: 4px; border-radius: var(--radius-pill); background: var(--field-bg); box-shadow: var(--neu-in); }
 .guide-tabs [role=tab] { border: 0; background: transparent; box-shadow: none; border-radius: var(--radius-pill); padding: 6px 16px; color: var(--muted); font-weight: 600; }
-.guide-tabs [role=tab]:hover { color: var(--text); }
+.guide-tabs [role=tab]:hover { color: var(--accent); }
 .guide-tabs [role=tab][aria-selected=true] {
   color: var(--accent); background: var(--control-bg);
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 14px var(--accent-soft);
@@ -30,7 +30,8 @@
   display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 7px; white-space: nowrap;
   border-radius: var(--radius-pill); border: 1px solid transparent; background: var(--field-bg); box-shadow: var(--neu-in-sm); color: var(--muted);
 }
-.guide-key:hover { color: var(--text); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.guide-key:hover { color: var(--accent); border-color: var(--accent); box-shadow: var(--neu-in-sm), var(--accent-halo); }
+.guide-key:hover .guide-key-t { color: var(--accent); }
 .guide-key-k { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); }
 .guide-key-t { font-size: 12.5px; font-weight: 600; color: var(--text); }
 .guide-key.main { border-color: color-mix(in srgb, var(--accent) 55%, transparent); box-shadow: var(--neu-in-sm), 0 0 14px var(--accent-soft); }
@@ -64,7 +65,7 @@
   display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 8px 10px; border-radius: var(--radius);
   background: transparent; border: 1px solid transparent; box-shadow: none; color: var(--muted);
 }
-.guide-nav-item:hover { color: var(--text); background: var(--control-bg); }
+.guide-nav-item:hover { color: var(--accent); background: var(--control-bg); border-color: transparent; box-shadow: none; }
 .guide-nav-item[aria-current=true] { color: var(--accent); background: var(--field-bg); box-shadow: var(--neu-in); border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
 .guide-nav-n { flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; font-size: 11px; font-weight: 700; background: var(--field-bg); box-shadow: var(--neu-in-sm); }
 .guide-nav-item[aria-current=true] .guide-nav-n { color: var(--accent-text); background: var(--accent); box-shadow: 0 0 8px var(--accent-soft); }

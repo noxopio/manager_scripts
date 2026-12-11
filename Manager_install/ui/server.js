@@ -389,6 +389,7 @@ async function describeRepo(r) {
     healthState: job ? job.healthState || null : null,
     startedAt: job ? job.startedAt || null : null,
     endedAt: job ? job.endedAt || null : null,
+    git: gitSlotInfo(r.name),
   };
 }
 
@@ -468,6 +469,8 @@ function statusEvent(name) {
   return {
     type: 'status', repo: name, status: job.status, action: job.action, port: job.port, compile: job.compile,
     healthState: job.healthState || null, startedAt: job.startedAt || null, endedAt: job.endedAt || null,
+    batch: job.batchId || null, // el cliente agrupa los avisos de un lote en uno solo
+    git: gitSlotInfo(name),
   };
 }
 
@@ -541,13 +544,48 @@ function saveLog(name, job) {
   } catch (e) { console.error('[WARNING] No se pudo guardar el log de', name, e.message); }
 }
 
+// ── Slot git paralelo ──
+// Con un Run vivo, las operaciones git cortas que no tocan dependencias ni cambian de rama (status, commit,
+// push y pull "manteniendo la rama") corren en un segundo slot del repo, con su propio log. Install, updeps,
+// checkout y nueva rama siguen esperando a que se detenga el Run. Nunca hay dos git a la vez en un repo (index.lock).
+const GIT_SIDE_ACTIONS = new Set(['status', 'commit', 'push', 'pull']);
+const GIT_ACTIONS = new Set([...GIT_SIDE_ACTIONS, 'checkout', 'newbranch']);
+/** @type {Map<string, {child: any, action: string, status: string, log: string[], startedAt: string, endedAt: string|null, batchId: number|null}>} */
+const gitJobs = new Map();
+const isActive = (j) => !!j && (j.status === 'running' || j.status === 'stopping');
+// Dónde se lanza una acción: 'main' (slot normal), 'git' (en paralelo al Run) o null (ocupado). Pura, para los tests.
+function pickSlot(main, git, action) {
+  if (isActive(git) && GIT_ACTIONS.has(action)) return null;
+  if (!isActive(main)) return 'main';
+  return main.action === 'run' && main.status === 'running' && GIT_SIDE_ACTIONS.has(action) ? 'git' : null;
+}
+const repoBusy = (name, action) => pickSlot(jobs.get(name), gitJobs.get(name), action) === null;
+
+function gitSlotInfo(name) {
+  const g = gitJobs.get(name);
+  return g ? { action: g.action, status: g.status, startedAt: g.startedAt, endedAt: g.endedAt, batch: g.batchId || null } : null;
+}
+
+function pushGitLog(name, text) {
+  const g = gitJobs.get(name);
+  if (!g) return;
+  for (const piece of stripAnsi(text).split(/\r?\n|\r/)) {
+    if (!piece.trim()) continue;
+    g.log.push(piece);
+    if (g.log.length > MAX_LOG_LINES) g.log.shift();
+    broadcast({ type: 'log', repo: name, line: piece, slot: 'git' });
+  }
+}
+
 function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, commitMsg, keepBranch } = {}, batchId = null) {
-  const existing = jobs.get(repo.name);
-  if (existing && (existing.status === 'running' || existing.status === 'stopping')) return false;
+  const slot = pickSlot(jobs.get(repo.name), gitJobs.get(repo.name), action);
+  if (!slot) return false;
+  const side = slot === 'git';
 
   const scriptArgs = [SCRIPT];
   const opts = [];
-  if (BRANCH_ACTIONS.has(action) && branch) opts.push('-b', branch);
+  // En paralelo al Run, pull nunca cambia de rama bajo el servidor en marcha: sin -b y con MFS_KEEP_BRANCH
+  if (BRANCH_ACTIONS.has(action) && branch && !side) opts.push('-b', branch);
   if (action === 'newbranch' && baseBranch) opts.push('-B', baseBranch);
   if ((action === 'install' || action === 'updeps') && installCmd) opts.push('-i', installCmd);
   if (action === 'run' && runCmd) opts.push('-r', runCmd);
@@ -556,7 +594,7 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
 
   const env = childEnv({ MFS_ONLY: repo.name, GIT_TERMINAL_PROMPT: '0' });
   // Pull sin rama confirmado como "Mantener su rama": solo git pull, sin checkout (MFS_KEEP_BRANCH en manager_repo.sh)
-  if (action === 'pull' && !branch && keepBranch) env.MFS_KEEP_BRANCH = '1';
+  if (action === 'pull' && (side || (!branch && keepBranch))) env.MFS_KEEP_BRANCH = '1';
   if (gitToken) env.MFS_GIT_TOKEN = gitToken;
   const child = spawn(BASH, scriptArgs, {
     cwd: WORK_DIR,
@@ -564,6 +602,8 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
     detached: !IS_WIN, // en Unix: grupo de procesos propio para poder matar el árbol
     windowsHide: true,
   });
+  if (side) return startGitSide(repo.name, child, action, opts, batchId);
+  if (!isActive(gitJobs.get(repo.name))) gitJobs.delete(repo.name); // nuevo trabajo: se olvida el log git anterior
   jobs.set(repo.name, {
     child, action, status: 'running', log: [], port: null, stopping: false,
     compile: action === 'run' && !repo.isNew ? 'compiling' : null,
@@ -595,6 +635,34 @@ function startJob(repo, action, list, { branch, baseBranch, installCmd, runCmd, 
     if (job.stopping) finishStop(repo.name); // "detenido" solo cuando además el puerto quede libre
     else setStatus(repo.name, code === 0 ? 'ok' : 'error');
     if (batchId) batchDone(batchId, repo.name, job.stopping ? 'stopped' : code === 0 ? 'ok' : 'error');
+  });
+  return true;
+}
+
+// Acción git lanzada en paralelo al Run: log y estado propios (campo "git" del evento de estado)
+function startGitSide(name, child, action, opts, batchId) {
+  const g = { child, action, status: 'running', log: [], startedAt: new Date().toISOString(), endedAt: null, batchId };
+  gitJobs.set(name, g);
+  const shown = opts.map((o, i) => (i % 2 ? `"${o}"` : o)).join(' ');
+  pushGitLog(name, `$ mfs ${shown ? shown + ' ' : ''}${action}  (${name}) · en paralelo al run${action === 'pull' ? ', manteniendo la rama' : ''}`);
+  broadcast(statusEvent(name));
+  const finish = (status) => {
+    if (gitJobs.get(name) !== g || g.status !== 'running') return;
+    g.status = status;
+    g.endedAt = new Date().toISOString();
+    broadcast(statusEvent(name));
+    if (batchId) batchDone(batchId, name, status);
+  };
+  child.stdout.on('data', (d) => pushGitLog(name, d.toString()));
+  child.stderr.on('data', (d) => pushGitLog(name, d.toString()));
+  child.on('error', (err) => {
+    pushGitLog(name, `[ERROR] No se pudo ejecutar "${BASH}": ${err.message}. Define MFS_BASH con la ruta a bash.exe.`);
+    finish('error');
+  });
+  child.on('close', (code) => {
+    if (gitJobs.get(name) !== g) return;
+    pushGitLog(name, `── proceso terminado (código ${code}) ──`);
+    finish(code === 0 ? 'ok' : 'error');
   });
   return true;
 }
@@ -1195,6 +1263,7 @@ const server = http.createServer(async (req, res) => {
 
     if (req.method === 'GET' && p === '/api/log') {
       const name = url.searchParams.get('repo') || '';
+      if (url.searchParams.get('slot') === 'git') return send(res, 200, { lines: gitJobs.get(name)?.log || [] });
       const job = jobs.get(name);
       if (job) return send(res, 200, { lines: job.log });
       // Sin trabajo en memoria (panel reabierto): último log guardado en disco
@@ -1219,7 +1288,8 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', Connection: 'keep-alive' });
       res.write('retry: 2000\n\n');
       sseClients.add(res);
-      const ping = setInterval(() => res.write(': ping\n\n'), 25000);
+      // Evento con nombre (no comentario): despierta la pestaña en segundo plano para revisar la pausa activa
+      const ping = setInterval(() => res.write('event: tick\ndata: {}\n\n'), 25000);
       req.on('close', () => { clearInterval(ping); sseClients.delete(res); });
       return;
     }
@@ -1298,7 +1368,7 @@ const server = http.createServer(async (req, res) => {
       const targets = repos.filter((r) => wanted.has(r.name));
       const extra = { branch, baseBranch, installCmd, runCmd, commitMsg, keepBranch: body.keepBranch === true };
       // Resumen al terminar el lote (no en "run": sus procesos siguen vivos hasta que se detienen)
-      const free = targets.filter((r) => { const j = jobs.get(r.name); return !j || (j.status !== 'running' && j.status !== 'stopping'); });
+      const free = targets.filter((r) => !repoBusy(r.name, action));
       const batchId = action !== 'run' && free.length > 1 ? createBatch(action, free.map((r) => r.name), extra) : null;
       const scope = body.scope === 'card' ? 'card' : 'bulk';
       for (const r of targets) {
@@ -1555,4 +1625,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

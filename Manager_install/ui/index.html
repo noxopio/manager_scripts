@@ -253,6 +253,7 @@
         </label>
         <label><input type="checkbox" id="breakWorkdayOnly"> Solo durante la jornada</label>
       </div>
+      <p class="pref-hint" id="breakNotifyHint" hidden>Activa <strong>Avisos</strong> para recibirlas también con el panel en segundo plano.</p>
     </div>
   </section>
   <!-- Info: datos de la instalación y comandos para copiar -->
@@ -282,6 +283,10 @@
   <section class="logpane glass">
     <div class="head">
       <strong id="logTitle">Selecciona un repo para ver su log</strong>
+      <span class="log-tabs" id="logTabs" role="tablist" aria-label="Log del repo" hidden>
+        <button class="sm" role="tab" data-slot="main" aria-selected="true" title="Log del trabajo principal (el run)">Run</button>
+        <button class="sm" role="tab" data-slot="git" aria-selected="false" title="Log de la acción git lanzada en paralelo al run">Git</button>
+      </span>
       <label class="field" title="Desplaza el log automáticamente a la última línea. Desmárcalo para leer líneas anteriores sin que la vista se mueva."><input type="checkbox" id="follow" checked> Seguir</label>
       <button class="sm" id="clearLog">Limpiar vista</button>
       <button class="sm" id="logDownload" title="Descargar el log de este repo como .txt">Descargar</button>

@@ -27,15 +27,17 @@
 :root[data-style="editorial"] h1 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; }
 :root[data-style="editorial"] .sep { background: var(--border); }
 
-/* ── Botones: píldoras con contorno de tinta; hover = relleno de tinta ── */
+/* ── Botones: píldoras con contorno de tinta; hover = contorno, texto y halo en el acento elegido ──
+   (como las tarjetas y los grupos). La tinta queda para los estados ACTIVOS (pulsado, abierto, seleccionado),
+   así hover y activo no se confunden. :where() mantiene la especificidad para que .primary / .danger ganen. */
 :root[data-style="editorial"] button {
   border: 1.5px solid var(--control-border); border-radius: var(--radius-pill);
   background: var(--control-bg); box-shadow: none;
   font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
 }
-:root[data-style="editorial"] button:hover { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] button:hover:where(:not(:disabled)) { background: var(--control-bg); color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo); }
 :root[data-style="editorial"] button:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
-:root[data-style="editorial"] button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 20%, transparent); border-color: var(--text); }
+:root[data-style="editorial"] button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
 :root[data-style="editorial"] button:disabled:hover { background: var(--control-bg); color: var(--text); border-color: var(--control-border); box-shadow: none; }
 :root[data-style="editorial"] button.sm { border-radius: var(--radius-pill); font-size: 11px; padding: 3px 10px; }
 :root[data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
@@ -55,22 +57,27 @@
 :root[data-style="editorial"] button.icon-only { border-radius: 50%; min-width: 30px; min-height: 30px; padding: 4px; }
 :root[data-style="editorial"] :is(#refresh, #shutdownBtn, #sidebarToggle) { border-radius: 50%; width: 34px; height: 34px; padding: 0; justify-content: center; }
 :root[data-style="editorial"] #refresh { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
-:root[data-style="editorial"] #refresh:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); }
 :root[data-style="editorial"] #sidebarToggle[aria-expanded="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
 :root[data-style="editorial"] #compactToggle, :root[data-style="editorial"] #toggleGroups { border-radius: 50%; width: 32px; padding: 0; justify-content: center; }
 :root[data-style="editorial"] #compactToggle[aria-pressed="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+/* Botones con relleno de tinta en reposo: al pasar el ratón, superficie con contorno y icono en el acento
+   (sobre la tinta el acento podía perderse, p. ej. acento blanco en Tinta) */
+:root[data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]):hover {
+  background: var(--ed-surface); color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo);
+}
 :root[data-style="editorial"] button.icon-only.has-own { color: var(--accent); }
 
 /* Menú Herramientas: píldora con contorno, tarjeta flotante */
 :root[data-style="editorial"] #toolsMenu > summary {
   height: 34px; border: 1.5px solid var(--text); background: var(--ed-surface); color: var(--text); box-shadow: none; letter-spacing: .22em;
 }
-:root[data-style="editorial"] :is(#toolsMenu > summary:hover, #toolsMenu > summary:focus-visible, #toolsMenu[open] > summary) { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; }
+:root[data-style="editorial"] #toolsMenu[open] > summary { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; }
+:root[data-style="editorial"] :is(#toolsMenu > summary:hover, #toolsMenu > summary:focus-visible) { background: var(--ed-surface); color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo); }
 :root[data-style="editorial"] .menu-list { background: var(--ed-surface); border-radius: 24px; box-shadow: var(--ed-pop-shadow); }
-:root[data-style="editorial"] .menu-list button:hover, :root[data-style="editorial"] .menu-list button:focus-visible { background: var(--text); color: var(--ed-on-ink); box-shadow: none; }
+:root[data-style="editorial"] .menu-list button:hover, :root[data-style="editorial"] .menu-list button:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); border-color: var(--accent); box-shadow: none; }
 :root[data-style="editorial"] .tools-card-head { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; letter-spacing: .22em; }
 :root[data-style="editorial"] .tools-card .btn-grid > button { border: 1.5px solid var(--text); border-radius: var(--radius-pill); background: var(--ed-surface); box-shadow: none; }
-:root[data-style="editorial"] :is(.tools-card .btn-grid > button:hover, .tools-card .btn-grid > button:focus-visible) { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); box-shadow: none; }
+:root[data-style="editorial"] :is(.tools-card .btn-grid > button:hover, .tools-card .btn-grid > button:focus-visible) { background: var(--ed-surface); color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo); }
 :root[data-style="editorial"] .matrix-status { background: var(--ed-console); color: rgba(255, 255, 255, .8); }
 
 /* Toast, resumen de lote y vacíos */
@@ -91,7 +98,7 @@
 :root[data-style="editorial"] .list-filter { padding: 14px 14px 0; }
 :root[data-style="editorial"] .list { padding: 14px; }
 :root[data-style="editorial"] .sum-chip { border: 1px solid var(--border); text-transform: none; letter-spacing: 0; font-weight: 500; background: transparent; }
-:root[data-style="editorial"] .sum-chip:hover { background: transparent; color: inherit; border-color: currentColor; }
+:root[data-style="editorial"] .sum-chip:hover { background: transparent; color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo); }
 :root[data-style="editorial"] .sum-chip.active { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
 
 /* Tarjetas: bloque plano muy redondeado. El borde se ve siempre en el color de acento;
@@ -119,8 +126,11 @@
    antes el relleno de tinta igualaba fondo y texto y el texto desaparecía */
 :root[data-style="editorial"] .card button:hover:not(:disabled) {
   background: transparent; color: var(--accent); border-color: var(--accent);
-  box-shadow: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: var(--accent-halo);
 }
+/* Chip "git: pull…" (acción en paralelo al run): contorno del color de estado */
+:root[data-style="editorial"] .card button.git-chip { background: transparent; border-color: currentColor; text-transform: none; letter-spacing: 0; }
+:root[data-style="editorial"] .card button.git-chip.error { color: var(--err); }
 :root[data-style="editorial"] .card button.danger:hover:not(:disabled) {
   background: transparent; color: var(--err); border-color: var(--err);
   box-shadow: 0 0 8px color-mix(in srgb, var(--err) 35%, transparent);
@@ -173,6 +183,9 @@
 
 /* ── Log: consola oscura, como un bloque negro muy redondeado ── */
 :root[data-style="editorial"] .logpane .head strong { font-weight: 650; letter-spacing: .12em; text-transform: uppercase; font-size: 12px; }
+:root[data-style="editorial"] .log-tabs { background: var(--field-bg); box-shadow: none; }
+:root[data-style="editorial"] .log-tabs [role=tab] { border-color: transparent; background: transparent; }
+:root[data-style="editorial"] .log-tabs [role=tab][aria-selected=true] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
 :root[data-style="editorial"] .log-wrap { --log-bg: var(--ed-console); margin: 0 12px 12px; border-radius: 22px; box-shadow: none; }
 
 /* ── Diálogos ── */
@@ -235,11 +248,10 @@
   font-size: 10px; letter-spacing: .22em;
 }
 :root[data-style="editorial"] .hsec-head:hover,
-:root[data-style="editorial"] .hsec-head:focus-visible { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
+:root[data-style="editorial"] .hsec-head:focus-visible { background: var(--ed-surface); color: var(--accent); border-color: var(--accent); box-shadow: var(--accent-halo); }
 :root[data-style="editorial"] .hsec-body button { background: var(--ed-surface); }
 /* Rejillas de botones estrechas: mayúsculas compactas para que quepan en una línea */
 :root[data-style="editorial"] .btn-grid > button { min-width: 0; padding-inline: 6px; font-size: 11px; letter-spacing: .02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-:root[data-style="editorial"] .hsec-body button:hover { background: var(--text); }
 :root[data-style="editorial"] .hsec-body button.primary { background: var(--accent); }
 :root[data-style="editorial"] .hsec-body :is(input[type=text], input[type=password], select) { background: var(--ed-surface); }
 
@@ -268,13 +280,14 @@
 /* Pestañas (LAUNCH PAD y atajos de teclado): la activa con relleno de tinta */
 :root[data-style="editorial"] .mfs-info-tabs { background: var(--field-bg); }
 :root[data-style="editorial"] .mfs-info-tabs [role=tab] { border: 0; background: transparent; color: var(--muted); }
-:root[data-style="editorial"] .mfs-info-tabs [role=tab]:hover { background: transparent; color: var(--text); }
+:root[data-style="editorial"] .mfs-info-tabs [role=tab]:hover { background: transparent; color: var(--accent); box-shadow: none; }
 :root[data-style="editorial"] .mfs-info-tabs [role=tab][aria-selected=true] { background: var(--text); color: var(--ed-on-ink); box-shadow: none; text-shadow: none; }
 :root[data-style="editorial"] :is(.theme-picker, .accent-picker) { background: var(--field-bg); border-radius: var(--radius-pill); }
 :root[data-style="editorial"] .theme-picker .theme-opt { border-color: transparent; background: transparent; }
-:root[data-style="editorial"] .theme-picker .theme-opt:hover { background: color-mix(in srgb, var(--text) 10%, transparent); color: var(--text); }
+:root[data-style="editorial"] .theme-picker .theme-opt:hover { background: transparent; color: var(--accent); border-color: var(--accent); box-shadow: none; }
 :root[data-style="editorial"] .theme-picker .theme-opt[aria-checked="true"] { background: var(--text); color: var(--ed-on-ink); border-color: var(--text); }
-:root[data-style="editorial"] .accent-swatch, :root[data-style="editorial"] .accent-swatch:hover { border: 0; background: transparent; }
+/* Muestras de acento: el hover enseña el color de ESA muestra (anillo), no el acento actual */
+:root[data-style="editorial"] .accent-swatch, :root[data-style="editorial"] .accent-swatch:hover { border: 0; background: transparent; box-shadow: none; }
 :root[data-style="editorial"] .sw-dot { box-shadow: 0 0 0 1px var(--ed-line); }
 :root[data-style="editorial"] .accent-swatch:hover .sw-dot { box-shadow: 0 0 0 2px var(--ed-line); }
 :root[data-style="editorial"] .accent-swatch[aria-checked="true"] .sw-dot { border-color: var(--ed-surface); box-shadow: 0 0 0 2px var(--text); }

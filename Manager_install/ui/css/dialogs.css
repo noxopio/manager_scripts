@@ -32,7 +32,7 @@ dialog textarea { width: 100%; height: 55vh; font: 12px/1.45 ui-monospace, Conso
 /* Categorías (Tab / Shift+Tab): la activa en neón, como las pestañas de la Guía */
 .cmd-cats { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
 .cmd-cat { padding: 3px 11px; font-size: 12px; border-radius: var(--radius-pill); background: transparent; border-color: transparent; box-shadow: none; color: var(--muted); }
-.cmd-cat:hover { color: var(--text); background: var(--control-bg); }
+.cmd-cat:hover { color: var(--accent); background: var(--control-bg); }
 .cmd-cat[aria-pressed=true] { color: var(--accent); background: var(--field-bg); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, transparent), 0 0 12px var(--accent-soft); }
 /* Cabeceras de sección y aviso de repos */
 .cmd-head { padding: 10px 12px 4px; font-size: 10px; font-weight: 700; letter-spacing: .25em; text-transform: uppercase; color: var(--muted); }

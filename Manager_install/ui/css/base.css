@@ -73,7 +73,9 @@ button {
   box-shadow: var(--neu-out); /* controles en relieve; al pulsar se hunden */
   transition: background .15s, border-color .15s, box-shadow .15s, transform .05s;
 }
-button:hover { background: var(--control-bg-hover); border-color: var(--accent); }
+/* Hover común a todos los temas: contorno, texto y halo en el acento elegido. :where() deja la especificidad de
+   "button:hover" para que .primary / .danger (declarados después) conserven su color; los desactivados no reaccionan */
+button:hover:where(:not(:disabled)) { background: var(--control-bg-hover); border-color: var(--accent); color: var(--accent); box-shadow: var(--neu-out), var(--accent-halo); }
 button:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--neu-in); }
 button:focus-visible { outline: none; box-shadow: var(--neu-out), 0 0 0 3px var(--accent-soft); border-color: var(--accent); }
 button:disabled { opacity: .45; cursor: default; box-shadow: none; }
@@ -82,7 +84,8 @@ button.primary { background: var(--accent); color: var(--accent-text); border-co
 button.primary:hover { background: var(--accent-strong); box-shadow: var(--neu-out), 0 0 16px var(--accent-soft); }
 button.primary:disabled:hover { background: var(--accent); }
 button.danger { color: var(--err); }
-button.danger:hover { border-color: var(--err); }
+button.danger:hover { border-color: var(--err); box-shadow: var(--neu-out), 0 0 8px color-mix(in srgb, var(--err) 35%, transparent); }
+button.danger:disabled:hover { box-shadow: none; }
 button.danger-solid { background: var(--err); color: #fff; border-color: transparent; font-weight: 600; }
 button.danger-solid:hover { background: color-mix(in srgb, var(--err) 80%, #000); border-color: transparent; box-shadow: var(--neu-out), 0 0 16px color-mix(in srgb, var(--err) 35%, transparent); }
 button.sm { padding: 3px 9px; font-size: 12px; border-radius: 7px; }

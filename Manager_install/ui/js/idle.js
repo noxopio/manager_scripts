@@ -133,6 +133,7 @@ if (typeof document !== 'undefined') {
   }
   function closeBreak(nextLast) {
     localStorage.setItem(BREAK_LAST_KEY, String(nextLast));
+    lastBreakNotify = 0;
     breakCard.hidden = true;
     breakWaiting = false;
     scheduleBreak();
@@ -165,15 +166,31 @@ if (typeof document !== 'undefined') {
     const minutes = breakMinutes();
     if (!minutes) return;
     if (!breakDue(Date.now(), breakLast(), minutes)) return scheduleBreak();
-    // Ya avisada (a la vista o esperando un diálogo): solo se actualiza el tiempo; nunca se apilan avisos
-    if (breakShown() || breakWaiting) return presentBreak();
+    // Ya avisada (a la vista o esperando un diálogo): se actualiza el tiempo; nunca se apilan avisos.
+    // Si sigues fuera del panel, la notificación se repite como mucho cada SNOOZE_MS.
+    if (breakShown() || breakWaiting) {
+      presentBreak();
+      if (Date.now() - lastBreakNotify >= SNOOZE_MS) notifyBreak();
+      return;
+    }
     if (outsideWorkday()) { localStorage.setItem(BREAK_LAST_KEY, String(Date.now())); return scheduleBreak(); } // se salta esta vuelta
     presentBreak();
-    // Con el panel en segundo plano y Avisos activado, también notificación del sistema
-    const m = BREAK_MESSAGES[Math.max(0, lastBreakMessage)];
-    import('./notify.js').then((n) => n.notifyAway(`Pausa activa · llevas ${elapsedMin()} min`,
-      `${m.l2[0]}${m.l2.slice(1).toLowerCase()}: ${m.l3}`, { tag: 'mfs-break' }));
+    notifyBreak();
   }
+  // Con el panel en segundo plano y Avisos activado, también notificación del sistema. Se queda en pantalla
+  // hasta atenderla (requireInteraction) y, con el mismo tag, vuelve a mostrarse en cada pausa (renotify).
+  let lastBreakNotify = 0;
+  function notifyBreak() {
+    const m = BREAK_MESSAGES[Math.max(0, lastBreakMessage)];
+    import('./notify.js').then((n) => {
+      const shown = n.notifyAway(`Pausa activa · llevas ${elapsedMin()} min`,
+        `${m.l2[0]}${m.l2.slice(1).toLowerCase()}: ${m.l3}`,
+        { tag: 'mfs-break', requireInteraction: true, onClick: () => { if (breakShown()) document.querySelector('#breakDone').focus(); } });
+      if (shown) lastBreakNotify = Date.now();
+    });
+  }
+  // Latido del servidor (stream.js, cada 25 s): los timers largos se congelan en pestañas ocultas; el SSE no
+  document.addEventListener('mfs:tick', () => checkBreak());
   document.querySelector('#breakDone').addEventListener('click', () => closeBreak(Date.now()));
   // Posponer: la próxima pausa dentro de 10 min (se retrasa la marca de la última pausa)
   document.querySelector('#breakSnooze').addEventListener('click', () => closeBreak(Date.now() - breakMinutes() * 60000 + SNOOZE_MS));
@@ -222,9 +239,18 @@ if (typeof document !== 'undefined') {
   // Valor guardado que ya no está en la lista (p. ej. el "1 min" de pruebas): se trata como desactivado y se borra
   if (!breakSelect.value) { breakSelect.value = '0'; localStorage.removeItem(BREAK_KEY); }
   breakOnly.checked = localStorage.getItem(BREAK_ONLY_KEY) !== '0';
+  // Pausas activadas sin Avisos: en segundo plano no llegarían. Se indica bajo el selector.
+  const breakHint = document.querySelector('#breakNotifyHint');
+  const updateBreakHint = () => {
+    const notifyOn = localStorage.getItem('mfs.notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
+    breakHint.hidden = !breakMinutes() || notifyOn;
+  };
+  document.addEventListener('mfs:notify-pref', updateBreakHint);
+  updateBreakHint();
   breakSelect.addEventListener('change', () => {
     localStorage.setItem(BREAK_KEY, breakSelect.value);
     localStorage.setItem(BREAK_LAST_KEY, String(Date.now()));
+    updateBreakHint();
     scheduleBreak();
   });
   breakOnly.addEventListener('change', () => localStorage.setItem(BREAK_ONLY_KEY, breakOnly.checked ? '1' : '0'));

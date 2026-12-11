@@ -32,6 +32,8 @@
   --accent-strong: #9c8cf0;
   --accent-text: #15121f;
   --accent-soft: rgba(180, 167, 245, .16);
+  /* Halo de hover en todos los temas: sigue al acento elegido (data-accent cambia --accent en este mismo :root) */
+  --accent-halo: 0 0 8px color-mix(in srgb, var(--accent) 35%, transparent);
   --ok: #7fd1c0;
   --err: #f08aa0;
   --run: #9fb4ff;
