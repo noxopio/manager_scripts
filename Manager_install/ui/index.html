@@ -293,10 +293,12 @@
     </div>
     <!-- Buscar en el log (Ctrl+F con el foco en el panel): Enter / Shift+Enter para moverse entre coincidencias -->
     <div class="log-search" role="search">
-      <input type="text" id="logSearch" placeholder="Buscar en el log…" spellcheck="false" autocomplete="off" aria-label="Buscar en el log">
+      <input type="text" id="logSearch" placeholder="Buscar en el log… (Enter / Shift+Enter para saltar)" spellcheck="false" autocomplete="off" aria-label="Buscar en el log">
       <span class="log-count" id="logCount" aria-live="polite"></span>
-      <button class="sm" id="logPrev" title="Anterior (Shift+Enter)" aria-label="Coincidencia anterior" disabled>↑</button>
-      <button class="sm" id="logNext" title="Siguiente (Enter)" aria-label="Coincidencia siguiente" disabled>↓</button>
+      <!-- Saltar entre coincidencias de la búsqueda: solo aparecen con texto en el buscador (js/logview.js).
+           aria-disabled en vez de disabled: así el tooltip se ve también cuando no hay más coincidencias -->
+      <button class="sm" id="logPrev" title="Coincidencia anterior (Shift+Enter)" aria-label="Coincidencia anterior" aria-disabled="true" hidden>↑</button>
+      <button class="sm" id="logNext" title="Coincidencia siguiente (Enter)" aria-label="Coincidencia siguiente" aria-disabled="true" hidden>↓</button>
     </div>
     <!-- "M F S" grabado detrás de la consola: fijo (no se desplaza con el log) y sin capturar clics -->
     <div class="log-wrap">

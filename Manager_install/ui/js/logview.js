@@ -70,7 +70,15 @@ const search = {
     const n = this.ranges.length;
     $('#logCount').textContent = this.query() ? (n ? `${this.index + 1}/${n}` : '0/0') : '';
     $('#logSearch').classList.toggle('no-match', !!this.query() && !n);
-    $('#logPrev').disabled = $('#logNext').disabled = n < 2;
+    // Flechas: ocultas sin búsqueda; atenuadas (con tooltip) si no hay a dónde saltar
+    const q = this.query();
+    const canStep = n >= 2;
+    for (const [id, text] of [['#logPrev', 'Coincidencia anterior (Shift+Enter)'], ['#logNext', 'Coincidencia siguiente (Enter)']]) {
+      const b = $(id);
+      b.hidden = !q;
+      b.setAttribute('aria-disabled', String(!canStep));
+      b.title = canStep ? text : n === 1 ? `Solo hay una coincidencia de «${q}»` : `No hay coincidencias de «${q}»`;
+    }
     if (supportsHighlight) {
       CSS.highlights.set('log-search', new Highlight(...this.ranges));
       CSS.highlights.set('log-search-current', n ? new Highlight(this.ranges[this.index]) : new Highlight());

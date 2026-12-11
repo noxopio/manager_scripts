@@ -185,6 +185,10 @@ button.icon-only.has-own { color: var(--accent); } /* ⚙ de la tarjeta: el repo
 .log-search { display: flex; align-items: center; gap: 6px; padding: 0 14px 8px; }
 .log-search input { flex: 1; width: auto; min-width: 0; height: 30px; padding: 0 12px; border-radius: var(--radius-pill); font-size: 12px; }
 .log-search input.no-match { border-color: var(--err); }
+.log-search button[hidden] { display: none; }
+/* Flechas sin a dónde saltar: atenuadas y sin hover, pero con tooltip (aria-disabled, no disabled) */
+.log-search button[aria-disabled="true"],
+.log-search button[aria-disabled="true"]:hover { opacity: .45; cursor: default; color: inherit; border-color: var(--control-border); background: var(--control-bg); box-shadow: none; transform: none; }
 .log-count { min-width: 44px; font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 ::highlight(log-search) { background-color: color-mix(in srgb, var(--accent) 40%, transparent); color: #fff; }
 ::highlight(log-search-current) { background-color: var(--warn); color: #111; }

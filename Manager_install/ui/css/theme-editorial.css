@@ -39,6 +39,8 @@
 :root[data-style="editorial"] button:active:not(:disabled) { transform: scale(.97); box-shadow: none; }
 :root[data-style="editorial"] button:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent); border-color: var(--accent); }
 :root[data-style="editorial"] button:disabled:hover { background: var(--control-bg); color: var(--text); border-color: var(--control-border); box-shadow: none; }
+/* Flechas del buscador del log sin coincidencias a las que saltar: como desactivadas (ver components.css) */
+:root[data-style="editorial"] .log-search button[aria-disabled="true"]:is(:hover, :active) { background: var(--control-bg); color: var(--text); border-color: var(--control-border); box-shadow: none; transform: none; }
 :root[data-style="editorial"] button.sm { border-radius: var(--radius-pill); font-size: 11px; padding: 3px 10px; }
 :root[data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
 :root[data-style="editorial"] button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); box-shadow: none; }
