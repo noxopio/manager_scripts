@@ -58,7 +58,7 @@
         <span id="matrixText"></span>
       </div>
       <!-- A la derecha: aparecer/desaparecer no desplaza el resto de la barra -->
-      <button class="icon-btn" id="refresh" title="Recargar estado" aria-label="Recargar estado"></button>
+      <button class="icon-btn" id="refresh" title="Recargar lista y estado git (sin consultar el remoto)" aria-label="Recargar la lista y el estado de los repos"></button>
       <button class="icon-btn danger" id="shutdownBtn" title="Cerrar el panel detiene los procesos lanzados desde aquí" aria-label="Cerrar panel"></button>
     </span>
   </div>
@@ -450,19 +450,26 @@
     <span class="chips" id="fsDrives"></span>
     <button class="sm" id="fsHome">Carpeta de trabajo</button>
   </div>
-  <div class="row dlg-row">
-    <button id="fsUp" title="Carpeta padre">↑</button>
-    <input type="text" id="fsPath" class="grow" spellcheck="false">
+  <!-- Navegación (js/lists.js): atrás / adelante como un navegador, carpeta padre y ruta escribible.
+       aria-disabled en vez de disabled: el tooltip se ve también cuando no hay a dónde ir -->
+  <div class="row dlg-row fs-nav">
+    <button id="fsBack" title="Atrás (Alt+←)" aria-label="Atrás" aria-disabled="true">←</button>
+    <button id="fsFwd" title="Adelante (Alt+→)" aria-label="Adelante" aria-disabled="true">→</button>
+    <button id="fsUp" title="Carpeta padre (Retroceso)" aria-label="Carpeta padre" aria-disabled="true">↑</button>
+    <input type="text" id="fsPath" class="grow" spellcheck="false" aria-label="Ruta de la carpeta" title="Escribe o pega una ruta y pulsa Enter">
     <button id="fsGo">Ir</button>
   </div>
   <div class="row dlg-row">
-    <input type="text" id="fsQuery" placeholder="nombre del archivo (ej: listRep)" class="grow">
-    <button id="fsSearch">Buscar en subcarpetas</button>
+    <input type="text" id="fsQuery" placeholder="Filtrar aquí · Enter busca en subcarpetas" class="grow" aria-label="Filtrar por nombre" spellcheck="false" autocomplete="off">
+    <span class="muted fs-count" id="fsCount" aria-live="polite"></span>
+    <button id="fsSearch" title="Busca archivos .txt con ese nombre en esta carpeta y sus subcarpetas">Buscar en subcarpetas</button>
   </div>
   <div class="row dlg-row" id="fsRecentRow">
-    <span class="muted">Recientes:</span><span class="chips" id="fsRecent"></span>
+    <span class="muted">Recientes:</span><span class="chips fs-recent" id="fsRecent"></span>
   </div>
-  <div class="fslist" id="fsList"></div>
+  <!-- Migas: cada tramo de la ruta abre esa carpeta -->
+  <nav class="fs-crumbs" id="fsCrumbs" aria-label="Ruta actual"></nav>
+  <div class="fslist" id="fsList" role="listbox" aria-label="Carpetas y archivos .txt"></div>
   <div class="row dlg-foot">
     <span class="muted ellipsis grow" id="fsSelected">Ningún archivo seleccionado</span>
     <button id="fsNew">Nuevo .txt aquí</button>

@@ -27,10 +27,12 @@ export async function loadRepos() {
     state.first = false;
     clearTimeout(loaderTimer);
     render(data.missing ? `No existe ${data.file}. Usa "Editar lista" para crearlo.` : null);
+    return true;
   } catch (e) {
     clearTimeout(loaderTimer);
     if ($('#repos .repos-loading')) $('#repos').replaceChildren(emptyArtState('error', 'No se pudo cargar la lista', e.message));
     toast(e.message);
+    return false;
   }
 }
 

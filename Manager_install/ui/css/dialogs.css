@@ -95,6 +95,31 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 6px; font: 600 11px/1
 .fsitem.sel > .icon { color: inherit; }
 .fsitem .sub { color: var(--muted); font-size: 11px; margin-left: auto; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60%; }
 .fsitem.sel .sub { color: inherit; opacity: .8; }
+.fsitem[hidden] { display: none; }
+.fsitem:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.fsitem:hover > .icon, .fsitem:focus-visible > .icon { color: var(--accent); }
+.fsitem.sel:hover > .icon { color: inherit; }
+
+/* Navegación del explorador: atrás / adelante / padre sin a dónde ir → atenuados, con tooltip (aria-disabled) */
+.fs-nav button[aria-disabled="true"],
+.fs-nav button[aria-disabled="true"]:hover { opacity: .45; cursor: default; color: inherit; border-color: var(--control-border); background: var(--control-bg); box-shadow: none; transform: none; }
+.fs-count { font-size: 11.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fs-count:empty { display: none; }
+
+/* Migas de la ruta: cada tramo abre esa carpeta; el último es la carpeta actual */
+.fs-crumbs { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; margin: 0 0 6px; min-height: 26px; font-size: 12.5px; }
+.fs-crumb { padding: 2px 8px; border-color: transparent; background: transparent; box-shadow: none; color: var(--muted); max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-crumb.current { color: var(--text); font-weight: 600; }
+.fs-crumb-sep { color: var(--muted); opacity: .7; }
+.fs-crumb-more { position: relative; }
+.fs-crumb-more > summary { list-style: none; cursor: pointer; border: 1px solid transparent; border-radius: var(--radius-pill); }
+.fs-crumb-more > summary::-webkit-details-marker { display: none; }
+.fs-crumb-more > summary:hover, .fs-crumb-more[open] > summary { color: var(--accent); border-color: var(--accent); }
+.fs-crumb-menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 5; min-width: 180px; max-height: 40vh; overflow: auto; }
+
+/* Recientes: nombre tal cual (sin mayúsculas) para distinguir carpeta/archivo; la lista actual, marcada */
+.fs-recent button { text-transform: none; letter-spacing: 0; max-width: 32ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fs-recent button[aria-current="true"] { color: var(--accent); border-color: var(--accent); }
 /* Importar de GitHub */
 .gh-dialog { width: min(760px, 95vw); }
 .gh-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }

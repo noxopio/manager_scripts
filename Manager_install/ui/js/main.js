@@ -1,5 +1,5 @@
 // Punto de entrada: enlaza los eventos globales y arranca el panel.
-import { $, api, state, listName, loadCollapsed, saveCollapsed, saveRunCmd } from './core.js';
+import { $, api, state, toast, listName, loadCollapsed, saveCollapsed, saveRunCmd } from './core.js';
 import { icon } from './icons.js';
 import { loadRepos, render, runAction, stop, setGroupsBtn, showLoader } from './repos.js';
 import './git.js';
@@ -32,7 +32,15 @@ document.querySelectorAll('#sidebar [data-action], header [data-action]').forEac
   b.addEventListener('click', () => runAction(b.dataset.action, state.repos.map((r) => r.name).filter((n) => state.checked.has(n))))
 );
 $('#stopAll').onclick = () => stop(null);
-$('#refresh').onclick = loadRepos;
+// Recargar: el icono gira mientras carga y al terminar se confirma (si nada cambió, antes parecía no hacer nada)
+$('#refresh').onclick = async () => {
+  const b = $('#refresh');
+  if (b.getAttribute('aria-busy') === 'true') return; // ya está recargando
+  b.setAttribute('aria-busy', 'true'); b.classList.add('spinning');
+  try {
+    if (await loadRepos()) toast(`Estado actualizado · ${state.repos.length} repo${state.repos.length === 1 ? '' : 's'}`);
+  } finally { b.removeAttribute('aria-busy'); b.classList.remove('spinning'); }
+};
 $('#selectAll').onchange = (ev) => { state.checked = ev.target.checked ? new Set(state.repos.map((r) => r.name)) : new Set(); render(); };
 $('#list').onchange = () => { rememberList(listName()); loadLists(); loadCollapsed(); state.first = true; loadRepos(); };
 $('#toggleGroups').onclick = () => {

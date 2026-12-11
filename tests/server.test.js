@@ -475,6 +475,47 @@ test('slot git: con Run vivo solo status/commit/push/pull van en paralelo; nunca
   assert.equal(gitSummary('push', 'error', []), 'push con error · ver el log Git');
 });
 
+test('explorador: migas de la ruta (Windows, Unix, UNC, raíz)', async () => {
+  const { pathCrumbs } = await import('../Manager_install/ui/js/fs-path.js');
+  assert.deepEqual(pathCrumbs('C:\\Users\\DARK-'), [
+    { label: 'C:', path: 'C:\\' }, { label: 'Users', path: 'C:\\Users' }, { label: 'DARK-', path: 'C:\\Users\\DARK-' },
+  ]);
+  assert.deepEqual(pathCrumbs('C:\\'), [{ label: 'C:', path: 'C:\\' }]);
+  assert.deepEqual(pathCrumbs('/home/nox/tools', '/'), [
+    { label: '/', path: '/' }, { label: 'home', path: '/home' }, { label: 'nox', path: '/home/nox' }, { label: 'tools', path: '/home/nox/tools' },
+  ]);
+  assert.deepEqual(pathCrumbs('\\\\srv\\share\\listas'), [
+    { label: '\\\\srv\\share', path: '\\\\srv\\share\\' }, { label: 'listas', path: '\\\\srv\\share\\listas' },
+  ]);
+  assert.deepEqual(pathCrumbs(''), []);
+});
+
+test('explorador: recientes con etiquetas distintas aunque el archivo se llame igual', async () => {
+  const { recentLabels } = await import('../Manager_install/ui/js/fs-path.js');
+  assert.deepEqual(recentLabels(['C:\\tools\\manager_scripts\\listRep.txt', 'C:\\work\\apis\\listRep.txt']),
+    ['manager_scripts/listRep.txt', 'apis/listRep.txt']);
+  assert.deepEqual(recentLabels(['C:\\a\\x\\listRep.txt', 'C:\\b\\x\\listRep.txt', 'C:\\c\\otra.txt']),
+    ['a/x/listRep.txt', 'b/x/listRep.txt', 'c/otra.txt']);
+  assert.deepEqual(recentLabels(['listRep.txt']), ['listRep.txt']);
+});
+
+test('explorador: historial atrás/adelante como un navegador', async () => {
+  const { historyPush, HISTORY_MAX } = await import('../Manager_install/ui/js/fs-path.js');
+  let h = { list: [], pos: -1 };
+  h = historyPush(h, { dir: 'C:\\' });
+  h = historyPush(h, { dir: 'C:\\Users' });
+  h = historyPush(h, { dir: 'C:\\Users' }); // misma vista: no se duplica
+  assert.equal(h.list.length, 2);
+  h = { ...h, pos: 0 }; // atrás
+  h = historyPush(h, { dir: 'D:\\' }); // navegar desde atrás descarta lo de delante
+  assert.deepEqual(h.list.map((e) => e.dir), ['C:\\', 'D:\\']);
+  h = historyPush(h, { dir: 'D:\\', search: 'listRep' }); // una búsqueda es otra vista
+  assert.equal(h.pos, 2);
+  for (let i = 0; i < HISTORY_MAX + 10; i++) h = historyPush(h, { dir: `C:\\d${i}` });
+  assert.equal(h.list.length, HISTORY_MAX);
+  assert.equal(h.pos, HISTORY_MAX - 1);
+});
+
 test('palette: filtro de comandos por palabras, sin tildes', async () => {
   const { filterCommands } = await import('../Manager_install/ui/js/palette.js');
   const cmds = [

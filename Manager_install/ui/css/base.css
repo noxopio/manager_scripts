@@ -90,6 +90,11 @@ button.danger-solid { background: var(--err); color: #fff; border-color: transpa
 button.danger-solid:hover { background: color-mix(in srgb, var(--err) 80%, #000); border-color: transparent; box-shadow: var(--neu-out), 0 0 16px color-mix(in srgb, var(--err) 35%, transparent); }
 button.sm { padding: 3px 9px; font-size: 12px; border-radius: 7px; }
 .icon-btn { display: inline-flex; align-items: center; gap: 6px; }
+/* Recargar estado: el icono gira mientras carga (js/main.js) */
+#refresh.spinning .icon { animation: spin .8s linear infinite; }
+#refresh[aria-busy="true"] { cursor: progress; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #refresh.spinning .icon { animation: none; opacity: .5; } }
 .icon { width: 16px; height: 16px; flex: 0 0 16px; display: inline-block; vertical-align: middle; }
 .sep { width: 1px; height: 22px; background: var(--border); margin: 0 4px; }
 
