@@ -9,6 +9,7 @@
 <script src="js/theme-boot.js"></script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/dialogs.css">
 <link rel="stylesheet" href="css/theme-editorial.css">
 <style>
   /* Selector «Launch Pad» (ui/hub.js): una tarjeta centrada con las carpetas de mfs launcher */
@@ -54,8 +55,19 @@
     Este selector se cierra solo al abrir un panel o tras 10 min sin uso.
   </p>
 </main>
+<!-- Diálogo propio (js/dialogs.js, el mismo del panel) para Renombrar y Quitar, en vez de prompt()/confirm() -->
+<dialog id="askDialog">
+  <strong id="askTitle"></strong>
+  <pre id="askMsg"></pre>
+  <input type="text" id="askInput" spellcheck="false" maxlength="80">
+  <div class="row dlg-foot">
+    <button id="askCancel">Cancelar</button>
+    <button class="primary" id="askOk">Aceptar</button>
+  </div>
+</dialog>
 <script type="module">
   import './js/favicon.js';
+  import { ask } from './js/dialogs.js';
   const $ = (s) => document.querySelector(s);
   const api = async (url, body) => {
     const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MFS': '1' }, body: JSON.stringify(body) } : {});
@@ -95,12 +107,13 @@
     }
   }
   async function forget(f) {
-    if (!confirm(`¿Quitar «${f.name}» de Launch Pad?\n${f.dir}\n\nNo borra la carpeta ni sus repos.`)) return;
+    const ok = await ask({ title: 'Quitar de Launch Pad', message: `«${f.name}»\n${f.dir}\n\nNo borra la carpeta ni sus repos.`, okText: 'Quitar', danger: true });
+    if (!ok) return;
     try { await api('/api/forget', { dir: f.dir }); load(); } catch (e) { showError(e.message); }
   }
   async function rename(f) {
-    const name = prompt('Nombre en Launch Pad:', f.name);
-    if (!name || name.trim() === f.name) return;
+    const name = await ask({ title: 'Renombrar carpeta', message: f.dir, input: true, value: f.name, okText: 'Guardar' });
+    if (!name || name === f.name) return;
     try { await api('/api/rename', { dir: f.dir, name: name.trim() }); load(); } catch (e) { showError(e.message); }
   }
 
@@ -158,7 +171,8 @@
   let firstLoad = true;
   load();
   // Estado al día (paneles que se abren o cierran) mientras la página está a la vista
-  setInterval(() => { if (document.visibilityState === 'visible') load(); }, 5000);
+  // (no con un diálogo abierto: la lista no se mueve por debajo)
+  setInterval(() => { if (document.visibilityState === 'visible' && !document.querySelector('dialog[open]')) load(); }, 5000);
 </script>
 </body>
 </html>
