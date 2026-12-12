@@ -73,27 +73,37 @@ mfs ui --reuse                     # si ya hay un panel en esta carpeta, abre es
 | Dirección | Escucha solo en `127.0.0.1` |
 | Puerto | Sin `--port`: el primero libre desde 4777 (hasta 20 intentos). Con `--port` o `MFS_UI_PORT`: exactamente ese, o falla |
 | Carpeta de trabajo | La carpeta desde la que se lanza. Ahí busca los repos y crea las listas nuevas |
-| `--reuse` | Si ya hay un panel abierto en esta carpeta, abre ese en el navegador y no arranca otro. Si no hay ninguno, arranca normal. Lo usa el acceso directo de [`mfs launcher`](#abrir-el-panel-con-doble-clic) |
+| `--reuse` | Si ya hay un panel abierto en esta carpeta, abre ese en el navegador y no arranca otro. Si no hay ninguno, arranca normal. Lo usa el selector [Launch Pad](#abrir-el-panel-con-doble-clic) |
 
 Se pueden abrir varios paneles, uno por carpeta. Cada uno tiene sus procesos, sus logs y su **Detener todo**.
 
 ### Abrir el panel con doble clic
 
+Un **único icono «Launch Pad»** abre un selector con tus carpetas de trabajo. No se crea un icono por carpeta.
+
 ```bash
 cd /ruta/donde/estan/los/repos
-mfs launcher                 # «Launch Pad - repos» en el Escritorio y en Menú Inicio
-mfs launcher clientes        # con otro nombre: «Launch Pad - clientes»
-mfs launcher --remove        # quita todos los accesos creados
+mfs launcher                 # añade esta carpeta a Launch Pad (la primera vez crea el icono)
+mfs launcher clientes        # con otro nombre en el selector
+mfs launcher --list          # carpetas de Launch Pad (⚠ las que ya no existen)
+mfs launcher --forget        # quita esta carpeta de la lista
+mfs launcher --remove        # quita el icono y la lista
 ```
 
-- El acceso abre el panel de la carpeta **desde la que lo creaste**. Para varias carpetas, crea un acceso en cada una.
-- **Windows**: `.lnk` en el Escritorio y en Menú Inicio, con icono propio. La consola de Git Bash se abre **minimizada** en la barra de tareas.
-- **Linux**: `.desktop` en el menú de aplicaciones y en el Escritorio. **macOS**: `.command` en el Escritorio. En ambos se abre una terminal.
-- **Si ya hay un panel abierto para esa carpeta**, no arranca otro: abre el navegador en el que existe. Un doble clic de más no duplica paneles.
-- **Cerrar**: ⏻ **Cerrar panel**, o cerrar la consola, que también detiene los procesos (como `Ctrl+C`).
-- Si el panel termina con un error (falta Node, puerto ocupado…), la consola no se cierra: muestra el error y espera `Enter`.
-- Si mueves o renombras la carpeta, el acceso deja de funcionar: vuelve a ejecutar `mfs launcher` desde la nueva ruta.
-- `mfs update` conserva los accesos. Desinstalar los quita (se apuntan en `~/.mfs_ui/launchers.txt`).
+**El icono** está en el Escritorio y en el Menú Inicio (Windows), en el menú de aplicaciones (Linux, `.desktop`) o en el Escritorio (macOS, `.command`). Al abrirlo:
+- se abre el **selector** en el navegador (`http://127.0.0.1:4776`), con la consola de Git Bash minimizada en Windows;
+- cada carpeta muestra su nombre, su ruta y su estado: **● abierto :4777**, la última vez que se usó, o **⚠ la carpeta ya no existe**. Se ordenan por último uso;
+- **Abrir** (o `Enter`) arranca el panel de esa carpeta y te lleva a él cuando está listo. Si ya estaba abierto, te lleva al que existe: un clic de más no duplica paneles;
+- **Renombrar** cambia el nombre que se ve en el selector. **Quitar** (o `Supr`) la saca de la lista sin borrar nada del disco;
+- si un panel no arranca, el error aparece en el propio selector. El log completo queda en `~/.mfs_ui/logs/panel-<nombre>.log`;
+- el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza.
+
+Otros detalles:
+- Los paneles abiertos desde el selector **no tienen consola**: se cierran con ⏻ **Cerrar panel**.
+- Una carpeta movida o renombrada sale con ⚠: quítala y vuelve a ejecutar `mfs launcher` desde la nueva ruta.
+- `mfs update` conserva el icono y la lista. Desinstalar los quita.
+- Se guarda en `~/.mfs_ui/`: `folders.tsv` (la lista), `launchers.txt` (el icono) y `hub.json` (el selector abierto).
+- Si vienes de la 8.29 (un acceso por carpeta, «Launch Pad - x»), el primer `mfs launcher` pasa esas carpetas a la lista y borra los iconos antiguos.
 - Por qué un acceso directo y no un `.exe`: un ejecutable tendría que empaquetar Node (unos 80 MB), seguiría necesitando Git Bash, los antivirus suelen bloquear los `.exe` sin firmar y habría que recompilarlo en cada versión. El acceso directo usa lo que ya está instalado.
 
 ---

@@ -113,7 +113,7 @@ set -e
 source "$(dirname "$0")/manager_logs.sh"
 
 FILE_NAME="$(basename "$0")"
-COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor" "launcher")
+COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor" "launcher" "hub")
 # Las lecturas de git (status) no toman el index.lock "opcional": si se cortan no dejan bloqueos.
 export GIT_OPTIONAL_LOCKS=0
 BRANCH="main"  # Rama por defecto (sin -b, pull usa la de cada repo: "#> branch:" o la rama por defecto del remoto)
@@ -322,54 +322,55 @@ doctor_check() {
     [ "$fails" -eq 0 ]
 }
 
-## mfs launcher: acceso directo «Launch Pad - <carpeta>» que abre el panel de ESTA carpeta con doble clic.
-## Windows: .lnk en el Escritorio y en Menú Inicio (consola minimizada). Linux: .desktop. macOS: .command.
-## Abre "mfs ui --reuse": si ya hay un panel para la carpeta, solo abre el navegador en él.
-## Si el panel termina con error, la consola espera Enter para que se pueda leer.
-## Los accesos creados se apuntan en ~/.mfs_ui/launchers.txt (para --remove y la desinstalación).
+## mfs launcher: un único acceso directo «Launch Pad» (Escritorio y Menú Inicio) que abre el selector de carpetas
+## (ui/hub.js, http://127.0.0.1:4776). "mfs launcher" añade la carpeta actual a su lista (~/.mfs_ui/folders.tsv,
+## gestionada por ui/folders.js) y, la primera vez, crea el icono. Desde el selector se abre el panel de cualquier
+## carpeta de la lista, o se reutiliza el que ya esté abierto.
+## Windows: .lnk con la consola del selector minimizada. Linux: .desktop. macOS: .command.
+## El icono se apunta en ~/.mfs_ui/launchers.txt (para --remove y la desinstalación).
 LAUNCHERS_FILE="$HOME/.mfs_ui/launchers.txt"
+LAUNCHER_NAME="Launch Pad"
 
 launcher_remember() {
     mkdir -p "$(dirname "$LAUNCHERS_FILE")"
     { grep -vxF "$1" "$LAUNCHERS_FILE" 2>/dev/null || true; echo "$1"; } > "$LAUNCHERS_FILE.tmp" && mv "$LAUNCHERS_FILE.tmp" "$LAUNCHERS_FILE"
 }
-
-launcher_remove() {
-    local f n=0
-    if [ ! -s "$LAUNCHERS_FILE" ]; then log_info "No hay accesos directos creados con mfs launcher."; return 0; fi
-    while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        if [ -e "$f" ]; then rm -f "$f" && log_info "Eliminado: $f" && n=$((n + 1)); fi
-    done < "$LAUNCHERS_FILE"
-    rm -f "$LAUNCHERS_FILE"
-    log_success "$n acceso(s) directo(s) eliminado(s)."
+launcher_forget_file() {
+    [ -f "$LAUNCHERS_FILE" ] || return 0
+    { grep -vxF "$1" "$LAUNCHERS_FILE" || true; } > "$LAUNCHERS_FILE.tmp" && mv "$LAUNCHERS_FILE.tmp" "$LAUNCHERS_FILE"
 }
 
-launcher_create() {
-    local dir label name script icon cmd
-    dir="$(pwd)"
-    label="${1:-$(basename "$dir")}"
-    label="${label//[\\\/:*?\"<>|]/-}"          # sin caracteres prohibidos en nombres de archivo
-    name="Launch Pad - $label"
-    script="$INSTALL_DIR/manager_repo.sh"
-    [ -f "$script" ] || script="$(cd "$(dirname "$0")" && pwd)/manager_repo.sh"  # sin instalar: el del repo
-    icon="$(dirname "$script")/ui/launchpad"
-    # Instalación anterior sin icono: el del script que se está ejecutando
-    [ -f "$icon.ico" ] || icon="$(cd "$(dirname "$0")" && pwd)/ui/launchpad"
-    # Git Bash: rutas reales (C:/...), no alias de montaje como /tmp, que dependen del entorno de la consola
-    if command -v cygpath >/dev/null 2>&1; then dir="$(cygpath -m "$dir")"; script="$(cygpath -m "$script")"; fi
-    case "$dir$script" in *"'"*) log_error "La ruta contiene comillas simples ('): no se puede crear el acceso directo."; return 1 ;; esac
-    # Lo que ejecuta el acceso: ir a la carpeta, abrir el panel (o reutilizar el abierto) y, si falla, esperar Enter
-    cmd="cd '$dir' && '$script' ui --reuse || { echo; read -rp 'El panel terminó con un error. Pulsa Enter para cerrar...'; }"
+# Ruta que entiende Node (en Git Bash, la de Windows)
+native_path() { if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s' "$1"; fi; }
+
+# Copia de mfs que usará el icono: la instalada si ya trae el selector; si no (sin instalar o anterior a 8.30), la del repo
+launcher_paths() {
+    local here
+    here="$(cd "$(dirname "$0")" && pwd)"
+    if [ -f "$INSTALL_DIR/ui/hub.js" ]; then L_DIR="$INSTALL_DIR"; else L_DIR="$here"; fi
+    L_SCRIPT="$L_DIR/manager_repo.sh"
+    L_UI="$L_DIR/ui"
+}
+launcher_folders() { node "$(native_path "$L_UI/folders.js")" "$@"; }
+
+# Crea (o reescribe, para que apunte a la copia actual) el icono único «Launch Pad»
+launcher_icon() {
+    local script="$L_SCRIPT" icon="$L_UI/launchpad" cmd fresh=1 f
+    if [ -s "$LAUNCHERS_FILE" ]; then
+        while IFS= read -r f; do [ -e "$f" ] && fresh=0; done < "$LAUNCHERS_FILE"
+    fi
+    command -v cygpath >/dev/null 2>&1 && script="$(cygpath -m "$script")"
+    case "$script" in *"'"*) log_error "La ruta de mfs contiene comillas simples ('): no se puede crear el acceso directo."; return 1 ;; esac
+    # Abre el selector; si falla, la consola espera Enter para que se pueda leer el error
+    cmd="'$script' hub || { echo; read -rp 'Launch Pad terminó con un error. Pulsa Enter para cerrar...'; }"
 
     if command -v cygpath >/dev/null 2>&1 && command -v powershell.exe >/dev/null 2>&1; then
         # Windows (Git Bash): .lnk con WScript.Shell. Los valores van por variables de entorno: sin problemas de comillas
-        local bash_exe
+        local bash_exe out p
         bash_exe="$(cygpath -w /)bin\\bash.exe"
         [ -f "$(cygpath -u "$bash_exe")" ] || bash_exe="$(cygpath -w "$BASH")"
-        local out
-        out="$(MFS_LNK_NAME="$name" MFS_LNK_TARGET="$bash_exe" MFS_LNK_ARGS="-lc \"$cmd\"" \
-            MFS_LNK_DIR="$(cygpath -w "$dir")" MFS_LNK_ICON="$(cygpath -w "$icon.ico")" \
+        out="$(MFS_LNK_NAME="$LAUNCHER_NAME" MFS_LNK_TARGET="$bash_exe" MFS_LNK_ARGS="-lc \"$cmd\"" \
+            MFS_LNK_DIR="$(cygpath -w "$HOME")" MFS_LNK_ICON="$(cygpath -w "$icon.ico")" \
             powershell.exe -NoProfile -NonInteractive -Command '
                 $ErrorActionPreference = "Stop"
                 [Console]::OutputEncoding = [Text.Encoding]::UTF8   # rutas con tildes (p. ej. Escritorio en OneDrive)
@@ -382,48 +383,127 @@ launcher_create() {
                     $l.WorkingDirectory = $env:MFS_LNK_DIR
                     $l.WindowStyle = 7
                     $l.IconLocation = $env:MFS_LNK_ICON + ",0"
-                    $l.Description = "Panel mfs de " + $env:MFS_LNK_DIR
+                    $l.Description = "Launch Pad: elige una carpeta y abre su panel mfs"
                     $l.Save()
                     Write-Output $path
                 }' | tr -d '\r')" || { log_error "No se pudo crear el acceso directo (PowerShell)."; return 1; }
-        local p
-        while IFS= read -r p; do [ -n "$p" ] && launcher_remember "$(cygpath -u "$p")" && log_info "Creado: $p"; done <<< "$out"
+        while IFS= read -r p; do
+            [ -n "$p" ] || continue
+            launcher_remember "$(cygpath -u "$p")"
+            [ "$fresh" = 1 ] && log_info "Creado: $p"
+        done <<< "$out"
     elif [ "$(uname)" = "Darwin" ]; then
-        local file="$HOME/Desktop/$name.command"
+        local file="$HOME/Desktop/$LAUNCHER_NAME.command"
         printf '#!/bin/bash\n%s\n' "$cmd" > "$file" && chmod +x "$file" || { log_error "No se pudo crear $file"; return 1; }
-        launcher_remember "$file"; log_info "Creado: $file"
+        launcher_remember "$file"; [ "$fresh" = 1 ] && log_info "Creado: $file"
     else
         local apps="${XDG_DATA_HOME:-$HOME/.local/share}/applications" desk file entry
         desk="$(command -v xdg-user-dir >/dev/null 2>&1 && xdg-user-dir DESKTOP || echo "$HOME/Desktop")"
         entry="[Desktop Entry]
 Type=Application
-Name=$name
-Comment=Panel mfs de $dir
+Name=$LAUNCHER_NAME
+Comment=Elige una carpeta y abre su panel mfs
 Exec=bash -lc \"$cmd\"
 Icon=$icon.png
 Terminal=true
 Categories=Development;"
         mkdir -p "$apps"
-        for file in "$apps/mfs-launchpad-$label.desktop" "$desk/mfs-launchpad-$label.desktop"; do
+        for file in "$apps/mfs-launchpad.desktop" "$desk/mfs-launchpad.desktop"; do
             [ -d "$(dirname "$file")" ] || continue
             printf '%s\n' "$entry" > "$file" && chmod +x "$file" || continue
             command -v gio >/dev/null 2>&1 && gio set "$file" metadata::trusted true 2>/dev/null
-            launcher_remember "$file"; log_info "Creado: $file"
+            launcher_remember "$file"; [ "$fresh" = 1 ] && log_info "Creado: $file"
         done
     fi
-    log_success "Acceso directo «$name» listo: abre el panel de $dir con doble clic."
-    log_info "Para quitarlo: mfs launcher --remove"
+    return 0
+}
+
+# Accesos de 8.29 (uno por carpeta, «Launch Pad - x»): su carpeta pasa a la lista y el icono se borra
+launcher_migrate() {
+    [ -s "$LAUNCHERS_FILE" ] || return 0
+    local f base dir label n=0 args
+    while IFS= read -r f; do
+        base="$(basename "$f")"
+        case "$base" in "Launch Pad - "*.lnk|"Launch Pad - "*.command|mfs-launchpad-*.desktop) ;; *) continue ;; esac
+        if [ -e "$f" ]; then
+            if [[ "$base" == *.lnk ]] && command -v powershell.exe >/dev/null 2>&1; then
+                args="$(MFS_LNK="$(cygpath -w "$f")" powershell.exe -NoProfile -NonInteractive -Command \
+                    '[Console]::OutputEncoding = [Text.Encoding]::UTF8; (New-Object -ComObject WScript.Shell).CreateShortcut($env:MFS_LNK).Arguments' | tr -d '\r')"
+            else
+                args="$(cat "$f")"
+            fi
+            dir="$(printf '%s' "$args" | sed -n "s/.*cd '\([^']*\)'.*/\1/p" | head -1)"
+            label="${base#Launch Pad - }"; label="${label#mfs-launchpad-}"; label="${label%.*}"
+            if [ -n "$dir" ]; then launcher_folders add "$(native_path "$dir")" "$label" >/dev/null && n=$((n + 1)); fi
+            rm -f "$f"
+        fi
+        launcher_forget_file "$f"
+    done < <(cat "$LAUNCHERS_FILE")
+    [ "$n" -gt 0 ] && log_info "$n acceso(s) por carpeta de la versión anterior pasan a la lista de Launch Pad (y se quitan sus iconos)."
+    return 0
+}
+
+launcher_add() {
+    command -v node >/dev/null 2>&1 || { log_error "No se encuentra Node.js (lo necesita el panel). Instala Node 18 o superior."; return 1; }
+    launcher_paths
+    launcher_migrate
+    local res here
+    here="$(native_path "$(pwd)")"
+    res="$(launcher_folders add "$here" ${1:+"$1"})" || { log_error "No se pudo guardar la carpeta en la lista."; return 1; }
+    launcher_icon || return 1
+    if [ "$res" = "añadida" ]; then log_success "Carpeta añadida a Launch Pad: $here"
+    else log_success "La carpeta ya estaba en Launch Pad${1:+ (nombre: $1)}: $here"; fi
+    log_info "Ábrela con el icono «$LAUNCHER_NAME» del Escritorio o del Menú Inicio.  ·  mfs launcher --list para ver todas"
+}
+
+launcher_list() {
+    command -v node >/dev/null 2>&1 || { log_error "No se encuentra Node.js."; return 1; }
+    launcher_paths
+    local out dir name used state
+    out="$(launcher_folders list)"
+    if [ -z "$out" ]; then log_info "Launch Pad no tiene carpetas. Añade una con: mfs launcher (desde la carpeta)"; return 0; fi
+    printf "\n  %-24s %-20s %s\n" "NOMBRE" "ÚLTIMO USO (UTC)" "CARPETA"
+    while IFS=$'\t' read -r dir name used state; do
+        if [ "$state" = "falta" ]; then name="⚠ $name"; used="no existe"
+        elif [ "$used" = "-" ]; then used="sin usar"
+        else used="${used:0:10} ${used:11:5}"; fi   # 2026-12-11T19:17:21Z → 2026-12-11 19:17 (UTC)
+        printf "  %-24s %-20s %s\n" "$name" "$used" "$dir"
+    done <<< "$out"
+    echo
+}
+
+launcher_forget() {
+    command -v node >/dev/null 2>&1 || { log_error "No se encuentra Node.js."; return 1; }
+    launcher_paths
+    if [ "$(launcher_folders forget "$(native_path "$(pwd)")")" = "quitada" ]; then log_success "Carpeta quitada de Launch Pad: $(pwd)"
+    else log_info "Esta carpeta no estaba en Launch Pad."; fi
+}
+
+launcher_remove() {
+    local f n=0
+    if [ -s "$LAUNCHERS_FILE" ]; then
+        while IFS= read -r f; do
+            [ -n "$f" ] || continue
+            if [ -e "$f" ]; then rm -f "$f" && log_info "Eliminado: $f" && n=$((n + 1)); fi
+        done < "$LAUNCHERS_FILE"
+    fi
+    rm -f "$LAUNCHERS_FILE" "$HOME/.mfs_ui/folders.tsv" "$HOME/.mfs_ui/hub.json"
+    log_success "Launch Pad quitado: $n acceso(s) directo(s) y la lista de carpetas."
 }
 
 launcher_command() {
     case "$1" in
         --remove) launcher_remove ;;
+        --list) launcher_list ;;
+        --forget) launcher_forget ;;
         --help|-h)
-            log_info "Uso: mfs launcher [nombre]   (desde la carpeta de trabajo: acceso directo que abre su panel)" "no-prefix"
-            log_info "     mfs launcher --remove   (quita los accesos creados con mfs launcher)" "no-prefix"
+            log_info "Uso: mfs launcher [nombre]   (añade la carpeta actual a Launch Pad; la primera vez crea el icono)" "no-prefix"
+            log_info "     mfs launcher --list     (carpetas de Launch Pad; ⚠ las que ya no existen)" "no-prefix"
+            log_info "     mfs launcher --forget   (quita la carpeta actual de la lista)" "no-prefix"
+            log_info "     mfs launcher --remove   (quita el icono y la lista)" "no-prefix"
             ;;
         -*) log_error "Opción desconocida: $1 (usa mfs launcher --help)"; return 1 ;;
-        *) launcher_create "$1" ;;
+        *) launcher_add "$1" ;;
     esac
 }
 
@@ -432,6 +512,18 @@ handle_non_list_command() {
      case "$cmd" in
      launcher)
      launcher_command "${2:-}" || exit 1
+     ;;
+     hub)
+     # Selector «Launch Pad» (lo abre el icono de mfs launcher). Uso: mfs hub [--no-open]
+     if ! command -v node >/dev/null 2>&1; then
+         log_error "No se encuentra Node.js. Instala Node 18 o superior: https://nodejs.org"
+         exit 1
+     fi
+     # Los paneles que abre el selector necesitan saber dónde está bash (igual que mfs ui)
+     if [ -z "$MFS_BASH" ]; then
+         if command -v cygpath >/dev/null 2>&1; then export MFS_BASH="$(cygpath -w "$BASH")"; else export MFS_BASH="$BASH"; fi
+     fi
+     node "$(dirname "$0")/ui/hub.js" "${@:2}"
      ;;
      doctor)
      doctor_check || exit 1
@@ -511,7 +603,7 @@ handle_non_list_command() {
      exit 0
     }
 
-non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update" "doctor" "launcher")
+non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update" "doctor" "launcher" "hub")
     if [[ " ${non_list_commands[*]} " == *" $1 "* ]]; then
     handle_non_list_command "$@"
     fi

@@ -34,8 +34,11 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `help` | Muestra ejemplos de uso y ofrece abrir el README con VS Code (`code`) |
 | `list` | Genera `listRep.txt`: plantilla de ejemplo o importación desde GitHub / Azure DevOps. Ver [configuración](configuracion.md#generar-la-lista-con-mfs-list) |
 | `ui [lista] [--port N] [--no-open] [--reuse]` | Abre el [panel web](panel-web.md). Con `--reuse`, si ya hay un panel abierto en esta carpeta, abre ese en el navegador en vez de arrancar otro |
-| `launcher [nombre]` | Crea el acceso directo «Launch Pad - <carpeta o nombre>», que abre el panel de la carpeta actual con doble clic. Ver [Abrir el panel con doble clic](panel-web.md#abrir-el-panel-con-doble-clic) |
-| `launcher --remove` | Quita todos los accesos creados con `mfs launcher` |
+| `launcher [nombre]` | Añade la carpeta actual al selector **Launch Pad**, con ese nombre si se indica. La primera vez crea el único icono «Launch Pad» (Escritorio y Menú Inicio). Ver [Abrir el panel con doble clic](panel-web.md#abrir-el-panel-con-doble-clic) |
+| `launcher --list` | Carpetas de Launch Pad, con su último uso. Marca con ⚠ las que ya no existen |
+| `launcher --forget` | Quita la carpeta actual de Launch Pad (no borra nada del disco) |
+| `launcher --remove` | Quita el icono «Launch Pad» y la lista de carpetas |
+| `hub [--no-open]` | Abre el selector Launch Pad en `http://127.0.0.1:4776` (lo lanza el icono). Si ya está abierto, lo reutiliza |
 | `ps` | Lista los procesos Node con su PID y comando, y marca los paneles `mfs ui` |
 | `kill` | Muestra esos procesos y, tras confirmar, los termina, con opción de respetar los paneles (ver [alcance](#alcance-de-ps-y-kill)) |
 | `border` | Pregunta si se muestran bordes en los mensajes y guarda la preferencia |

@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<title>Launch Pad · elige carpeta</title>
+<link rel="icon" href="data:,">
+<script src="js/theme-boot.js"></script>
+<link rel="stylesheet" href="css/tokens.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/theme-editorial.css">
+<style>
+  /* Selector «Launch Pad» (ui/hub.js): una tarjeta centrada con las carpetas de mfs launcher */
+  body { align-items: center; justify-content: flex-start; padding-top: 8vh; overflow: auto; }
+  .hub { width: min(760px, 100%); padding: 22px 22px 16px; display: flex; flex-direction: column; gap: 14px; }
+  .hub-head { display: flex; align-items: baseline; gap: 10px; }
+  .hub-head h1 { margin: 0; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; }
+  .hub-head .muted { margin-left: auto; }
+  .hub-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
+  .hub-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center;
+    padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; background: var(--field-bg); cursor: pointer; }
+  .hub-item:hover, .hub-item:focus-visible { border-color: var(--accent); box-shadow: var(--accent-halo); outline: none; }
+  .hub-item.missing { cursor: default; opacity: .75; }
+  .hub-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .hub-item.open .hub-dot { background: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .hub-item.missing .hub-dot { background: var(--warn); }
+  .hub-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hub-dir { grid-column: 2; font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hub-state { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .hub-item.open .hub-state { color: var(--ok); }
+  .hub-item.missing .hub-state { color: var(--warn); }
+  .hub-actions { display: flex; gap: 4px; grid-row: 1 / span 2; grid-column: 4; }
+  .hub-item .hub-state { grid-row: 1 / span 2; grid-column: 3; }
+  .hub-error { white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--err);
+    background: var(--field-bg); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0; max-height: 220px; overflow: auto; }
+  .hub-empty { text-align: center; padding: 26px 10px; color: var(--muted); line-height: 1.6; }
+  .hub-foot { font-size: 12px; color: var(--muted); line-height: 1.5; }
+  .hub-item.busy { pointer-events: none; }
+  .hub-item.busy .hub-state::after { content: " …"; }
+</style>
+</head>
+<body>
+<main class="hub glass" aria-labelledby="hubTitle">
+  <div class="hub-head">
+    <h1 id="hubTitle">Launch Pad</h1>
+    <span>elige una carpeta</span>
+    <span class="muted" id="hubVersion"></span>
+  </div>
+  <pre class="hub-error" id="hubError" role="alert" hidden></pre>
+  <ul class="hub-list" id="hubList" role="listbox" aria-label="Carpetas de mfs"></ul>
+  <p class="hub-foot">
+    Añade carpetas con <code>mfs launcher</code> desde cada carpeta de trabajo. · <kbd>↑</kbd> <kbd>↓</kbd> y <kbd>Enter</kbd> para abrir.<br>
+    Este selector se cierra solo al abrir un panel o tras 10 min sin uso.
+  </p>
+</main>
+<script type="module">
+  import './js/favicon.js';
+  const $ = (s) => document.querySelector(s);
+  const api = async (url, body) => {
+    const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MFS': '1' }, body: JSON.stringify(body) } : {});
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    return data;
+  };
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) k.startsWith('on') ? (n[k] = v) : n.setAttribute(k, v);
+    n.append(...kids.filter((k) => k != null));
+    return n;
+  };
+  const ago = (iso) => {
+    if (!iso) return 'sin usar';
+    const m = Math.round((Date.now() - new Date(iso)) / 60000);
+    if (m < 1) return 'hace un momento';
+    if (m < 60) return `hace ${m} min`;
+    const h = Math.round(m / 60);
+    if (h < 24) return `hace ${h} h`;
+    const d = Math.round(h / 24);
+    return d === 1 ? 'ayer' : d < 7 ? `hace ${d} días` : `hace ${Math.round(d / 7)} sem`;
+  };
+  const showError = (msg) => { $('#hubError').textContent = msg || ''; $('#hubError').hidden = !msg; };
+
+  async function openFolder(f, item) {
+    showError('');
+    item.classList.add('busy');
+    item.querySelector('.hub-state').textContent = f.port ? 'abriendo' : 'arrancando el panel';
+    try {
+      const { url } = await api('/api/open', { dir: f.dir });
+      location.href = url;
+    } catch (e) {
+      item.classList.remove('busy');
+      showError(e.message);
+      load();
+    }
+  }
+  async function forget(f) {
+    if (!confirm(`¿Quitar «${f.name}» de Launch Pad?\n${f.dir}\n\nNo borra la carpeta ni sus repos.`)) return;
+    try { await api('/api/forget', { dir: f.dir }); load(); } catch (e) { showError(e.message); }
+  }
+  async function rename(f) {
+    const name = prompt('Nombre en Launch Pad:', f.name);
+    if (!name || name.trim() === f.name) return;
+    try { await api('/api/rename', { dir: f.dir, name: name.trim() }); load(); } catch (e) { showError(e.message); }
+  }
+
+  function render(list) {
+    const box = $('#hubList');
+    if (!list.length) {
+      box.replaceChildren(el('li', { class: 'hub-empty' }, 'Todavía no hay carpetas.', el('br'),
+        'En Git Bash, ve a tu carpeta de trabajo y ejecuta ', el('code', {}, 'mfs launcher'), '.'));
+      return;
+    }
+    box.replaceChildren(...list.map((f, i) => {
+      const state = !f.exists ? '⚠ la carpeta ya no existe' : f.port ? `● abierto :${f.port}` : ago(f.lastUsed);
+      const item = el('li', {
+        class: 'hub-item' + (f.port ? ' open' : '') + (f.exists ? '' : ' missing'), role: 'option', tabindex: i === 0 ? '0' : '-1',
+        title: f.exists ? (f.port ? 'Ir a su panel' : 'Abrir el panel de esta carpeta') : 'La carpeta no existe: quítala o vuelve a crearla',
+        'aria-label': `${f.name}: ${state}`, 'data-dir': f.dir,
+      },
+        el('span', { class: 'hub-dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'hub-name' }, f.name),
+        el('span', { class: 'hub-state' }, state),
+        el('span', { class: 'hub-actions' },
+          f.exists ? el('button', { class: 'sm primary', onclick: (ev) => { ev.stopPropagation(); openFolder(f, item); } }, f.port ? 'Ir' : 'Abrir') : null,
+          el('button', { class: 'sm', title: 'Cambiar el nombre', onclick: (ev) => { ev.stopPropagation(); rename(f); } }, 'Renombrar'),
+          el('button', { class: 'sm danger', title: 'Quitar de Launch Pad (no borra nada)', onclick: (ev) => { ev.stopPropagation(); forget(f); } }, 'Quitar')),
+        el('span', { class: 'hub-dir', title: f.dir }, f.dir));
+      item.onclick = () => f.exists && openFolder(f, item);
+      item.onkeydown = (ev) => {
+        const items = [...box.querySelectorAll('.hub-item')];
+        const j = items.indexOf(item);
+        const go = (k) => { ev.preventDefault(); const t = items[Math.max(0, Math.min(items.length - 1, k))]; items.forEach((x) => (x.tabIndex = x === t ? 0 : -1)); t.focus(); };
+        if (ev.key === 'ArrowDown') go(j + 1);
+        else if (ev.key === 'ArrowUp') go(j - 1);
+        else if (ev.key === 'Home') go(0);
+        else if (ev.key === 'End') go(items.length - 1);
+        else if (ev.key === 'Enter' && ev.target === item && f.exists) { ev.preventDefault(); openFolder(f, item); }
+        else if (ev.key === 'Delete' && ev.target === item) { ev.preventDefault(); forget(f); }
+      };
+      return item;
+    }));
+  }
+
+  async function load() {
+    try {
+      const { version, folders } = await api('/api/folders');
+      $('#hubVersion').textContent = `mfs ${version}`;
+      // Al repintar se conserva el foco en la misma carpeta; la primera vez, en la primera de la lista
+      const focusedDir = document.activeElement?.closest?.('.hub-item')?.dataset.dir;
+      render(folders);
+      const items = [...document.querySelectorAll('#hubList .hub-item')];
+      const target = focusedDir ? items.find((x) => x.dataset.dir === focusedDir) : (firstLoad ? items[0] : null);
+      if (target) { items.forEach((x) => (x.tabIndex = x === target ? 0 : -1)); target.focus(); }
+      firstLoad = false;
+    } catch (e) { showError(`No se pudo leer la lista: ${e.message}`); }
+  }
+  let firstLoad = true;
+  load();
+  // Estado al día (paneles que se abren o cierran) mientras la página está a la vista
+  setInterval(() => { if (document.visibilityState === 'visible') load(); }, 5000);
+</script>
+</body>
+</html>

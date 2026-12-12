@@ -88,11 +88,13 @@ remove_install_dir() {
 remove_launchers() {
     [ "$MFS_UPDATE" = 1 ] && return 0
     local list="$HOME/.mfs_ui/launchers.txt" f
-    [ -s "$list" ] || return 0
-    while IFS= read -r f; do
-        [ -n "$f" ] && [ -e "$f" ] && rm -f "$f" && log_info "Acceso directo eliminado: $f"
-    done < "$list"
-    rm -f "$list"
+    if [ -s "$list" ]; then
+        while IFS= read -r f; do
+            [ -n "$f" ] && [ -e "$f" ] && rm -f "$f" && log_info "Acceso directo eliminado: $f"
+        done < "$list"
+    fi
+    # Lista de carpetas del selector Launch Pad y su registro
+    rm -f "$list" "$HOME/.mfs_ui/folders.tsv" "$HOME/.mfs_ui/hub.json"
 }
 remove_cdlist_favorites() {
     # rm -f "$CDLIST_FAVORITES_FILE"

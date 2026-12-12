@@ -98,6 +98,11 @@ function registerPanel() {
     fs.mkdirSync(PANELS_DIR, { recursive: true });
     fs.writeFileSync(PANEL_FILE, JSON.stringify({ pid: process.pid, port: PORT, workDir: process.cwd(), startedAt: new Date().toISOString() }));
   } catch (e) { console.error('[WARNING] No se pudo registrar el panel:', e.message); }
+  // Selector «Launch Pad» (mfs launcher): último uso de esta carpeta, si está en su lista
+  try {
+    const folders = require('./folders.js');
+    if (folders.hasFolder(folders.loadFolders(), process.cwd())) folders.updateFolders((l) => folders.touchFolder(l, process.cwd(), new Date().toISOString()));
+  } catch {}
 }
 function unregisterPanel() { try { fs.unlinkSync(PANEL_FILE); } catch {} }
 
@@ -1652,4 +1657,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

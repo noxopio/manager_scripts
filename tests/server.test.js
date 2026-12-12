@@ -1071,7 +1071,7 @@ test('mfs launcher: registro sin duplicados, --remove borra lo creado, --help y 
     'wc -l < "$LAUNCHERS_FILE"', 'launcher_remove', '[ -e "$LAUNCHERS_FILE" ] && echo QUEDA-REGISTRO || true'].join('\n');
   const out = spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
   assert.match(out.stdout, /^\s*2\s*$/m); // a se apuntó una sola vez
-  assert.match(out.stdout, /2 acceso\(s\) directo\(s\) eliminado\(s\)/);
+  assert.match(out.stdout, /2 acceso\(s\) directo\(s\)/);
   assert.doesNotMatch(out.stdout, /QUEDA-REGISTRO/);
   assert.equal(fs.existsSync(a) || fs.existsSync(b), false);
   fs.rmSync(home, { recursive: true, force: true });
@@ -1082,6 +1082,62 @@ test('mfs launcher: registro sin duplicados, --remove borra lo creado, --help y 
   assert.equal(help.status, 0);
   const bad = spawnSync(BASH_FOR_TESTS, [sh, 'launcher', '--nada'], { encoding: 'utf8' });
   assert.equal(bad.status, 1);
+});
+
+test('Launch Pad: lista de carpetas (sin duplicados, nombre, último uso, quitar)', () => {
+  const f = require('../Manager_install/ui/folders.js');
+  const win = true;
+  let l = f.parseFolders('C:\\a\\tools\tTools\t2026-12-01T10:00:00.000Z\n\n\t\nC:\\b\\apis\t\t\n');
+  assert.deepEqual(l.map((x) => [x.name, x.lastUsed]), [['Tools', '2026-12-01T10:00:00.000Z'], ['apis', '']]);
+  l = f.upsertFolder(l, 'c:\\A\\TOOLS\\', undefined, win); // misma carpeta (mayúsculas y barra final): no duplica
+  assert.equal(l.length, 2);
+  l = f.upsertFolder(l, 'C:\\a\\tools', 'Herramientas', win);
+  assert.equal(l[0].name, 'Herramientas');
+  l = f.upsertFolder(l, 'C:\\c\\nueva', 'Nueva\tcon tab', win);
+  assert.equal(l[2].name, 'Nueva con tab'); // sin tabuladores: no rompen el .tsv
+  l = f.touchFolder(l, 'C:\\b\\apis', '2026-12-10T00:00:00.000Z', win);
+  assert.deepEqual(f.sortByUse(l).map((x) => x.name), ['apis', 'Herramientas', 'Nueva con tab']);
+  l = f.renameFolder(l, 'C:\\b\\apis', '', win); // nombre vacío: no cambia
+  assert.equal(l[1].name, 'apis');
+  l = f.removeFolder(l, 'C:\\c\\nueva', win);
+  assert.equal(f.hasFolder(l, 'C:\\c\\nueva', win), false);
+  assert.deepEqual(f.parseFolders(f.serializeFolders(l)), l); // ida y vuelta
+});
+
+test('Launch Pad: estado de cada carpeta en el selector (abierta, cerrada, ya no existe)', () => {
+  const { folderStatus } = require('../Manager_install/ui/hub.js');
+  const here = path.resolve('.');
+  const gone = path.resolve('no-existe-xyz');
+  const list = [
+    { dir: here, name: 'aqui', lastUsed: '2026-12-01T00:00:00.000Z' },
+    { dir: gone, name: 'borrada', lastUsed: '' },
+    { dir: path.resolve('tests'), name: 'tests', lastUsed: '2026-12-11T00:00:00.000Z' },
+  ];
+  const panels = [{ pid: 7, port: 4777, workDir: here }, { pid: 8, port: 4778, workDir: path.resolve('tests') }];
+  const st = folderStatus(list, panels, { exists: (d) => d !== gone, alive: (pid) => pid === 7 });
+  assert.deepEqual(st.map((s) => [s.name, s.port, s.exists]), [['tests', null, true], ['aqui', 4777, true], ['borrada', null, false]]);
+});
+
+test('mfs launcher --list y --forget (lista en un HOME temporal)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mfs-hub-'));
+  const work = path.join(home, 'trabajo');
+  fs.mkdirSync(work);
+  // Node lee la carpeta personal de USERPROFILE en Windows y de HOME en el resto
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const folders = path.join(__dirname, '../Manager_install/ui/folders.js');
+  spawnSync(process.execPath, [folders, 'add', work, 'Mi trabajo'], { env });
+  spawnSync(process.execPath, [folders, 'add', path.join(home, 'ya-no-existe')], { env });
+  const sh = path.join(__dirname, '../Manager_install/manager_repo.sh');
+  const list = spawnSync(BASH_FOR_TESTS, [sh, 'launcher', '--list'], { encoding: 'utf8', env, cwd: work });
+  assert.match(list.stdout, /Mi trabajo/);
+  assert.match(list.stdout, /⚠ ya-no-existe +no existe/);
+  const forget = spawnSync(BASH_FOR_TESTS, [sh, 'launcher', '--forget'], { encoding: 'utf8', env, cwd: work });
+  assert.match(forget.stdout, /Carpeta quitada de Launch Pad/);
+  assert.doesNotMatch(fs.readFileSync(path.join(home, '.mfs_ui', 'folders.tsv'), 'utf8'), /Mi trabajo/);
+  fs.rmSync(home, { recursive: true, force: true });
 });
 
 test('versión nueva: semver numérico y último tag vX.Y.Z publicado', () => {

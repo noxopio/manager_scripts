@@ -78,7 +78,7 @@ function fillCommands() {
     update && ['mfs update', `Hay una versión nueva (${latestInfo.latest}): actualiza mfs desde su repo de origen`, 'new'],
     i.workDir && [`cd ${toShell(i.workDir)}`, 'Ir a la carpeta de trabajo del panel'],
     [`mfs ui ${list}`, 'Abrir el panel con la lista activa'],
-    i.workDir && [`cd ${toShell(i.workDir)} && mfs launcher`, 'Crear un acceso directo «Launch Pad» que abra este panel con doble clic'],
+    i.workDir && [`cd ${toShell(i.workDir)} && mfs launcher`, 'Añadir esta carpeta al icono «Launch Pad» para abrir su panel con doble clic'],
     [`mfs ${branchVal ? '-b ' + toShell(branchVal) + ' ' : ''}pull ${list}`, 'Clonar o actualizar los repos de la lista'],
     [`mfs status ${list}`, 'Ver los cambios de todos los repos'],
     [`mfs -r "mkdir test" run ${list}`, 'Ejecutar un comando cualquiera en la carpeta de cada repo (-r sustituye al comando run del .txt)'],
