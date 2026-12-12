@@ -341,6 +341,12 @@ La tarjeta muestra:
 - puerto y tiempo;
 - punto de health check, si la lista lo define.
 
+**Git con un Run en marcha**: Pull, Cambios, Commit y Push se lanzan **en paralelo** sin detener el servidor.
+- Pull en paralelo mantiene la rama actual: solo `git pull`, nunca `checkout`.
+- Install, Updeps, Checkout y Nueva rama esperan a que se detenga el Run.
+- Nunca hay dos git a la vez en un repo. La tarjeta muestra el chip `git: pull…`, y al pulsarlo se abre su log (pestaña **Git**).
+- Si una acción no se puede lanzar, el aviso dice en qué repos y por qué.
+
 **Globales (sobre los repos marcados)**
 
 | Zona | Acciones |
@@ -350,6 +356,7 @@ La tarjeta muestra:
 | Git | Ver cambios, Commit…, Push, Checkout, Nueva rama… |
 | Grupo (`## Nombre`) | Pull, Run y Detener para los repos marcados del grupo |
 
+- **Recargar estado** (⟳) vuelve a leer la lista y el estado git local de cada repo: rama, cambios, `↑↓`, bloqueos. **No consulta el remoto**: para ver commits nuevos, haz Pull. El icono gira mientras carga y al terminar lo confirma.
 - **Commit…** muestra antes los archivos y el `git diff --stat` de cada repo, y solo actúa sobre los repos con cambios.
 - Push, Checkout y Nueva rama piden confirmación con la lista de repos.
 - **Install con** y **Run con** equivalen a `-i` y `-r`. Run con se recuerda por lista en el navegador y no modifica el `.txt`.
@@ -360,11 +367,12 @@ La tarjeta muestra:
 ### Logs
 
 - Un log en vivo por repo, con un máximo de 2000 líneas.
-  - Buscador (Ctrl+F con el foco en el log).
+  - Buscador (Ctrl+F con el foco en el log). Las flechas ↑ ↓ (o Shift+Enter / Enter) saltan entre coincidencias. Solo aparecen al buscar.
   - Errores en rojo y avisos en ámbar.
   - Botón Descargar.
 - **Seguir** mantiene la vista en la última línea. Desmárcalo para leer sin que se mueva.
 - El último log de cada repo se guarda en `~/.mfs_ui/logs/` y sigue visible al reabrir el panel.
+- **Run | Git**: con una acción git en paralelo al Run, el log se divide en dos pestañas. Al terminar, un aviso resume el resultado (*pull: ya al día*, *pull: 3 archivos actualizados*…).
 
 ### Parada de procesos
 
@@ -373,17 +381,24 @@ La tarjeta muestra:
 | Detener | El árbol de procesos de ese repo |
 | Detener todo | Solo lo lanzado por este panel |
 | Procesos Node | Lista todos los procesos node del equipo con su PID, a qué pertenecen, sus puertos y su memoria, y termina solo los marcados. Los paneles mfs están protegidos |
+| Cerrar panel / Ctrl+C | Detiene lo lanzado por este panel y apaga el servidor (cuenta atrás de 10 s desde el botón; tras 30 s fuerza el cierre) |
 
 En **Procesos Node**, la columna *Pertenece a* muestra `repo · acción` cuando:
 - el proceso lo lanzó este panel (por su grupo de procesos);
 - o escucha en el puerto detectado de uno de sus repos.
 
 Los procesos iniciados fuera del panel (por ejemplo con `mfs run`) aparecen con `—`; reconócelos por su puerto (`:4200`). La confirmación lista lo mismo antes de matar.
-| Cerrar panel / Ctrl+C | Detiene lo lanzado por este panel y apaga el servidor (cuenta atrás de 10 s desde el botón; tras 30 s fuerza el cierre) |
 
 ### Listas y token
 
-- **Lista** acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas. **Buscar…** navega carpetas y unidades y busca `.txt` por nombre.
+- **Lista** acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas.
+- **Buscar…** navega carpetas y unidades y busca `.txt` por nombre:
+  - **← → ↑** atrás, adelante y carpeta padre (`Alt+←` / `Alt+→` / `Retroceso`). **←** también vuelve de una búsqueda al listado.
+  - Ruta clicable (`C: › Users › tools`): cada tramo abre esa carpeta.
+  - El campo de nombre filtra al instante la carpeta actual, con contador. **Enter** busca en subcarpetas.
+  - Teclado en la lista: `↑` / `↓` para moverse, `Enter` abre la carpeta o usa el archivo.
+  - Recientes con carpeta y archivo (`manager_scripts/listRep.txt`), la actual marcada.
+  - Recuerda la última carpeta usada.
 - **Editar lista**:
   - editor integrado;
   - plantilla;
@@ -403,11 +418,23 @@ En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas po
   - **Hecho** reinicia la cuenta.
   - **Posponer 10 min** la retrasa.
 - Con **Avisos** activado y el panel en segundo plano, llega también una notificación del sistema.
+  - Se queda en pantalla hasta atenderla y se repite como mucho cada 10 min si sigues fuera.
+  - Funciona aunque el navegador frene la pestaña oculta: el servidor envía un latido cada 25 s.
+  - Sin Avisos, la sección Bienestar lo recuerda.
+
+### Notificaciones
+
+Con LAUNCH PAD → **Avisos** activado y el panel en segundo plano:
+- Los avisos que llegan juntos (unos 4 s) se **agrupan** en una sola notificación (*1 con error · 7 listos*). Un solo aviso sale con su nombre.
+- Solo suenan si hay algún error, que va primero.
+- Una acción sobre varios repos avisa una vez al final, con su resumen.
+- Al pulsar, se abre el log del repo, o el filtro de errores si hay varios.
+- La pausa activa va aparte.
 
 ### LAUNCH PAD
 
 Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración.
+- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración. Al pasar el ratón, los botones toman el color de acento en todos los temas.
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 

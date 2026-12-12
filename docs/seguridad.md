@@ -34,6 +34,7 @@ El panel usa únicamente `localStorage`, en texto plano: no usa cookies, `sessio
 | `mfs.runCmd.<lista>` | Último "Run con" de cada lista | Solo si escribes secretos en el comando |
 | `mfs.commitMsg`, `mfs.branch`, `mfs.installCmd` | Últimos valores de esos campos | No |
 | `mfs.list`, `mfs.recentLists`, `mfs.filter.*`, `mfs.collapsed.*` | Listas y vista | No |
+| `mfs.fsDir` | Última carpeta abierta en **Buscar…** (explorador de listas) | No |
 | `mfs.accent`, `mfs.compact`, `mfs.notify`, `mfs.idleMinutes`, `mfs.workStart`, `mfs.workHours`… | Preferencias de interfaz | No |
 | `mfs.breakMinutes`, `mfs.breakWorkdayOnly`, `mfs.breakLast` | Pausas activas: intervalo, solo en jornada y hora de la última pausa | No |
 

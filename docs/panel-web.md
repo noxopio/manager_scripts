@@ -94,6 +94,22 @@ La tarjeta muestra:
 - puerto detectado y tiempo transcurrido;
 - punto de health check, si la lista lo define.
 
+### Git con un Run en marcha
+
+Con el Run de un repo en marcha, sus acciones git cortas se lanzan **en paralelo**, sin detener el servidor:
+
+| Con Run en marcha | Acciones |
+|---|---|
+| Se pueden lanzar | **Pull**, **Cambios**, **Commit** y **Push** |
+| Esperan a que se detenga el Run | **Install**, **Updeps**, **Checkout** y **Nueva rama**: tocan `node_modules` o cambian de rama bajo el servidor |
+
+- **Pull** en paralelo siempre **mantiene la rama actual** (solo `git pull`, nunca `checkout`). El servidor recoge los cambios con su recarga en caliente.
+- Nunca hay dos git a la vez en el mismo repo: así no quedan bloqueos `.git/index.lock`.
+- Mientras corre, la tarjeta muestra el chip `git: pull…`. Si falla, el chip queda en rojo hasta la siguiente acción.
+- Al pulsar el chip se abre su log: ver [pestañas Run | Git](#logs).
+- La misma regla vale para los botones de la tarjeta, la barra global, la de grupo y los atajos de teclado.
+- Si una acción no se puede lanzar en un repo, el aviso dice en cuál y por qué (`sin lanzar en api-pagos (ya en ejecución)`).
+
 ### Globales (sobre los repos marcados)
 
 | Zona | Acciones |
@@ -103,6 +119,10 @@ La tarjeta muestra:
 | Git | Ver cambios, Commit…, Push, Checkout, Nueva rama… |
 | Grupo (`## Nombre`) | Pull, Run y Detener solo para los repos marcados de ese grupo |
 
+- **Recargar estado** (⟳) vuelve a leer la lista y el estado git **local** de cada repo: rama, cambios, `↑↓`, `node_modules` y bloqueos.
+  - **No consulta el remoto** (no hace `git fetch`): para ver commits nuevos, haz Pull.
+  - El icono gira mientras carga y al terminar avisa *Estado actualizado · N repos*.
+  - El panel ya recarga solo al terminar una acción y al volver a la pestaña. El botón sirve para lo que cambiaste fuera del panel (un commit en VS Code, un repo añadido a mano…).
 - **Pull** usa la rama del campo **Rama**. Si el campo está vacío, usa `main`; si algún repo marcado está en otra rama, pregunta antes: **Mantener su rama** hace solo `git pull`. Para pasarlos a `main`, escribe `main` en Rama.
 - **Commit…** muestra antes los archivos y el `git diff --stat` de cada repo, y solo actúa sobre los repos con cambios.
 - **Push**, **Checkout** y **Nueva rama** piden confirmación con la lista de repos afectados.
@@ -122,10 +142,16 @@ Si el log no menciona ningún empaquetador (un Express o un mock con `node serve
 
 - Un log en vivo por repo, con un máximo de 2000 líneas en memoria.
   - Buscador con contador (Ctrl+F con el foco en el log).
+    - Las flechas **↑ ↓** saltan a la coincidencia anterior o siguiente (también Shift+Enter / Enter).
+    - Solo aparecen al escribir en el buscador. Con una coincidencia o ninguna se ven atenuadas, y el tooltip lo indica.
   - Líneas de error en rojo y de aviso en ámbar.
   - Botón **Descargar** para guardarlo como `.txt`.
 - **Seguir** desplaza el log hasta la última línea. Desmárcalo para leer sin que la vista se mueva.
 - Al terminar cada proceso, su log se guarda en `~/.mfs_ui/logs/<repo>.log`. Así sigue visible si cierras y reabres el panel.
+- **Pestañas Run | Git.** Aparecen solo cuando el repo tiene una [acción git en paralelo a su Run](#git-con-un-run-en-marcha).
+  - Cada pestaña tiene su log, para que el resultado del pull no quede enterrado entre las líneas del servidor.
+  - Al lanzar la acción desde la tarjeta se abre sola la pestaña **Git**.
+  - Al terminar, un aviso resume el resultado: *pull: ya al día*, *pull: 3 archivos actualizados*, *push ok* o *con error · ver el log Git*.
 
 ---
 
@@ -160,6 +186,18 @@ Cada fila muestra PID, **Pertenece a**, puertos en escucha, memoria y, en Linux/
 - **Lista**: acepta cualquier `.txt` (relativo, `C:\...` o `/c/...`) y recuerda las últimas usadas.
 - **Buscar…**: explorador para navegar carpetas y unidades y buscar `.txt` por nombre en subcarpetas.
   - Ignora `node_modules`, `.git` y las carpetas ocultas.
+  - **← → ↑**: atrás, adelante y carpeta padre, como en un navegador. Una búsqueda en subcarpetas también cuenta como paso: **←** vuelve al listado de la carpeta.
+  - **Ruta clicable** sobre la lista (`C: › Users › tools`): cada tramo abre esa carpeta. Con rutas largas, los tramos del medio se agrupan en `…`. El campo de ruta sigue sirviendo para escribir o pegar.
+  - **Filtro en vivo**: escribir en el campo de nombre filtra al instante la carpeta actual, sin tildes ni mayúsculas, con contador (*3 de 24*). **Enter** busca en subcarpetas.
+  - **Recientes** con carpeta y archivo (`manager_scripts/listRep.txt`), para distinguir listas con el mismo nombre. La lista actual sale marcada.
+  - Al reabrirlo vuelve a la **última carpeta** usada, también tras cerrar el panel. Si ya no existe, abre la carpeta de trabajo.
+
+  | Tecla (explorador) | Acción |
+  |---|---|
+  | `↑` / `↓`, `Inicio` / `Fin` | Moverse por la lista (`↓` desde el filtro entra en ella) |
+  | `Enter` | Abrir la carpeta o usar el archivo |
+  | `Retroceso` | Carpeta padre (fuera de un campo de texto) |
+  | `Alt+←` / `Alt+→` | Atrás / adelante |
 - **Editar lista**:
   - editor integrado;
   - plantilla de ejemplo;
@@ -220,10 +258,25 @@ Además:
 - Divisor redimensionable entre lista y log.
 - Grupos plegables.
 - Tema (Auto sigue al sistema, o Claro / Oscuro fijo), color de acento y modo sin transparencias.
-- Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano.
+  - Al pasar el ratón, los botones toman el **color de acento** elegido (contorno, texto y un halo leve) en todos los temas.
+  - En Claro y Tinta, el relleno de tinta queda para los estados **activos** (menú abierto, pestaña seleccionada, botón pulsado).
+- Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano (ver [Notificaciones](#notificaciones)).
 - Aviso de inactividad, pausas activas y barra de jornada.
 
 Estas preferencias se guardan en el `localStorage` del navegador.
+
+## Notificaciones
+
+Se activan en LAUNCH PAD → Preferencias → **Avisos**. Solo llegan con el panel en segundo plano: otra pestaña, otra ventana o el navegador minimizado.
+
+- **Se agrupan** para no hacer ruido. Los avisos que llegan juntos (en unos 4 s) salen en **una** notificación, por ejemplo *1 con error · 7 listos*, con los nombres en el cuerpo (*a, b, c, d y 3 más*).
+  - Un solo aviso se muestra con su nombre y su texto concreto.
+- **Suenan solo si hay algún error**, que además va primero. Las de *terminado* y *listo* son silenciosas.
+- **Lotes**: una acción sobre varios repos (Pull, Install…) avisa **una vez** al final, con su resumen (*pull: 9 ok · 1 con error*).
+- **Al pulsar**: vuelve al panel y abre el log del repo. Con varios errores, filtra la lista por *error*.
+- Mientras estás fuera, el título de la pestaña cuenta las notificaciones `(n)` y el favicon muestra un punto rojo.
+- Las acciones git en paralelo a un Run también avisan al terminar.
+- La pausa activa va aparte y nunca se agrupa con los repos.
 
 ## Pausas activas
 
@@ -242,4 +295,7 @@ En LAUNCH PAD → pestaña **Bienestar** → **Pausas activas** (desactivadas po
   - **Hecho** cuenta la pausa como hecha y reinicia la cuenta.
   - **Posponer 10 min** la retrasa.
 - Con **Avisos** activado y el panel en segundo plano, llega además una notificación del sistema.
-- No añade procesos ni escuchadores: es un temporizador más en el navegador.
+  - Se **queda en pantalla** hasta que la atiendes, y vuelve a aparecer en cada pausa aunque la anterior siga en el centro de notificaciones.
+  - Si la pausa sigue sin atender y sigues fuera del panel, se repite como mucho **cada 10 min**.
+  - Con Avisos desactivado, la sección muestra un recordatorio: sin Avisos, la pausa no llega con el panel en segundo plano.
+- Los navegadores frenan los temporizadores de las pestañas ocultas. Por eso el servidor envía un latido por el canal de eventos que ya usa el panel (cada 25 s), y la pausa se comprueba también ahí. No añade procesos ni sondeos.

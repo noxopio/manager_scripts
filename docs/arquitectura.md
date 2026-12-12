@@ -38,6 +38,33 @@ Recorrido de un comando, desde la terminal o el panel, hasta la salida en la ter
 
 ![Estados de un job](estados-job.svg)
 
+### Slot git en paralelo al Run
+
+Cada repo tiene un trabajo **principal** y, mientras su Run está vivo, puede tener además un segundo trabajo en el **slot git**.
+
+| Situación | Dónde se lanza la acción |
+|---|---|
+| Nada en marcha | Slot principal (cualquier acción) |
+| Run en marcha + `status` / `commit` / `push` / `pull` | Slot git. `pull` va con `MFS_KEEP_BRANCH=1`: sin `checkout` |
+| Run en marcha + `install` / `updeps` / `checkout` / `newbranch` / otro `run` | Rechazada como ocupada |
+| Slot git en marcha + otra acción git | Rechazada: nunca dos git a la vez en un repo (`index.lock`) |
+
+- La regla está en `pickSlot()` (`ui/server.js`) y en su espejo `canAct()` (`ui/js/core.js`), que decide qué botones se activan.
+- El slot git tiene su propio log (`/api/log?repo=X&slot=git`, y `slot: 'git'` en los eventos `log`).
+- Su estado viaja en el campo `git` del evento `status` (`{ action, status, startedAt, endedAt, batch }`).
+- **Detener** solo actúa sobre el Run; la acción git termina sola.
+- Al lanzar un trabajo nuevo en el slot principal se olvida el log git anterior.
+
+### Eventos SSE (`/api/stream`)
+
+| Evento | Contenido |
+|---|---|
+| `log` (mensaje por defecto) | Una línea de log de un repo; `slot: 'git'` si es del slot git |
+| `status` | Estado de un repo: trabajo principal, compilación, puerto, health, `batch` y `git` |
+| `batch` | Resumen al terminar una acción sobre varios repos |
+| `shutdown` | El panel se está cerrando |
+| `tick` (evento con nombre, cada 25 s) | Latido. Mantiene viva la conexión y despierta la pestaña en segundo plano para comprobar la pausa activa |
+
 ## Árbol de procesos y parada
 
 Cómo detiene el panel un repo. Windows: grupo de procesos MSYS y `taskkill /T`. Unix: `SIGTERM` al grupo.
