@@ -965,7 +965,16 @@ open_external_terminal() {
     printf -v inner 'cd %q && %s' "$dir" "$cmd"
     case "$OSTYPE" in
         msys*|cygwin*)  # Windows (Git Bash)
-            start bash -c "$inner" &
+            # mintty con el icono de Launch Pad, título "<repo> · run" y agrupada con las demás ventanas del panel;
+            # se cierra al terminar el comando, como antes. Sin mintty: consola clásica.
+            local ico
+            ico="$(cd "$(dirname "$0")" && pwd)/ui/launchpad.ico"
+            if command -v mintty >/dev/null 2>&1 && [ -f "$ico" ]; then
+                mintty -i "$(cygpath -w "$ico")" -t "$dir · run" -o AppID=mfs.LaunchPad -o "AppName=Launch Pad" \
+                    /usr/bin/bash -c "$inner" >/dev/null 2>&1 &   # sin -l, como antes: hereda PATH y carpeta actual
+            else
+                start bash -c "$inner" &
+            fi
             return
             ;;
         darwin*)        # macOS: Terminal.app (necesita la ruta absoluta)

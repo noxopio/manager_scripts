@@ -1492,13 +1492,25 @@ function onPath(name, env = process.env) {
 // Comando para abrir una terminal en dir, según el sistema. Pura (exists / hasCmd inyectables), para los tests.
 //   Windows: Git Bash (git-bash.exe --cd=dir) junto al bash del panel o en Program Files; si no, cmd.
 //   macOS: Terminal.app. Linux: $TERMINAL o el primer emulador disponible (mismo orden que manager_repo.sh).
-function terminalCommand(platform, dir, { bash = '', env = {}, exists = () => false, hasCmd = () => false } = {}) {
+function terminalCommand(platform, dir, { bash = '', env = {}, exists = () => false, hasCmd = () => false, icon = '' } = {}) {
   if (platform === 'win32') {
-    const candidates = [];
-    if (/[\\/]bin[\\/]bash\.exe$/i.test(bash)) candidates.push(path.win32.join(path.win32.dirname(bash), '..', 'git-bash.exe'));
-    if (/[\\/]usr[\\/]bin[\\/]bash\.exe$/i.test(bash)) candidates.push(path.win32.join(path.win32.dirname(bash), '..', '..', 'git-bash.exe'));
-    candidates.push('C:\\Program Files\\Git\\git-bash.exe', 'C:\\Program Files (x86)\\Git\\git-bash.exe');
-    const gitBash = candidates.find((c) => exists(c));
+    // Carpeta raíz de Git for Windows: la del bash del panel (…\Git\bin\bash.exe o …\Git\usr\bin\bash.exe) o la estándar
+    const roots = [];
+    if (/[\\/]usr[\\/]bin[\\/]bash\.exe$/i.test(bash)) roots.push(path.win32.join(path.win32.dirname(bash), '..', '..'));
+    else if (/[\\/]bin[\\/]bash\.exe$/i.test(bash)) roots.push(path.win32.join(path.win32.dirname(bash), '..'));
+    roots.push('C:\\Program Files\\Git', 'C:\\Program Files (x86)\\Git');
+    // mintty directamente (git-bash.exe solo lo lanza): permite el icono de Launch Pad y agrupar estas ventanas
+    // en la barra de tareas. MSYSTEM y CHERE_INVOKING reproducen lo que pone git-bash.exe (PATH y carpeta inicial).
+    // La carpeta va por cwd + CHERE_INVOKING, no con "--dir": combinado con un shell de login, bash no llega a arrancar.
+    const mintty = icon && roots.map((r) => path.win32.join(r, 'usr', 'bin', 'mintty.exe')).find((c) => exists(c));
+    if (mintty) {
+      return {
+        cmd: mintty,
+        args: ['-i', icon, '-o', 'AppID=mfs.LaunchPad', '-o', 'AppName=Launch Pad', '/usr/bin/bash', '--login', '-i'],
+        opts: { cwd: dir, env: { MSYSTEM: 'MINGW64', CHERE_INVOKING: '1' } },
+      };
+    }
+    const gitBash = roots.map((r) => path.win32.join(r, 'git-bash.exe')).find((c) => exists(c));
     if (gitBash) return { cmd: gitBash, args: [`--cd=${dir}`], opts: { cwd: dir } };
     return { cmd: 'cmd', args: ['/c', 'start', '', '/D', dir, 'cmd'], opts: { cwd: dir, windowsHide: true } };
   }
@@ -1514,10 +1526,12 @@ function openRepoPath(target, dir) {
     if (target === 'terminal') {
       let t;
       try {
-        t = terminalCommand(process.platform, dir, { bash: BASH, env: process.env, exists: (f) => fs.existsSync(f), hasCmd: (n) => onPath(n) });
+        t = terminalCommand(process.platform, dir, { bash: BASH, env: process.env, exists: (f) => fs.existsSync(f), hasCmd: (n) => onPath(n),
+          icon: path.join(__dirname, 'launchpad.ico') });
       } catch (e) { return reject(e); }
       try {
-        const child = spawn(t.cmd, t.args, { detached: true, stdio: 'ignore', ...t.opts });
+        const opts = t.opts.env ? { ...t.opts, env: { ...process.env, ...t.opts.env } } : t.opts;
+        const child = spawn(t.cmd, t.args, { detached: true, stdio: 'ignore', ...opts });
         child.on('error', (e) => reject(new Error(`No se pudo abrir la terminal: ${e.message}`)));
         child.unref();
         setTimeout(resolve, 300);

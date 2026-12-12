@@ -116,6 +116,7 @@ Otros detalles:
 - **Cambios**, **Commit** y **Push**.
 - **VS Code**, **Carpeta** y **Terminal**: abren el repo. VS Code necesita el comando `code` en el PATH.
   - **Terminal** abre Git Bash en la carpeta del repo en Windows (o `cmd` si no hay Git Bash), Terminal en macOS, y `$TERMINAL` o el primer emulador disponible en Linux.
+  - En Windows, esa terminal y las ventanas de los repos `#NEW` usan el **icono de Launch Pad** y se agrupan juntas en la barra de tareas, separadas de tus Git Bash normales. Las de `#NEW` llevan el título `<repo> · run`.
 - **Desbloquear**: solo aparece si existe `.git/index.lock`. Lo borra si no hay ningún git en ejecución o si el bloqueo tiene más de 2 minutos.
 
 La tarjeta muestra:

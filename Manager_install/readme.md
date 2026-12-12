@@ -338,7 +338,7 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 
 **Por repo (tarjeta)**:
 - Pull, Install, Run, Detener, Cambios, Commit y Push.
-- VS Code, Carpeta y Terminal (VS Code necesita `code` en el PATH; Terminal abre Git Bash en la carpeta del repo).
+- VS Code, Carpeta y Terminal (VS Code necesita `code` en el PATH; Terminal abre Git Bash en la carpeta del repo). En Windows, las terminales que abre el panel, incluidas las de `#NEW`, llevan el icono de Launch Pad y se agrupan en la barra de tareas.
 - Desbloquear, que solo aparece si hay `.git/index.lock`.
 
 La tarjeta muestra:

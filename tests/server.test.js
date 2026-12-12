@@ -915,6 +915,16 @@ test('terminalCommand: Git Bash en Windows, Terminal en macOS, emulador en Linux
   // Windows: sin MFS_BASH, la ruta estándar de Git for Windows
   const std = terminalCommand('win32', dir, { bash: 'bash', exists: (f) => f === 'C:\\Program Files\\Git\\git-bash.exe' });
   assert.equal(std.cmd, 'C:\\Program Files\\Git\\git-bash.exe');
+  // Windows con mintty (y el icono): mintty directo, con icono de Launch Pad, grupo propio y el entorno de git-bash.exe
+  const ico = 'C:\\mfs\\ui\\launchpad.ico';
+  const mt = terminalCommand('win32', dir, { bash: 'D:\\Git\\usr\\bin\\bash.exe', icon: ico, exists: (f) => f === 'D:\\Git\\usr\\bin\\mintty.exe' || f === 'D:\\Git\\git-bash.exe' });
+  assert.equal(mt.cmd, 'D:\\Git\\usr\\bin\\mintty.exe');
+  assert.deepEqual(mt.args, ['-i', ico, '-o', 'AppID=mfs.LaunchPad', '-o', 'AppName=Launch Pad', '/usr/bin/bash', '--login', '-i']);
+  assert.deepEqual(mt.opts, { cwd: dir, env: { MSYSTEM: 'MINGW64', CHERE_INVOKING: '1' } });
+  const mtStd = terminalCommand('win32', dir, { bash: 'bash', icon: ico, exists: (f) => f === 'C:\\Program Files\\Git\\usr\\bin\\mintty.exe' });
+  assert.equal(mtStd.cmd, 'C:\\Program Files\\Git\\usr\\bin\\mintty.exe');
+  // Sin icono (o sin mintty): git-bash.exe, como antes
+  assert.equal(terminalCommand('win32', dir, { bash: 'D:\\Git\\usr\\bin\\bash.exe', exists: () => true }).cmd, 'D:\\Git\\git-bash.exe');
   // Windows sin Git Bash: cmd en la carpeta
   const cmd = terminalCommand('win32', dir, { bash: 'bash' });
   assert.deepEqual([cmd.cmd, cmd.args], ['cmd', ['/c', 'start', '', '/D', dir, 'cmd']]);
