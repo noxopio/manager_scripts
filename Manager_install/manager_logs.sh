@@ -195,7 +195,10 @@ show_usage() {
 
    # Ejemplo de uso para el comando "ui"
     log_description "Abre el panel web local (pull/install/run/detener con logs por repo)."
-    printf "${CIAN}  %-10s %-60s ${RESET}\n" "${COMMANDS[9]}:" "mfs ${COMMANDS[9]} [opcional: lista.txt --port N --no-open] (sin --port: primer puerto libre desde 4777)"
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "${COMMANDS[9]}:" "mfs ${COMMANDS[9]} [opcional: lista.txt --port N --no-open --reuse] (sin --port: primer puerto libre desde 4777)"
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "" "--reuse: si ya hay un panel en esta carpeta, abre ese en vez de arrancar otro"
+    log_description "Acceso directo «Launch Pad» que abre el panel de la carpeta actual con doble clic (Escritorio y Menú Inicio)."
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "launcher:" "mfs launcher [nombre]   ·   mfs launcher --remove"
 
    # Versión y actualización
     log_description "Versión instalada y actualización desde el repo de origen (git pull + reinstalar)."

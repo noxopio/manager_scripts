@@ -1036,6 +1036,54 @@ test('proc_ports: netstat en cualquier idioma (escucha = remota :0) y varios pue
   const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
   assert.equal(out.stdout.trim(), '1234\t4200,9229'); // sin duplicar IPv4/IPv6 ni contar conexiones establecidas
 });
+test('mfs launcher --reuse: reutiliza el panel vivo de la misma carpeta', () => {
+  const { findPanelFor } = require('../Manager_install/ui/server.js');
+  const here = path.resolve('.');
+  const other = path.resolve('..');
+  const alive = (pid) => pid !== 3;
+  const panels = [
+    null,
+    { pid: 1, port: 4777, workDir: other },
+    { pid: 3, port: 4778, workDir: here },  // muerto
+    { pid: 2, port: 4779, workDir: here + path.sep },
+  ];
+  assert.equal(findPanelFor(here, panels, alive)?.port, 4779);
+  assert.equal(findPanelFor(path.resolve('tests'), panels, alive), null);
+  assert.equal(findPanelFor(here, [{ pid: 3, port: 4778, workDir: here }], alive), null);
+  if (process.platform === 'win32') assert.equal(findPanelFor(here.toUpperCase(), panels, alive)?.port, 4779); // Windows: sin distinguir mayúsculas
+});
+
+test('mfs launcher: registro sin duplicados, --remove borra lo creado, --help y opción desconocida', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const dir = path.join(__dirname, '../Manager_install');
+  const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
+  const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mfs-launcher-'));
+  const toPosix = (p) => p.replace(/\\/g, '/');
+  const a = toPosix(path.join(home, 'a.lnk'));
+  const b = toPosix(path.join(home, 'b.lnk'));
+  fs.writeFileSync(a, ''); fs.writeFileSync(b, '');
+  const script = [`source '${toPosix(path.join(dir, 'manager_logs.sh'))}'`, `LAUNCHERS_FILE='${toPosix(home)}/.mfs_ui/launchers.txt'`,
+    fn('launcher_remember'), fn('launcher_remove'),
+    `launcher_remember '${a}'; launcher_remember '${b}'; launcher_remember '${a}'`,
+    'wc -l < "$LAUNCHERS_FILE"', 'launcher_remove', '[ -e "$LAUNCHERS_FILE" ] && echo QUEDA-REGISTRO || true'].join('\n');
+  const out = spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
+  assert.match(out.stdout, /^\s*2\s*$/m); // a se apuntó una sola vez
+  assert.match(out.stdout, /2 acceso\(s\) directo\(s\) eliminado\(s\)/);
+  assert.doesNotMatch(out.stdout, /QUEDA-REGISTRO/);
+  assert.equal(fs.existsSync(a) || fs.existsSync(b), false);
+  fs.rmSync(home, { recursive: true, force: true });
+
+  const sh = path.join(dir, 'manager_repo.sh');
+  const help = spawnSync(BASH_FOR_TESTS, [sh, 'launcher', '--help'], { encoding: 'utf8' });
+  assert.match(help.stdout, /mfs launcher \[nombre\]/);
+  assert.equal(help.status, 0);
+  const bad = spawnSync(BASH_FOR_TESTS, [sh, 'launcher', '--nada'], { encoding: 'utf8' });
+  assert.equal(bad.status, 1);
+});
+
 test('versión nueva: semver numérico y último tag vX.Y.Z publicado', () => {
   assert.equal(isNewer('8.10.0', '8.9.0'), true);   // numérico, no alfabético
   assert.equal(isNewer('8.24.1', '8.24.1'), false);

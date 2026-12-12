@@ -193,6 +193,7 @@ main() {
     log_info "Abre una terminal nueva o ejecuta: source ~/.bashrc"
     log_info "mfs $VERSION disponible en la terminal"
     log_info "Puedes usar el comando mfs help para obtener ayuda"
+    log_info "Para abrir el panel con doble clic: ejecuta mfs launcher desde tu carpeta de trabajo"
     log_info "Para más información, consulte el archivo README.md en $INSTALL_DIR"
     log_success "Proceso de instalación exitoso"
     MFS_MESSAGE

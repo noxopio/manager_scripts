@@ -83,6 +83,17 @@ remove_install_dir() {
         log_warning "La carpeta no existe: $INSTALL_DIR"
     fi
 }
+# Accesos directos de "mfs launcher" (Escritorio / Menú Inicio / .desktop). En "mfs update" se conservan:
+# apuntan a ~/manager_scripts, que se reinstala en la misma ruta.
+remove_launchers() {
+    [ "$MFS_UPDATE" = 1 ] && return 0
+    local list="$HOME/.mfs_ui/launchers.txt" f
+    [ -s "$list" ] || return 0
+    while IFS= read -r f; do
+        [ -n "$f" ] && [ -e "$f" ] && rm -f "$f" && log_info "Acceso directo eliminado: $f"
+    done < "$list"
+    rm -f "$list"
+}
 remove_cdlist_favorites() {
     # rm -f "$CDLIST_FAVORITES_FILE"
     if [ -f "$CDLIST_FAVORITES_FILE" ]; then
@@ -118,6 +129,7 @@ main() {
     log_info "Ejecutando $FILE_NAME"
     
     remove_install_dir
+    remove_launchers
     remove_cdlist_favorites
     remove_functions
     exit 0

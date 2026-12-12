@@ -130,6 +130,7 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `-b rama [-B base] newbranch` | Crea la rama y cambia a ella |
 | `unlock` | Quita bloqueos `.git/index.lock` abandonados, con confirmación |
 | `ui [lista] [--port N] [--no-open]` | Panel web local |
+| `launcher [nombre]` | Acceso directo para abrir el panel de la carpeta actual con doble clic |
 | `list` | Genera `listRep.txt` (plantilla o importación GitHub / Azure DevOps) |
 | `ps` / `kill` | Lista procesos Node (con su comando y los paneles marcados) / los termina tras confirmar |
 | `doctor` | Revisa el entorno (bash, git, npm, node, instalación, CRLF…) y dice qué falta |

@@ -63,6 +63,7 @@ cd /ruta/donde/estan/los/repos     # la carpeta de la lista y de los clones
 mfs ui                             # http://127.0.0.1:4777 o el siguiente puerto libre
 mfs ui ../listas/otra.txt          # empieza con otra lista
 mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
+mfs ui --reuse                     # si ya hay un panel en esta carpeta, abre ese en vez de otro
 ```
 
 | Requisito / opción | Detalle |
@@ -72,8 +73,28 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 | Dirección | Escucha solo en `127.0.0.1` |
 | Puerto | Sin `--port`: el primero libre desde 4777 (hasta 20 intentos). Con `--port` o `MFS_UI_PORT`: exactamente ese, o falla |
 | Carpeta de trabajo | La carpeta desde la que se lanza. Ahí busca los repos y crea las listas nuevas |
+| `--reuse` | Si ya hay un panel abierto en esta carpeta, abre ese en el navegador y no arranca otro. Si no hay ninguno, arranca normal. Lo usa el acceso directo de [`mfs launcher`](#abrir-el-panel-con-doble-clic) |
 
 Se pueden abrir varios paneles, uno por carpeta. Cada uno tiene sus procesos, sus logs y su **Detener todo**.
+
+### Abrir el panel con doble clic
+
+```bash
+cd /ruta/donde/estan/los/repos
+mfs launcher                 # «Launch Pad - repos» en el Escritorio y en Menú Inicio
+mfs launcher clientes        # con otro nombre: «Launch Pad - clientes»
+mfs launcher --remove        # quita todos los accesos creados
+```
+
+- El acceso abre el panel de la carpeta **desde la que lo creaste**. Para varias carpetas, crea un acceso en cada una.
+- **Windows**: `.lnk` en el Escritorio y en Menú Inicio, con icono propio. La consola de Git Bash se abre **minimizada** en la barra de tareas.
+- **Linux**: `.desktop` en el menú de aplicaciones y en el Escritorio. **macOS**: `.command` en el Escritorio. En ambos se abre una terminal.
+- **Si ya hay un panel abierto para esa carpeta**, no arranca otro: abre el navegador en el que existe. Un doble clic de más no duplica paneles.
+- **Cerrar**: ⏻ **Cerrar panel**, o cerrar la consola, que también detiene los procesos (como `Ctrl+C`).
+- Si el panel termina con un error (falta Node, puerto ocupado…), la consola no se cierra: muestra el error y espera `Enter`.
+- Si mueves o renombras la carpeta, el acceso deja de funcionar: vuelve a ejecutar `mfs launcher` desde la nueva ruta.
+- `mfs update` conserva los accesos. Desinstalar los quita (se apuntan en `~/.mfs_ui/launchers.txt`).
+- Por qué un acceso directo y no un `.exe`: un ejecutable tendría que empaquetar Node (unos 80 MB), seguiría necesitando Git Bash, los antivirus suelen bloquear los `.exe` sin firmar y habría que recompilarlo en cada versión. El acceso directo usa lo que ya está instalado.
 
 ---
 

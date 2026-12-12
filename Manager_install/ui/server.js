@@ -4,9 +4,10 @@
 // No reimplementa la lógica de git/npm: por cada repo lanza el mismo manager_repo.sh
 // con MFS_ONLY=<repo>, de modo que el trabajo sigue en paralelo y con el mismo rendimiento.
 //
-// Uso:  mfs ui [lista.txt] [--port 4777] [--no-open]
+// Uso:  mfs ui [lista.txt] [--port 4777] [--no-open] [--reuse]
 //       (se ejecuta en el directorio donde están los repos y el listRep.txt)
 //       Sin --port usa el primer puerto libre desde 4777; con --port usa exactamente ese.
+//       --reuse: si ya hay un panel abierto en esta carpeta, abre ese en el navegador y sale (lo usa mfs launcher).
 
 'use strict';
 
@@ -99,6 +100,22 @@ function registerPanel() {
   } catch (e) { console.error('[WARNING] No se pudo registrar el panel:', e.message); }
 }
 function unregisterPanel() { try { fs.unlinkSync(PANEL_FILE); } catch {} }
+
+// --reuse (acceso directo de "mfs launcher"): si ya hay un panel vivo para esta carpeta, se reutiliza.
+// Panel abierto para workDir entre los registros (o null). Pura, para los tests.
+const normDir = (x) => { const r = path.resolve(x).replace(/[\\/]+$/, ''); return IS_WIN ? r.toLowerCase() : r; };
+const sameDir = (a, b) => normDir(a) === normDir(b);
+function findPanelFor(workDir, panels, isAlive) {
+  return panels.find((p) => p && p.workDir && p.port && p.pid !== process.pid && sameDir(p.workDir, workDir) && isAlive(p.pid)) || null;
+}
+function readPanelFiles() {
+  try {
+    return fs.readdirSync(PANELS_DIR).filter((f) => f.endsWith('.json')).map((f) => {
+      try { return JSON.parse(fs.readFileSync(path.join(PANELS_DIR, f), 'utf8')); } catch { return null; }
+    });
+  } catch { return []; }
+}
+const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
 // Devuelve Map<pid, info> de los paneles vivos; borra los registros de paneles que ya no existen.
 function readPanels(aliveProcs) {
@@ -1590,6 +1607,16 @@ function shutdown(reason, minMs = 0) {
 }
 
 function main() {
+  if (args.includes('--reuse')) {
+    const open = findPanelFor(WORK_DIR, readPanelFiles(), pidAlive);
+    if (open) {
+      const url = `http://${HOST}:${open.port}`;
+      console.log(`\n  Ya hay un panel abierto en esta carpeta: ${url}`);
+      if (OPEN_BROWSER) openBrowser(url);
+      setTimeout(() => process.exit(0), 300); // deja lanzar el navegador antes de salir
+      return;
+    }
+  }
   server.on('error', (err) => {
     if (err.code === 'EADDRINUSE' && PORT < BASE_PORT + PORT_TRIES - 1) {
       PORT++; // sin --port: probar el siguiente puerto
@@ -1625,4 +1652,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

@@ -224,7 +224,8 @@ Las opciones van antes del comando y se pueden combinar.
 |---|---|
 | `help` | Ejemplos de uso; ofrece abrir este README con VS Code (`code`) |
 | `list` | Genera `listRep.txt` (plantilla o importación) |
-| `ui [lista] [--port N] [--no-open]` | Panel web local |
+| `ui [lista] [--port N] [--no-open] [--reuse]` | Panel web local (`--reuse`: si ya hay uno abierto en esta carpeta, abre ese) |
+| `launcher [nombre]` · `launcher --remove` | Acceso directo «Launch Pad» que abre el panel de la carpeta actual con doble clic (Escritorio y Menú Inicio) · quita los creados |
 | `ps` | Lista los procesos Node con su PID, el puerto en el que escuchan (o `-`) y el comando, y marca los paneles `mfs ui` |
 | `kill` | Muestra esos procesos y, tras confirmar, los termina (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
 | `border` | Activa o desactiva los bordes de los mensajes |
@@ -325,6 +326,10 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 - Requiere Node 18+ y git. Escucha solo en `127.0.0.1`.
 - Sin `--port` toma el primer puerto libre desde 4777. Con `--port` o `MFS_UI_PORT` usa exactamente ese, o falla.
 - Se pueden abrir varios paneles, uno por carpeta, cada uno con sus procesos y sus logs.
+- **Con doble clic:** `mfs launcher` (desde la carpeta de trabajo) crea «Launch Pad - <carpeta>» en el Escritorio y en Menú Inicio.
+  - Abre el panel de esa carpeta con la consola minimizada; si ya hay uno abierto, solo abre el navegador.
+  - Si el panel falla al arrancar, la consola muestra el error y espera `Enter`.
+  - `mfs launcher --remove` los quita; `mfs update` los conserva.
 - Si Node no encuentra bash (por ejemplo porque el del PATH es el de WSL): `export MFS_BASH="C:\Program Files\Git\bin\bash.exe"`
 
 ### Operaciones

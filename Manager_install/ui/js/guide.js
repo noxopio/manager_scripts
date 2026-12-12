@@ -78,7 +78,7 @@ const STEPS = [
   },
   {
     title: 'Terminal o panel', text: 'Los dos usan la misma lógica. El panel añade logs en vivo, estado por repo, git y herramientas.',
-    cmds: ['mfs ui                    # desde la carpeta de tu lista', 'mfs ui otra-lista.txt     # el panel con otra lista', 'mfs run otra-lista.txt    # lo mismo en la terminal (y pull, install…)'],
+    cmds: ['mfs ui                    # desde la carpeta de tu lista', 'mfs ui otra-lista.txt     # el panel con otra lista', 'mfs launcher              # acceso directo: abre este panel con doble clic', 'mfs run otra-lista.txt    # lo mismo en la terminal (y pull, install…)'],
     diagram: 'both', readme: 'panel-web-local-mfs-ui',
   },
 ];
