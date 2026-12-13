@@ -160,6 +160,12 @@ applyAccent(localStorage.getItem('mfs.accent'));
 function applyTheme(mode) {
   const m = window.mfsApplyTheme ? window.mfsApplyTheme(mode) : 'auto';
   document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.themeOpt === m)));
+  // Póster usa su propio magenta: el selector de acento queda atenuado (se conserva el acento guardado)
+  const picker = $('#accentPicker');
+  const poster = m === 'poster';
+  picker.setAttribute('aria-disabled', String(poster));
+  picker.title = poster ? 'El tema Póster usa su propio magenta' : '';
+  picker.querySelectorAll('.accent-swatch').forEach((b) => { b.disabled = poster; });
   refreshFavicon(); // algunos acentos cambian en claro (blanco → grafito)
 }
 document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.addEventListener('click', () => {

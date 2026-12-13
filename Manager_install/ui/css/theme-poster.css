@@ -1,0 +1,146 @@
+/* Tema «Póster» del panel (LAUNCH PAD → Preferencias → Póster; theme-boot.js pone data-poster).
+   Variante sobria de Claro: hereda toda la estructura editorial (theme-editorial.css) y solo cambia
+   paleta (papel, tinta y magenta fijo), geometría (esquinas rectas, bordes de tinta) y tipografía
+   (condensada en títulos, monoespaciada en rótulos y botones). Mismo lenguaje que el modo Póster del
+   selector Launch Pad (hub-poster.css), sin su decoración: el panel se usa durante horas.
+   Prefijo :root[data-poster][data-style="editorial"]: gana a las reglas editoriales equivalentes.
+   Se carga la última. */
+
+/* ── Paleta: gana a cualquier acento guardado (:root[data-theme="light"][data-accent=…]) ── */
+:root[data-poster][data-theme="light"][data-style="editorial"] {
+  --p-paper: #f3f2ee;
+  --p-ink: #0b0b0c;
+  --p-line: rgba(11, 11, 12, .16);
+  --p-cond: "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
+  --p-mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+
+  --bg: var(--p-paper);
+  --glass-bg: var(--p-paper);
+  --glass-bg-strong: #ffffff;
+  --glass-border: var(--p-line);
+  --glass-shadow: none;
+  --control-bg: #ffffff;
+  --control-bg-hover: #ffffff;
+  --control-border: var(--p-ink);
+  --field-bg: #ebe9e3;
+  --text: var(--p-ink);
+  --muted: #5f5f5f;
+  --border: var(--p-line);
+
+  --accent: #d6145f;          /* magenta fijo (≥ 4,5:1 sobre el papel) */
+  --accent-strong: #b0104d;
+  --accent-text: #ffffff;
+  --accent-soft: rgba(214, 20, 95, .12);
+  --accent-halo: 0 0 0 transparent;
+  --err: #c2410c;             /* rojo anaranjado: distinto del magenta */
+  --err-neon: #e5531a;
+
+  --ed-on-ink: var(--p-paper);
+  --ed-surface: #ffffff;
+  --ed-line: rgba(11, 11, 12, .3);
+  --ed-scrim: rgba(243, 242, 238, .72);
+  --ed-pop-shadow: 8px 8px 0 #d6145f;
+  --ed-console: #0b0b0c;
+  --ed-scroll: rgba(11, 11, 12, .25);
+  --radius: 0px; --radius-sm: 0px; --radius-pill: 0px;
+}
+
+/* ── Geometría: esquinas rectas en todo (también en componentes futuros), salvo lo que debe ser redondo ── */
+:root[data-poster][data-style="editorial"] *,
+:root[data-poster][data-style="editorial"] *::before,
+:root[data-poster][data-style="editorial"] *::after { border-radius: 0 !important; }
+:root[data-poster][data-style="editorial"] :is(.dot, .health-dot, .sw-dot, .accent-swatch, .atom-well),
+:root[data-poster][data-style="editorial"] .sidebar-rail.has-update::after { border-radius: 50% !important; }
+
+:root[data-poster][data-style="editorial"] .glass { box-shadow: none; border: 1.5px solid var(--p-ink); }
+:root[data-poster][data-style="editorial"] .topbar { position: relative; }
+/* Regla magenta corta bajo la barra superior */
+:root[data-poster][data-style="editorial"] .topbar::after {
+  content: ""; position: absolute; left: 14px; bottom: -1.5px; width: 72px; height: 3px; background: var(--accent);
+}
+
+/* ── Botones: borde de tinta, rótulo en monoespaciada; al pasar, relleno de tinta y un glitch breve ── */
+:root[data-poster][data-style="editorial"] button:not(.sidebar-rail, .accent-swatch, .list-art-btn, [role=tab], .hsec-head) {
+  font-family: var(--p-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+  border: 1.5px solid var(--p-ink); background: #fff; color: var(--p-ink); box-shadow: none;
+}
+:root[data-poster][data-style="editorial"] button:not(.sidebar-rail, .accent-swatch, .list-art-btn, [role=tab], .hsec-head):is(:hover, :focus-visible):not(:disabled),
+:root[data-poster][data-style="editorial"] .card button:not(.git-chip):is(:hover, :focus-visible):not(:disabled) {
+  background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); box-shadow: none;
+  animation: p-btn-glitch .14s steps(2, end) 1;
+}
+:root[data-poster][data-style="editorial"] button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+:root[data-poster][data-style="editorial"] button.primary:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
+:root[data-poster][data-style="editorial"] :is(button.danger, .card button.danger) { color: var(--err); border-color: var(--err); background: #fff; }
+:root[data-poster][data-style="editorial"] :is(button.danger, .card button.danger):is(:hover, :focus-visible):not(:disabled),
+:root[data-poster][data-style="editorial"] button.danger-solid { background: var(--err); color: #fff; border-color: var(--err); }
+:root[data-poster][data-style="editorial"] button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+:root[data-poster][data-style="editorial"] button:disabled { opacity: .4; }
+/* Botones con relleno de tinta en reposo (refrescar, vista compacta pulsada…): al pasar, magenta */
+:root[data-poster][data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]) { background: var(--p-ink); color: var(--p-paper); }
+:root[data-poster][data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]):hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+
+/* Glitch: el texto se desdobla en magenta y tinta un instante (sin duplicar el texto: vale para cualquier botón) */
+@keyframes p-btn-glitch {
+  0%   { text-shadow: -2px 0 #d6145f, 2px 0 rgba(255, 255, 255, .6); transform: translateX(1px); }
+  50%  { text-shadow: 2px 0 #d6145f, -1px 0 rgba(255, 255, 255, .6); transform: translateX(-1px); }
+  100% { text-shadow: none; transform: none; }
+}
+
+/* ── Tipografía: títulos condensados, rótulos en monoespaciada ── */
+:root[data-poster][data-style="editorial"] :is(.card .name, .group .group-name, .logpane .head strong, .mfs-info-title, #askTitle, dialog .dlg-head strong, dialog > .row > strong.push-right) {
+  font-family: var(--p-cond); font-stretch: condensed; text-transform: uppercase; letter-spacing: .01em; font-weight: 700;
+}
+:root[data-poster][data-style="editorial"] .card .name { font-size: 16px; }
+/* Títulos que son rutas de archivo: tal cual, sin mayúsculas (C:\Users\… no debe leerse C:\USERS\…) */
+:root[data-poster][data-style="editorial"] #editorTitle { font-family: var(--p-mono); text-transform: none; font-stretch: normal; font-size: 12.5px; }
+:root[data-poster][data-style="editorial"] :is(.badge, .status, .health, .sum-chip, .card .elapsed, .card .meta, .matrix-status, .hsec-head, .mfs-info-section, .mfs-info-tabs [role=tab], .tools-card-head, label.field, kbd) {
+  font-family: var(--p-mono); letter-spacing: .03em;
+}
+:root[data-poster][data-style="editorial"] :is(.badge, .status, .health, .sum-chip, .hsec-head, .tools-card-head) { text-transform: uppercase; font-size: 10.5px; }
+
+/* ── Tarjetas: ficha con borde de tinta; seleccionada con franja magenta ── */
+:root[data-poster][data-style="editorial"] .card { background: #fff; border: 1.5px solid var(--p-line); box-shadow: none; }
+:root[data-poster][data-style="editorial"] .card:hover { border-color: var(--p-ink); box-shadow: none; }
+:root[data-poster][data-style="editorial"] .card.selected { border-color: var(--p-ink); box-shadow: inset 5px 0 0 var(--accent); background: #fff; }
+:root[data-poster][data-style="editorial"] .card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
+:root[data-poster][data-style="editorial"] .card::before { width: 2px; }
+:root[data-poster][data-style="editorial"] .badge { border: 1px solid var(--p-ink); background: transparent; color: var(--p-ink); }
+:root[data-poster][data-style="editorial"] .badge.branch-badge { background: var(--p-ink); color: var(--p-paper); }
+:root[data-poster][data-style="editorial"] .badge.warn { border-color: var(--warn); color: var(--warn); }
+:root[data-poster][data-style="editorial"] :is(.status, .health) { background: transparent; border: 1px solid currentColor; }
+
+/* ── Grupos: rótulo técnico numerado «01 · GRUPO» con el número en magenta ── */
+:root[data-poster][data-style="editorial"] #repos { counter-reset: p-group; }
+:root[data-poster][data-style="editorial"] .group { counter-increment: p-group; }
+:root[data-poster][data-style="editorial"] .group .group-name::before {
+  content: counter(p-group, decimal-leading-zero) " · "; color: var(--accent); font-family: var(--p-mono); letter-spacing: 0;
+}
+:root[data-poster][data-style="editorial"] .group-bar { border: 1.5px solid var(--p-ink); background: #fff; box-shadow: none; }
+:root[data-poster][data-style="editorial"] .group > summary:hover .group-bar { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+
+/* ── Resumen, filtros y campos ── */
+:root[data-poster][data-style="editorial"] .sum-chip { border: 1px solid var(--p-ink); }
+:root[data-poster][data-style="editorial"] .sum-chip.active { background: var(--p-ink); color: var(--p-paper); }
+:root[data-poster][data-style="editorial"] :is(input[type=text], input[type=password], select, textarea) { background: #fff; border: 1.5px solid var(--p-line); }
+:root[data-poster][data-style="editorial"] :is(input, select, textarea):focus-visible { border-color: var(--p-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
+
+/* ── Lateral, LAUNCH PAD y menús ── */
+:root[data-poster][data-style="editorial"] .sidebar-rail .rail-title { font-family: var(--p-cond); font-stretch: condensed; letter-spacing: .18em; }
+:root[data-poster][data-style="editorial"] .hsec { background: #fff; border: 1.5px solid var(--p-line); }
+:root[data-poster][data-style="editorial"] .hsec-head { border-color: var(--p-ink); }
+:root[data-poster][data-style="editorial"] :is(.hsec-head:hover, .hsec-head:focus-visible) { background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); }
+:root[data-poster][data-style="editorial"] :is(.mfs-info, dialog, .menu-list) { border: 1.5px solid var(--p-ink); box-shadow: 8px 8px 0 var(--accent); }
+:root[data-poster][data-style="editorial"] .mfs-info-tabs [role=tab][aria-selected=true] { background: var(--p-ink); color: var(--p-paper); }
+:root[data-poster][data-style="editorial"] .mfs-info-section::before { background: var(--accent); }
+:root[data-poster][data-style="editorial"] .accent-picker[aria-disabled="true"] { opacity: .35; }
+:root[data-poster][data-style="editorial"] .accent-picker[aria-disabled="true"] .accent-swatch { cursor: not-allowed; }
+:root[data-poster][data-style="editorial"] .toast { background: var(--p-ink); color: var(--p-paper); border-left: 4px solid var(--accent); box-shadow: none; }
+:root[data-poster][data-style="editorial"] dialog::backdrop { background: var(--ed-scrim); -webkit-backdrop-filter: none; backdrop-filter: none; }
+
+/* ── Log: consola negra rectangular ── */
+:root[data-poster][data-style="editorial"] .log-wrap { border: 1.5px solid var(--p-ink); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-poster][data-style="editorial"] button { animation: none !important; }
+}

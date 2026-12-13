@@ -441,7 +441,7 @@ Con LAUNCH PAD → **Avisos** activado y el panel en segundo plano:
 ### LAUNCH PAD
 
 Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración. Al pasar el ratón, los botones toman el color de acento en todos los temas.
+- **Preferencias**: tema (Auto / Claro / Oscuro / Tinta / Póster; Póster lleva su propio magenta y esquinas rectas), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración. Al pasar el ratón, los botones toman el color de acento en todos los temas.
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 

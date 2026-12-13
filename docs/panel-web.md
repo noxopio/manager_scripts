@@ -37,7 +37,8 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 ![Aviso de inactividad](img/inactividad.png)
 
 **LAUNCH PAD.** Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: tema (Auto / Claro / Oscuro), color de acento, "Sin transparencias", avisos y decoración;
+- **Preferencias**: tema (Auto / Claro / Oscuro / Tinta / Póster), color de acento, "Sin transparencias", avisos y decoración;
+  - **Póster** es una variante de Claro: papel, tinta y magenta, esquinas rectas, títulos condensados y rótulos en monoespaciada, con un glitch breve al pasar por los botones (desactivado con «reducir movimiento»). Usa su propio magenta: mientras está activo, el selector de acento se atenúa, y tu acento vuelve al cambiar de tema;
 - **Bienestar**: inactividad, jornada y pausas activas;
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 
