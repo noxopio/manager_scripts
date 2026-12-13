@@ -53,6 +53,29 @@ function touchFolder(list, dir, when, win = IS_WIN) {
   return i < 0 ? list : list.map((f, j) => (j === i ? { ...f, lastUsed: when } : f));
 }
 const hasFolder = (list, dir, win = IS_WIN) => findIndex(list, dir, win) >= 0;
+const nameKey = (s) => clean(s).toLowerCase();
+// Otra carpeta (distinta de dir) que ya usa ese nombre, o null. Pura.
+function sameNameAs(list, name, dir, win = IS_WIN) {
+  return list.find((f) => nameKey(f.name) === nameKey(name) && dirKey(f.dir, win) !== dirKey(dir, win)) || null;
+}
+// Etiqueta para el selector: el nombre, y si otra carpeta se llama igual, "nombre · carpeta-padre"
+// (subiendo más niveles si aún coinciden: "apis · cliente-a/work"). Pura.
+function displayNames(list) {
+  const parts = list.map((f) => path.resolve(f.dir).split(/[\\/]+/).filter(Boolean).slice(0, -1)); // carpetas padre
+  const depth = list.map(() => 0);
+  const label = (i) => (depth[i] ? `${list[i].name} · ${parts[i].slice(-depth[i]).join('/')}` : list[i].name);
+  for (let guard = 0; guard < 20; guard++) {
+    const groups = new Map();
+    list.forEach((_, i) => { const k = nameKey(label(i)); groups.set(k, [...(groups.get(k) || []), i]); });
+    let grew = false;
+    for (const idx of groups.values()) {
+      if (idx.length < 2) continue;
+      for (const i of idx) if (depth[i] < parts[i].length) { depth[i]++; grew = true; }
+    }
+    if (!grew) break;
+  }
+  return list.map((_, i) => label(i));
+}
 // Más recientes primero; las nunca usadas, por nombre al final
 function sortByUse(list) {
   return [...list].sort((a, b) => (b.lastUsed || '').localeCompare(a.lastUsed || '') || a.name.localeCompare(b.name, 'es', { sensitivity: 'base' }));
@@ -76,17 +99,22 @@ function updateFolders(fn, file = FOLDERS_FILE) {
 
 module.exports = {
   FOLDERS_FILE, dirKey, parseFolders, serializeFolders, upsertFolder, removeFolder, renameFolder, touchFolder,
-  hasFolder, sortByUse, loadFolders, saveFolders, updateFolders,
+  hasFolder, sameNameAs, displayNames, sortByUse, loadFolders, saveFolders, updateFolders,
 };
 
 // CLI para manager_repo.sh (mfs launcher):
-//   node folders.js add <ruta> [nombre]   ·   forget <ruta>   ·   list   (ruta<TAB>nombre<TAB>últimoUso<TAB>ok|falta)
+//   node folders.js add <ruta> [nombre]   (añadida|actualizada; y "mismo-nombre<TAB>nombre<TAB>ruta" si otra carpeta se llama igual)
+//   forget <ruta>   ·   list   (ruta<TAB>nombre<TAB>últimoUso<TAB>ok|falta)
 if (require.main === module) {
   const [cmd, dir, name] = process.argv.slice(2);
   if (cmd === 'add' && dir) {
     const existed = hasFolder(loadFolders(), dir);
-    updateFolders((l) => upsertFolder(l, dir, name));
+    const list = updateFolders((l) => upsertFolder(l, dir, name));
     console.log(existed ? 'actualizada' : 'añadida');
+    // Aviso (sin bloquear) si otra carpeta ya usa el mismo nombre: segunda línea "mismo-nombre<TAB>nombre<TAB>ruta"
+    const mine = list.find((f) => dirKey(f.dir) === dirKey(dir));
+    const other = mine && sameNameAs(list, mine.name, dir);
+    if (other) console.log(`mismo-nombre\t${other.name}\t${other.dir}`);
   } else if (cmd === 'forget' && dir) {
     const existed = hasFolder(loadFolders(), dir);
     updateFolders((l) => removeFolder(l, dir));

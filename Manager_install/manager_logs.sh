@@ -82,11 +82,13 @@ border() {
         local length=$(( ${#message} + 4 ))
         local border_line=$(printf '%0.s─' $(seq 1 $length))
         
-        echo -e "${color}╭${border_line}╮"
-        echo -e "│  ${message}  │"
-        echo -e "╰${border_line}╯${RESET}"
+        # %b solo para los códigos de color; el mensaje con %s, tal cual: una ruta de Windows como
+        # C:\work\apis no debe convertir "\a" en un pitido ni "\n" en un salto de línea
+        printf '%b╭%s╮\n' "$color" "$border_line"
+        printf '│  %s  │\n' "$message"
+        printf '╰%s╯%b\n' "$border_line" "$RESET"
     else
-           echo -e "\n${color}${message}\n"
+        printf '\n%b%s\n\n' "$color" "$message"
     fi
 }
 

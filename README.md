@@ -74,7 +74,7 @@ source ~/.bashrc              # o abre una terminal nueva
 mfs version
 ```
 
-Conserva la carpeta clonada: `mfs update` hace `git pull` en ella y reinstala.
+Conserva la carpeta clonada: `mfs update` hace `git pull` en ella y reinstala. Funciona desde cualquier carpeta, porque siempre actualiza desde el clon con el que instalaste.
 
 **Configurar**: en la carpeta donde quieres los repos, crea `listRep.txt`, a mano o con `mfs list`:
 

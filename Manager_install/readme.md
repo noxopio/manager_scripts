@@ -231,7 +231,7 @@ Las opciones van antes del comando y se pueden combinar.
 | `kill` | Muestra esos procesos y, tras confirmar, los termina (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
 | `border` | Activa o desactiva los bordes de los mensajes |
 | `version` | Versión instalada |
-| `update` | Actualiza desde el clon de origen y reinstala |
+| `update` | Actualiza desde el clon de origen y reinstala (funciona desde cualquier carpeta) |
 | `doctor` | Revisa el entorno: bash 4+, git, npm, node, `code`, instalación, CRLF y `mfs update`. Sale con 1 si hay algún FALLO |
 | `uninstall_manager` | Desinstala, previa confirmación |
 

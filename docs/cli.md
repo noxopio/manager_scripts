@@ -44,7 +44,7 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `border` | Pregunta si se muestran bordes en los mensajes y guarda la preferencia |
 | `version` | Muestra la versión instalada (archivo `VERSION`) |
 | `doctor` | Revisa el entorno: bash 4+, git, npm, node 18+, `code`, instalación, bloque de `~/.bashrc`, CRLF, clon de origen de `mfs update` y `MFS_BASH`. Una línea `[OK]` / `[AVISO]` / `[FALLO]` / `[INFO]` por comprobación; sale con 1 si hay algún FALLO. Nunca imprime el token |
-| `update` | `git pull --ff-only` en el clon desde el que se instaló y reinstala sin preguntas |
+| `update` | `git pull --ff-only` en el clon desde el que se instaló y reinstala sin preguntas. Funciona desde cualquier carpeta |
 | `uninstall_manager` | Pide confirmación, borra `~/manager_scripts` y el bloque de `~/.bashrc` |
 
 ## Opciones

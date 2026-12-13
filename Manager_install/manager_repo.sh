@@ -165,7 +165,9 @@ proc_ports() {
         netstat -ano -p TCP 2>/dev/null | awk '$1 ~ /^TCP/ && $3 ~ /:0$/ { n = split($2, a, ":"); print $NF "\t" a[n] }'
     elif command -v lsof >/dev/null 2>&1; then
         lsof -nP -iTCP -sTCP:LISTEN 2>/dev/null | awk 'NR > 1 { n = split($9, a, ":"); print $2 "\t" a[n] }'
-    fi | awk -F'\t' '!seen[$0]++ { p[$1] = ($1 in p) ? p[$1] "," $2 : $2 } END { for (k in p) print k "\t" p[k] }'
+    # if/else y no "p[$1] = ($1 in p) ? …": mawk (Debian/Ubuntu) crea p[$1] antes de evaluar "in" y el primer
+    # puerto salía como ",4200". Así funciona igual en gawk, mawk y el awk de macOS.
+    fi | awk -F'\t' '!seen[$0]++ { if ($1 in p) p[$1] = p[$1] "," $2; else p[$1] = $2 } END { for (k in p) print k "\t" p[k] }'
 }
 ## PIDs (de Windows en Git Bash) de los paneles "mfs ui" abiertos: los registra el panel en ~/.mfs_ui/panels/<pid>.json
 panel_pids() {
@@ -451,8 +453,14 @@ launcher_add() {
     here="$(native_path "$(pwd)")"
     res="$(launcher_folders add "$here" ${1:+"$1"})" || { log_error "No se pudo guardar la carpeta en la lista."; return 1; }
     launcher_icon || return 1
-    if [ "$res" = "añadida" ]; then log_success "Carpeta añadida a Launch Pad: $here"
+    if [ "${res%%$'\n'*}" = "añadida" ]; then log_success "Carpeta añadida a Launch Pad: $here"
     else log_success "La carpeta ya estaba en Launch Pad${1:+ (nombre: $1)}: $here"; fi
+    # Otra carpeta con el mismo nombre: se añade igual, pero se avisa (en el selector se distinguen por la carpeta padre)
+    local _tag other_name other_dir
+    if IFS=$'\t' read -r _tag other_name other_dir < <(printf '%s\n' "$res" | grep '^mismo-nombre'); then
+        log_warning "Ya hay otra carpeta llamada «$other_name» en Launch Pad: $other_dir"
+        log_info "Para distinguirlas, ponle otro nombre: mfs launcher ${other_name}-$(basename "$(dirname "$(pwd)")")"
+    fi
     log_info "Ábrela con el icono «$LAUNCHER_NAME» del Escritorio o del Menú Inicio.  ·  mfs launcher --list para ver todas"
 }
 

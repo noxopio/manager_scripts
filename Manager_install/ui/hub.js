@@ -29,15 +29,33 @@ const AFTER_OPEN_MS = 20000;       // tras abrir un panel: sale si nadie más lo
 const OPEN_TIMEOUT_MS = 25000;     // espera máxima a que un panel recién lanzado se registre
 
 // Estado de cada carpeta para la página. panels: registros de ~/.mfs_ui/panels; exists/alive inyectables. Pura (tests).
+// label: el nombre, o "nombre · carpeta-padre" si otra carpeta se llama igual.
 function folderStatus(list, panels, { exists = fs.existsSync, alive = srv.pidAlive } = {}) {
-  return folders.sortByUse(list).map((f) => {
+  const sorted = folders.sortByUse(list);
+  const labels = folders.displayNames(sorted);
+  return sorted.map((f, i) => {
     const p = srv.findPanelFor(f.dir, panels, alive);
-    return { dir: f.dir, name: f.name, lastUsed: f.lastUsed || null, exists: exists(f.dir), port: p ? p.port : null };
+    return { dir: f.dir, name: f.name, label: labels[i], lastUsed: f.lastUsed || null, exists: exists(f.dir), port: p ? p.port : null };
   });
 }
 
 const tail = (file, n = 15) => { try { return fs.readFileSync(file, 'utf8').split(/\r?\n/).filter(Boolean).slice(-n).join('\n'); } catch { return ''; } };
 const safeName = (s) => String(s).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'panel';
+// Log del panel de una carpeta: nombre legible + hash corto de la ruta. Dos carpetas con el mismo nombre (o que
+// safeName deja iguales) no comparten log, y la misma carpeta usa siempre el mismo. Pura (tests).
+function panelLogName(name, dir) {
+  const hash = require('crypto').createHash('sha1').update(folders.dirKey(dir)).digest('hex').slice(0, 6);
+  return `panel-${safeName(name)}-${hash}.log`;
+}
+
+// Una sola apertura en curso por carpeta: si llega otra petición de la misma carpeta mientras el panel arranca
+// (dos pestañas del selector, clic + Enter…), espera la misma y recibe la misma URL en vez de lanzar otro panel.
+const opening = new Map();
+function openOnce(dir, fn = openFolder) {
+  const key = folders.dirKey(dir);
+  if (!opening.has(key)) opening.set(key, Promise.resolve().then(() => fn(dir)).finally(() => opening.delete(key)));
+  return opening.get(key);
+}
 
 // Abre (o reutiliza) el panel de una carpeta de la lista. Devuelve { url } o lanza un Error con el motivo.
 async function openFolder(dir) {
@@ -49,7 +67,7 @@ async function openFolder(dir) {
   if (open) return { url: `http://${HOST}:${open.port}`, reused: true };
 
   fs.mkdirSync(LOGS_DIR, { recursive: true });
-  const log = path.join(LOGS_DIR, `panel-${safeName(f.name)}.log`);
+  const log = path.join(LOGS_DIR, panelLogName(f.name, f.dir));
   const fd = fs.openSync(log, 'w');
   const child = spawn(process.execPath, [path.join(__dirname, 'server.js'), '--reuse', '--no-open'], {
     cwd: f.dir, detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: process.env,
@@ -103,7 +121,7 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && p === '/api/open') {
       const body = await srv.readBody(req);
-      const r = await openFolder(String(body.dir || ''));
+      const r = await openOnce(String(body.dir || ''));
       keepAlive(AFTER_OPEN_MS); // la pestaña se va al panel: el selector ya no hace falta
       return srv.send(res, 200, r);
     }
@@ -115,6 +133,9 @@ const server = http.createServer(async (req, res) => {
       else {
         const name = String(body.name || '').trim();
         if (!name || name.length > 80) return srv.send(res, 400, { error: 'Nombre no válido (1 a 80 caracteres)' });
+        // Renombrar es deliberado: no se deja repetir el nombre de otra carpeta (mfs launcher solo avisa)
+        const other = folders.sameNameAs(folders.loadFolders(), name, dir);
+        if (other) return srv.send(res, 409, { error: `Ya hay otra carpeta llamada «${other.name}»: ${other.dir}` });
         folders.updateFolders((l) => folders.renameFolder(l, dir, name));
       }
       return srv.send(res, 200, { ok: true });
@@ -161,4 +182,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { folderStatus };
+module.exports = { folderStatus, panelLogName, openOnce };

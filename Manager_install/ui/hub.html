@@ -72,7 +72,7 @@
   const api = async (url, body) => {
     const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MFS': '1' }, body: JSON.stringify(body) } : {});
     const data = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(data.error || `Error ${res.status}`);
+    if (!res.ok) throw Object.assign(new Error(data.error || `Error ${res.status}`), { status: res.status });
     return data;
   };
   const el = (tag, attrs = {}, ...kids) => {
@@ -111,10 +111,12 @@
     if (!ok) return;
     try { await api('/api/forget', { dir: f.dir }); load(); } catch (e) { showError(e.message); }
   }
-  async function rename(f) {
-    const name = await ask({ title: 'Renombrar carpeta', message: f.dir, input: true, value: f.name, okText: 'Guardar' });
+  // Si el nombre ya lo usa otra carpeta (409), el diálogo vuelve a abrirse con el aviso y el texto escrito
+  async function rename(f, value = f.name, warning = '') {
+    const name = await ask({ title: 'Renombrar carpeta', message: warning ? `${f.dir}\n\n⚠ ${warning}` : f.dir, input: true, value, okText: 'Guardar' });
     if (!name || name === f.name) return;
-    try { await api('/api/rename', { dir: f.dir, name: name.trim() }); load(); } catch (e) { showError(e.message); }
+    try { await api('/api/rename', { dir: f.dir, name: name.trim() }); load(); }
+    catch (e) { if (e.status === 409) rename(f, name, e.message); else showError(e.message); }
   }
 
   function render(list) {
@@ -129,10 +131,10 @@
       const item = el('li', {
         class: 'hub-item' + (f.port ? ' open' : '') + (f.exists ? '' : ' missing'), role: 'option', tabindex: i === 0 ? '0' : '-1',
         title: f.exists ? (f.port ? 'Ir a su panel' : 'Abrir el panel de esta carpeta') : 'La carpeta no existe: quítala o vuelve a crearla',
-        'aria-label': `${f.name}: ${state}`, 'data-dir': f.dir,
+        'aria-label': `${f.label || f.name}: ${state}`, 'data-dir': f.dir,
       },
         el('span', { class: 'hub-dot', 'aria-hidden': 'true' }),
-        el('span', { class: 'hub-name' }, f.name),
+        el('span', { class: 'hub-name', title: f.label !== f.name ? `Hay otra carpeta llamada «${f.name}»: se muestra su carpeta padre` : '' }, f.label || f.name),
         el('span', { class: 'hub-state' }, state),
         el('span', { class: 'hub-actions' },
           f.exists ? el('button', { class: 'sm primary', onclick: (ev) => { ev.stopPropagation(); openFolder(f, item); } }, f.port ? 'Ir' : 'Abrir') : null,

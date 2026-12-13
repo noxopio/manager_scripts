@@ -1046,6 +1046,22 @@ test('proc_ports: netstat en cualquier idioma (escucha = remota :0) y varios pue
   const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
   assert.equal(out.stdout.trim(), '1234\t4200,9229'); // sin duplicar IPv4/IPv6 ni contar conexiones establecidas
 });
+test('proc_ports: la unión de puertos por PID es igual con cualquier awk (mawk ponía ",4200")', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const { spawnSync } = require('node:child_process');
+  const src = fs.readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  const fn = /^proc_ports\(\) \{[\s\S]*?^\}/m.exec(src)[0];
+  const prog = /fi \| awk -F'\\t' '([^']+)'/.exec(fn)[1];
+  assert.doesNotMatch(prog, /\(\$1 in p\) \?/); // el patrón que mawk evalúa en otro orden
+  // Todos los awk de este equipo (en Linux suele haber mawk; en Git Bash, gawk)
+  const awks = spawnSync(BASH_FOR_TESTS, ['-c', 'for a in awk gawk mawk nawk; do command -v $a >/dev/null 2>&1 && echo $a; done'], { encoding: 'utf8' })
+    .stdout.split('\n').filter(Boolean);
+  assert.ok(awks.length > 0);
+  for (const a of awks) {
+    const out = spawnSync(BASH_FOR_TESTS, ['-c', `printf '1234\\t4200\\n1234\\t4200\\n1234\\t9229\\n5678\\t80\\n' | ${a} -F'\\t' '${prog}' | sort`], { encoding: 'utf8' });
+    assert.equal(out.stdout.trim(), '1234\t4200,9229\n5678\t80', `con ${a}`);
+  }
+});
 test('mfs launcher --reuse: reutiliza el panel vivo de la misma carpeta', () => {
   const { findPanelFor } = require('../Manager_install/ui/server.js');
   const here = path.resolve('.');
@@ -1126,6 +1142,90 @@ test('Launch Pad: estado de cada carpeta en el selector (abierta, cerrada, ya no
   const panels = [{ pid: 7, port: 4777, workDir: here }, { pid: 8, port: 4778, workDir: path.resolve('tests') }];
   const st = folderStatus(list, panels, { exists: (d) => d !== gone, alive: (pid) => pid === 7 });
   assert.deepEqual(st.map((s) => [s.name, s.port, s.exists]), [['tests', null, true], ['aqui', 4777, true], ['borrada', null, false]]);
+});
+
+test('Launch Pad: nombres repetidos se distinguen por la carpeta padre', () => {
+  const f = require('../Manager_install/ui/folders.js');
+  const R = (...p) => path.resolve('/', ...p);
+  const list = [
+    { dir: R('work', 'apis'), name: 'apis' },
+    { dir: R('clientes', 'apis'), name: 'APIs' },       // sin distinguir mayúsculas
+    { dir: R('front'), name: 'front' },
+  ];
+  assert.deepEqual(f.displayNames(list), ['apis · work', 'APIs · clientes', 'front']);
+  // Tres iguales y dos con el mismo padre: se sube otro nivel
+  const deep = [
+    { dir: R('a', 'work', 'apis'), name: 'apis' },
+    { dir: R('b', 'work', 'apis'), name: 'apis' },
+    { dir: R('c', 'apis'), name: 'apis' },
+  ];
+  assert.deepEqual(f.displayNames(deep), ['apis · a/work', 'apis · b/work', 'apis · c']);
+  assert.deepEqual(f.displayNames([{ dir: R('x'), name: 'solo' }]), ['solo']);
+  // sameNameAs: otra carpeta con ese nombre, nunca la propia
+  assert.equal(f.sameNameAs(list, 'apis', R('front'))?.dir, R('work', 'apis'));
+  assert.equal(f.sameNameAs(list, 'apis', R('work', 'apis'))?.dir, R('clientes', 'apis'));
+  assert.equal(f.sameNameAs(list, 'nuevo', R('front')), null);
+});
+
+test('mfs launcher avisa si otra carpeta ya usa el mismo nombre (y la añade igual)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'mfs-nombres-'));
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const folders = path.join(__dirname, '../Manager_install/ui/folders.js');
+  for (const d of ['work/apis', 'clientes/apis']) fs.mkdirSync(path.join(home, d), { recursive: true });
+  spawnSync(process.execPath, [folders, 'add', path.join(home, 'work', 'apis')], { env });
+  const out = spawnSync(process.execPath, [folders, 'add', path.join(home, 'clientes', 'apis')], { env, encoding: 'utf8' });
+  const [first, second] = out.stdout.trim().split('\n');
+  assert.equal(first, 'añadida');
+  assert.equal(second, `mismo-nombre\tapis\t${path.join(home, 'work', 'apis')}`);
+  assert.equal(require('../Manager_install/ui/folders.js').loadFolders(path.join(home, '.mfs_ui', 'folders.tsv')).length, 2);
+  // El aviso de mfs launcher (extraído de launcher_add, sin crear iconos)
+  const src = fs.readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  const block = /# Otra carpeta con el mismo nombre[\s\S]*?\n    fi\n/.exec(src)[0];
+  // La salida de "folders.js add" va por variable de entorno: en la línea de comandos, las \ de la ruta se alteran
+  const script = [`source '${path.join(__dirname, '../Manager_install/manager_logs.sh').replace(/\\/g, '/')}'`, 'res="$MFS_TEST_RES"',
+    'f() {', block, '}', 'cd /tmp 2>/dev/null || cd ~; f'].join('\n');
+  const warn = spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8', env: { ...process.env, MFS_TEST_RES: 'añadida\nmismo-nombre\tapis\tC:\\work\\apis' } });
+  assert.match(warn.stdout, /Ya hay otra carpeta llamada «apis» en Launch Pad: C:\\work\\apis/);
+  assert.match(warn.stdout, /mfs launcher apis-/);
+  assert.doesNotMatch(warn.stdout, /\x07/); // los logs no convierten "\a" de una ruta en un pitido
+  fs.rmSync(home, { recursive: true, force: true });
+});
+
+test('Launch Pad: log propio por carpeta aunque se llamen igual', () => {
+  const { panelLogName } = require('../Manager_install/ui/hub.js');
+  const a = panelLogName('apis', path.resolve('a', 'apis'));
+  const b = panelLogName('apis', path.resolve('b', 'apis'));
+  assert.match(a, /^panel-apis-[0-9a-f]{6}\.log$/);
+  assert.notEqual(a, b);                                               // mismo nombre, rutas distintas
+  assert.equal(panelLogName('apis', path.resolve('a', 'apis')), a);     // misma ruta: siempre el mismo
+  assert.notEqual(panelLogName('mis apis', path.resolve('x')), panelLogName('mis_apis', path.resolve('y'))); // safeName los igualaba
+  assert.match(panelLogName('a/b:c*', path.resolve('z')), /^panel-a_b_c_-[0-9a-f]{6}\.log$/);
+});
+
+test('Launch Pad: dos aperturas simultáneas de la misma carpeta lanzan un solo panel', async () => {
+  const { openOnce } = require('../Manager_install/ui/hub.js');
+  let calls = 0;
+  let release;
+  const gate = new Promise((r) => { release = r; });
+  const fake = async (dir) => { calls++; await gate; return { url: `http://127.0.0.1:4777/#${path.basename(dir)}` }; };
+  const dir = path.resolve('carpeta-uno');
+  const p1 = openOnce(dir, fake);
+  const p2 = openOnce(dir + path.sep, fake);          // la misma carpeta escrita distinto
+  const p3 = openOnce(path.resolve('carpeta-dos'), fake);
+  release();
+  const [r1, r2, r3] = await Promise.all([p1, p2, p3]);
+  assert.equal(calls, 2);                              // una por carpeta, no por petición
+  assert.equal(r1.url, r2.url);
+  assert.notEqual(r1.url, r3.url);
+  await openOnce(dir, async () => { calls++; return {}; }); // terminada la anterior, una nueva vuelve a abrir
+  assert.equal(calls, 3);
+  // Si falla, las dos reciben el error y la siguiente lo vuelve a intentar
+  const boom = async () => { calls++; throw new Error('no arrancó'); };
+  await Promise.all([assert.rejects(openOnce(dir, boom), /no arrancó/), assert.rejects(openOnce(dir, boom), /no arrancó/)]);
+  assert.equal(calls, 4);
 });
 
 test('mfs launcher --list y --forget (lista en un HOME temporal)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
