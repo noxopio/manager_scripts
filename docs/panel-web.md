@@ -94,6 +94,7 @@ mfs launcher --remove        # quita el icono y la lista
 - se abre el **selector** en el navegador (`http://127.0.0.1:4776`), con la consola de Git Bash minimizada en Windows;
 - cada carpeta muestra su nombre, su ruta y su estado: **● abierto :4777**, la última vez que se usó, o **⚠ la carpeta ya no existe**. Se ordenan por último uso;
 - **Abrir** (o `Enter`) arranca el panel de esa carpeta y te lleva a él cuando está listo. Si ya estaba abierto, te lleva al que existe: un clic de más no duplica paneles;
+- **◐ Póster** (en la cabecera) activa un modo visual opcional de póster editorial, en blanco, negro y magenta, con código de barras de la versión y datos técnicos en los márgenes. Se recuerda en este navegador y se desactiva con el mismo botón.
 - **Renombrar** cambia el nombre que se ve en el selector. **Quitar** (o `Supr`) la saca de la lista sin borrar nada del disco;
 - si un panel no arranca, el error aparece en el propio selector. El log completo queda en `~/.mfs_ui/logs/panel-<nombre>.log`;
 - el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza.

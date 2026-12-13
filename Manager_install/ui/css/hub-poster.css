@@ -1,0 +1,168 @@
+/* Modo «Póster» del selector Launch Pad (ui/hub.html, botón ◐ Póster; se recuerda en mfs.hubPoster).
+   Estética de póster editorial: papel, tinta negra y magenta; título condensado enorme, rótulos técnicos en
+   monoespaciada, reglas finas, marcas de corte y un corte «glitch» breve al pasar por una carpeta.
+   Todo cuelga de :root[data-hub="poster"]: sin ese atributo solo se ocultan las piezas propias del póster.
+   Se carga después de theme-editorial.css para ganar en cascada con la misma especificidad. */
+
+.poster-only, .hub-num { display: none; }
+
+:root[data-hub="poster"] {
+  --p-paper: #f3f2ee;
+  --p-ink: #0b0b0c;
+  --p-mag: #d6145f;   /* contraste ≥ 4,5:1 sobre el papel */
+  --p-grey: #5f5f5f;
+  --p-line: rgba(11, 11, 12, .14);
+  --p-cond: "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
+  --p-mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  color-scheme: light;
+  background: var(--p-paper);
+}
+:root[data-hub="poster"] body {
+  background: var(--p-paper); color: var(--p-ink);
+  font-family: var(--p-cond); padding-top: 4vh;
+}
+:root[data-hub="poster"] .poster-only { display: block; }
+
+/* ── Márgenes: reglas verticales, marcas de corte y columna de datos ── */
+:root[data-hub="poster"] .poster-rails {
+  position: fixed; inset: 0; pointer-events: none; z-index: 0;
+  background:
+    linear-gradient(var(--p-line), var(--p-line)) 8% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--p-line), var(--p-line)) 92% 0 / 1px 100% no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) 50% 0 / 1px 38px no-repeat,
+    linear-gradient(var(--p-mag), var(--p-mag)) calc(92% + 6px) 34% / 3px 72px no-repeat,
+    linear-gradient(var(--p-ink), var(--p-ink)) calc(8% - 22px) 62% / 16px 2px no-repeat;
+}
+:root[data-hub="poster"] .poster-corner { position: fixed; width: 18px; height: 18px; pointer-events: none; z-index: 0; border: 0 solid var(--p-ink); }
+:root[data-hub="poster"] .poster-corner.tl { top: 14px; left: 14px; border-top-width: 1.5px; border-left-width: 1.5px; }
+:root[data-hub="poster"] .poster-corner.tr { top: 14px; right: 14px; border-top-width: 1.5px; border-right-width: 1.5px; }
+:root[data-hub="poster"] .poster-corner.bl { bottom: 14px; left: 14px; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+:root[data-hub="poster"] .poster-corner.br { bottom: 14px; right: 14px; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+:root[data-hub="poster"] .poster-side {
+  position: fixed; left: calc(8% - 7.2vw); top: 28vh; width: 6.4vw; z-index: 0;
+  font: 10px/1.7 var(--p-mono); color: var(--p-grey); letter-spacing: .04em; text-transform: uppercase; white-space: pre;
+}
+:root[data-hub="poster"] .poster-side b { color: var(--p-ink); font-weight: 700; }
+@media (max-width: 1000px) { :root[data-hub="poster"] :is(.poster-side, .poster-rails) { display: none; } }
+
+/* ── Contenedor: sin tarjeta de vidrio, el póster es la página ── */
+:root[data-hub="poster"] .hub.glass {
+  position: relative; z-index: 1; width: min(820px, 100%); padding: 0; gap: 12px;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+/* ── Cabecera del póster ── */
+:root[data-hub="poster"] .poster-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 18px; align-items: end; }
+:root[data-hub="poster"] .poster-title {
+  grid-column: 1 / -1; margin: 0;
+  font: 700 clamp(58px, 11.5vw, 128px)/.84 var(--p-cond); font-stretch: condensed;
+  letter-spacing: -.025em; text-transform: uppercase; color: var(--p-ink); white-space: nowrap;
+}
+:root[data-hub="poster"] .poster-title .pk { color: var(--p-mag); font-weight: 400; }
+:root[data-hub="poster"] .poster-sub { font: 12.5px/1.5 var(--p-mono); color: var(--p-ink); letter-spacing: .01em; }
+:root[data-hub="poster"] .poster-code { display: flex; align-items: flex-end; gap: 10px; color: var(--p-ink); }
+:root[data-hub="poster"] .poster-code svg { width: 150px; height: 34px; display: block; }
+:root[data-hub="poster"] .poster-meta { font: 10.5px/1.45 var(--p-mono); color: var(--p-grey); text-transform: uppercase; white-space: pre; text-align: right; }
+
+/* Barra de la lista: «elige una carpeta» como rótulo técnico; el h1 queda solo para lectores de pantalla */
+:root[data-hub="poster"] .hub-head { border-top: 2px solid var(--p-ink); padding-top: 8px; align-items: center; }
+:root[data-hub="poster"] .hub-head h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+:root[data-hub="poster"] .hub-head > span:not(.muted) { font: 11.5px var(--p-mono); text-transform: uppercase; letter-spacing: .12em; }
+:root[data-hub="poster"] #hubVersion { display: none; }
+
+/* ── Lista como ficha técnica ── */
+:root[data-hub="poster"] .hub-list { padding: 0; gap: 0; border-top: 1.5px solid var(--p-ink); }
+:root[data-hub="poster"] .hub-item {
+  position: relative; overflow: hidden;
+  grid-template-columns: 46px minmax(0, 1fr) auto auto; gap: 2px 14px;
+  padding: 12px 10px 12px 0; background: transparent;
+  border: 0; border-bottom: 1px solid var(--p-line); border-radius: 0; box-shadow: none;
+}
+/* Franja magenta: entra desde la izquierda al pasar o enfocar */
+:root[data-hub="poster"] .hub-item::before {
+  content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--p-mag);
+  transition: width .18s ease-out;
+}
+:root[data-hub="poster"] .hub-item:is(:hover, :focus-visible):not(.missing)::before { width: 5px; }
+:root[data-hub="poster"] .hub-item:is(:hover, :focus-visible) { border-color: var(--p-line); box-shadow: none; outline: none; background: rgba(255, 255, 255, .55); }
+:root[data-hub="poster"] .hub-item:focus-visible { outline: 1.5px dashed var(--p-ink); outline-offset: -3px; }
+:root[data-hub="poster"] .hub-dot { display: none; }
+:root[data-hub="poster"] .hub-num {
+  display: block; grid-column: 1; grid-row: 1 / span 2; align-self: start; justify-self: start;
+  margin: 3px 0 0 12px; padding: 1px 5px; font: 700 12px var(--p-mono); color: var(--p-ink);
+  transition: background .18s, color .18s;
+}
+:root[data-hub="poster"] .hub-item:is(:hover, :focus-visible) .hub-num { background: var(--p-ink); color: var(--p-paper); }
+:root[data-hub="poster"] .hub-name {
+  position: relative; grid-column: 2;
+  font: 700 22px/1.05 var(--p-cond); font-stretch: condensed; text-transform: uppercase; letter-spacing: .01em; color: var(--p-ink);
+}
+:root[data-hub="poster"] .hub-dir { grid-column: 2; font: 11px/1.4 var(--p-mono); color: var(--p-grey); }
+:root[data-hub="poster"] .hub-item .hub-state {
+  grid-column: 3; align-self: stretch; display: flex; align-items: center;
+  padding-left: 14px; border-left: 1px solid var(--p-ink);
+  font: 11.5px var(--p-mono); text-transform: uppercase; letter-spacing: .04em; color: var(--p-ink);
+}
+:root[data-hub="poster"] .hub-item.open .hub-state { color: var(--p-mag); font-weight: 700; }
+:root[data-hub="poster"] .hub-item.missing { opacity: 1; }
+:root[data-hub="poster"] .hub-item.missing :is(.hub-name, .hub-dir, .hub-num) { opacity: .45; text-decoration: line-through; text-decoration-thickness: 1px; }
+:root[data-hub="poster"] .hub-item.missing .hub-state { color: var(--p-mag); }
+
+/* ── Glitch: dos franjas del nombre se desplazan un instante (texto duplicado en data-text) ── */
+:root[data-hub="poster"] .hub-name::before,
+:root[data-hub="poster"] .hub-name::after {
+  content: attr(data-text); position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; background: transparent;
+}
+:root[data-hub="poster"] .hub-name::before { color: var(--p-mag); }
+:root[data-hub="poster"] .hub-name::after { color: var(--p-ink); }
+:root[data-hub="poster"] .hub-item:is(:hover, :focus-visible):not(.missing) .hub-name::before { animation: p-slice-a .16s steps(3, end) 1; }
+:root[data-hub="poster"] .hub-item:is(:hover, :focus-visible):not(.missing) .hub-name::after { animation: p-slice-b .16s steps(3, end) 1; }
+@keyframes p-slice-a {
+  0%   { opacity: 1; clip-path: inset(12% 0 62% 0); transform: translateX(-6px); }
+  50%  { opacity: 1; clip-path: inset(58% 0 18% 0); transform: translateX(5px); }
+  100% { opacity: 0; clip-path: inset(0); transform: none; }
+}
+@keyframes p-slice-b {
+  0%   { opacity: 1; clip-path: inset(40% 0 38% 0); transform: translateX(4px); }
+  60%  { opacity: 1; clip-path: inset(70% 0 6% 0); transform: translateX(-3px); }
+  100% { opacity: 0; clip-path: inset(0); transform: none; }
+}
+
+/* ── Botones: rectangulares, borde de tinta; Abrir negro relleno, hover magenta ── */
+:root[data-hub="poster"] :is(.hub, dialog) button {
+  border: 1.5px solid var(--p-ink); border-radius: 0; background: transparent; color: var(--p-ink); box-shadow: none;
+  font: 600 11px var(--p-mono); letter-spacing: .06em; text-transform: uppercase; padding: 4px 10px; transform: none;
+}
+:root[data-hub="poster"] :is(.hub, dialog) button:hover:not(:disabled) { background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); box-shadow: none; }
+:root[data-hub="poster"] :is(.hub, dialog) button.primary { background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); }
+:root[data-hub="poster"] :is(.hub, dialog) button:is(.primary, .danger, .danger-solid):hover:not(:disabled),
+:root[data-hub="poster"] :is(.hub, dialog) button.danger-solid { background: var(--p-mag); color: #fff; border-color: var(--p-mag); }
+:root[data-hub="poster"] :is(.hub, dialog) button:focus-visible { outline: 2px solid var(--p-mag); outline-offset: 2px; box-shadow: none; }
+:root[data-hub="poster"] .hub-poster-toggle[aria-pressed="true"] { background: var(--p-mag); color: #fff; border-color: var(--p-mag); }
+
+/* ── Mensajes, pie y vacío ── */
+:root[data-hub="poster"] .hub-error { background: #fff; color: var(--p-ink); border-left: 4px solid var(--p-mag); border-radius: 0; font-family: var(--p-mono); }
+:root[data-hub="poster"] .hub-empty { font: 13px/1.7 var(--p-mono); color: var(--p-grey); }
+:root[data-hub="poster"] .poster-foot { margin: 6px 0 0; font: 700 12px var(--p-mono); color: var(--p-ink); letter-spacing: .02em; }
+:root[data-hub="poster"] .poster-foot .pk { color: var(--p-mag); }
+:root[data-hub="poster"] .hub-foot { font: 11px/1.6 var(--p-mono); color: var(--p-grey); margin: 0; }
+:root[data-hub="poster"] :is(code, kbd) { background: transparent; border: 1px solid var(--p-ink); border-radius: 0; box-shadow: none; color: var(--p-ink); font-family: var(--p-mono); }
+
+/* ── Diálogos (Renombrar / Quitar) ── */
+:root[data-hub="poster"] dialog {
+  background: var(--p-paper); color: var(--p-ink); border: 1.5px solid var(--p-ink); border-radius: 0;
+  box-shadow: 8px 8px 0 var(--p-mag); -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+:root[data-hub="poster"] dialog::backdrop { background: rgba(243, 242, 238, .72); -webkit-backdrop-filter: none; backdrop-filter: none; }
+:root[data-hub="poster"] #askTitle { font: 700 20px var(--p-cond); text-transform: uppercase; letter-spacing: .01em; }
+:root[data-hub="poster"] #askMsg { font: 12px/1.6 var(--p-mono); color: var(--p-ink); }
+:root[data-hub="poster"] #askInput { background: #fff; color: var(--p-ink); border: 1.5px solid var(--p-ink); border-radius: 0; box-shadow: none; font-family: var(--p-mono); }
+:root[data-hub="poster"] #askInput:focus-visible { border-color: var(--p-mag); box-shadow: 0 0 0 2px var(--p-mag); }
+
+@media (prefers-reduced-motion: reduce) {
+  :root[data-hub="poster"] :is(.hub-item::before, .hub-num) { transition: none; }
+  :root[data-hub="poster"] .hub-item .hub-name::before,
+  :root[data-hub="poster"] .hub-item .hub-name::after { animation: none !important; }
+}

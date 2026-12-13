@@ -7,10 +7,13 @@
 <title>Launch Pad · elige carpeta</title>
 <link rel="icon" href="data:,">
 <script src="js/theme-boot.js"></script>
+<!-- Modo «Póster» (botón ◐): se aplica antes de pintar para que no parpadee -->
+<script>try { if (localStorage.getItem('mfs.hubPoster') === '1') document.documentElement.setAttribute('data-hub', 'poster'); } catch (e) {}</script>
 <link rel="stylesheet" href="css/tokens.css">
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/dialogs.css">
 <link rel="stylesheet" href="css/theme-editorial.css">
+<link rel="stylesheet" href="css/hub-poster.css">
 <style>
   /* Selector «Launch Pad» (ui/hub.js): una tarjeta centrada con las carpetas de mfs launcher */
   body { align-items: center; justify-content: flex-start; padding-top: 8vh; overflow: auto; }
@@ -18,6 +21,7 @@
   .hub-head { display: flex; align-items: baseline; gap: 10px; }
   .hub-head h1 { margin: 0; font-size: 20px; letter-spacing: .18em; text-transform: uppercase; }
   .hub-head .muted { margin-left: auto; }
+  .hub-poster-toggle { white-space: nowrap; }
   .hub-list { list-style: none; margin: 0; padding: 4px; display: flex; flex-direction: column; gap: 6px; }
   .hub-item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 4px 12px; align-items: center;
     padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid transparent; background: var(--field-bg); cursor: pointer; }
@@ -42,14 +46,28 @@
 </style>
 </head>
 <body>
+<!-- Piezas del modo póster (decorativas; css/hub-poster.css). Fuera del modo están ocultas. -->
+<div class="poster-only poster-rails" aria-hidden="true"></div>
+<div class="poster-only poster-corner tl" aria-hidden="true"></div>
+<div class="poster-only poster-corner tr" aria-hidden="true"></div>
+<div class="poster-only poster-corner bl" aria-hidden="true"></div>
+<div class="poster-only poster-corner br" aria-hidden="true"></div>
+<div class="poster-only poster-side" id="posterSide" aria-hidden="true"></div>
 <main class="hub glass" aria-labelledby="hubTitle">
+  <header class="poster-only poster-head" aria-hidden="true">
+    <p class="poster-title">_LAUNCH<span class="pk">[</span>PAD<span class="pk">]</span></p>
+    <div class="poster-sub">a_system_call_for_repos<br>launch.pad://select.folder</div>
+    <div class="poster-code"><span id="posterBarcode"></span><span class="poster-meta" id="posterMeta"></span></div>
+  </header>
   <div class="hub-head">
     <h1 id="hubTitle">Launch Pad</h1>
     <span>elige una carpeta</span>
     <span class="muted" id="hubVersion"></span>
+    <button class="sm hub-poster-toggle" id="posterToggle" aria-pressed="false" title="Modo póster: estética editorial en blanco, negro y magenta (se recuerda)">◐ Póster</button>
   </div>
   <pre class="hub-error" id="hubError" role="alert" hidden></pre>
   <ul class="hub-list" id="hubList" role="listbox" aria-label="Carpetas de mfs"></ul>
+  <p class="poster-only poster-foot" id="posterFoot" aria-hidden="true"></p>
   <p class="hub-foot">
     Añade carpetas con <code>mfs launcher</code> desde cada carpeta de trabajo. · <kbd>↑</kbd> <kbd>↓</kbd> y <kbd>Enter</kbd> para abrir.<br>
     Este selector se cierra solo al abrir un panel o tras 10 min sin uso.
@@ -68,7 +86,19 @@
 <script type="module">
   import './js/favicon.js';
   import { ask } from './js/dialogs.js';
+  import { barcodeSvg } from './js/barcode.js';
   const $ = (s) => document.querySelector(s);
+
+  // ── Modo póster: botón ◐, se recuerda en este navegador ──
+  const POSTER_KEY = 'mfs.hubPoster';
+  const setPoster = (on) => {
+    document.documentElement.toggleAttribute('data-hub', false);
+    if (on) document.documentElement.setAttribute('data-hub', 'poster');
+    $('#posterToggle').setAttribute('aria-pressed', String(on));
+    try { localStorage.setItem(POSTER_KEY, on ? '1' : '0'); } catch {}
+  };
+  $('#posterToggle').setAttribute('aria-pressed', String(document.documentElement.getAttribute('data-hub') === 'poster'));
+  $('#posterToggle').onclick = () => setPoster(document.documentElement.getAttribute('data-hub') !== 'poster');
   const api = async (url, body) => {
     const res = await fetch(url, body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-MFS': '1' }, body: JSON.stringify(body) } : {});
     const data = await res.json().catch(() => ({}));
@@ -134,7 +164,8 @@
         'aria-label': `${f.label || f.name}: ${state}`, 'data-dir': f.dir,
       },
         el('span', { class: 'hub-dot', 'aria-hidden': 'true' }),
-        el('span', { class: 'hub-name', title: f.label !== f.name ? `Hay otra carpeta llamada «${f.name}»: se muestra su carpeta padre` : '' }, f.label || f.name),
+        el('span', { class: 'hub-num', 'aria-hidden': 'true' }, String(i + 1).padStart(2, '0')), // solo en modo póster
+        el('span', { class: 'hub-name', 'data-text': f.label || f.name, title: f.label !== f.name ? `Hay otra carpeta llamada «${f.name}»: se muestra su carpeta padre` : '' }, f.label || f.name),
         el('span', { class: 'hub-state' }, state),
         el('span', { class: 'hub-actions' },
           f.exists ? el('button', { class: 'sm primary', onclick: (ev) => { ev.stopPropagation(); openFolder(f, item); } }, f.port ? 'Ir' : 'Abrir') : null,
@@ -160,7 +191,12 @@
   async function load() {
     try {
       const { version, folders } = await api('/api/folders');
+      // Sin cambios (ni de minuto, por los «hace N min»): no se repinta. Así el foco y el hover no se reinician
+      const sig = JSON.stringify(folders) + Math.floor(Date.now() / 60000);
+      if (sig === lastSig) return;
+      lastSig = sig;
       $('#hubVersion').textContent = `mfs ${version}`;
+      posterInfo(version, folders);
       // Al repintar se conserva el foco en la misma carpeta; la primera vez, en la primera de la lista
       const focusedDir = document.activeElement?.closest?.('.hub-item')?.dataset.dir;
       render(folders);
@@ -171,6 +207,23 @@
     } catch (e) { showError(`No se pudo leer la lista: ${e.message}`); }
   }
   let firstLoad = true;
+  let lastSig = '';
+  // Datos reales del póster: código de barras con la versión, hora, recuentos y puerto del selector
+  let barcodeFor = '';
+  function posterInfo(version, folders) {
+    if (barcodeFor !== version) { $('#posterBarcode').replaceChildren(barcodeSvg(`MFS ${version}`, { height: 34 })); barcodeFor = version; }
+    const now = new Date();
+    const pad = (n) => String(n).padStart(2, '0');
+    const open = folders.filter((f) => f.port).length;
+    const missing = folders.filter((f) => !f.exists).length;
+    $('#posterMeta').textContent = `v${version}\n${pad(now.getDate())}·${pad(now.getMonth() + 1)}·${now.getFullYear()}  ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    $('#posterSide').innerHTML = '';
+    $('#posterSide').append(...[['folders', folders.length], ['open', open], ['missing', missing], ['port', location.port]]
+      .flatMap(([k, v]) => [`${k}\n`, Object.assign(document.createElement('b'), { textContent: String(v).padStart(2, '0') }), '\n\n']));
+    const foot = $('#posterFoot');
+    foot.replaceChildren(Object.assign(document.createElement('span'), { className: 'pk', textContent: '>> ' }),
+      `launch.pad://folders ${folders.length} · open ${open}`);
+  }
   load();
   // Estado al día (paneles que se abren o cierran) mientras la página está a la vista
   // (no con un diálogo abierto: la lista no se mueve por debajo)

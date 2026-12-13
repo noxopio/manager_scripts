@@ -1010,19 +1010,48 @@ test('mfs ps sin procesos: solo "No hay procesos", sin cabecera', { skip: !BASH_
   const dir = path.join(__dirname, '../Manager_install');
   const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
   const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
-  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('list_node_procs'), fn('ps_process'),
+  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('hub_pid'), fn('list_node_procs'), fn('ps_process'),
     'node_procs() { :; }', 'proc_ports() { echo "no debe llamarse"; }', 'ps_process'].join('\n');
   const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
   assert.match(out.stdout, /No hay procesos de Node en ejecución/);
   assert.doesNotMatch(out.stdout, /Procesos de Node en ejecución:|no debe llamarse/); // sin procesos no busca puertos
   assert.equal(out.status, 0);
 });
+test('node_procs en Git Bash: "ps -W" ve también los node de Windows (el panel que abre Launch Pad)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const src = fs.readFileSync(path.join(__dirname, '../Manager_install/manager_repo.sh'), 'utf8');
+  const fn = /^node_procs\(\) \{[\s\S]*?^\}/m.exec(src)[0];
+  // Salida real de "ps -W" en Git Bash (con las dos formas de STIME y una letra de estado)
+  const psW = [
+    '      PID    PPID    PGID     WINPID   TTY         UID    STIME COMMAND',
+    '  4194308       0       0          4  ?              0   Dec 11 System',
+    '  4224132       0       0      29828  ?              0 10:11:36 C:\\Program Files\\nodejs\\node.exe',
+    '  4200001       0       0      31000  ?              0   Dec 11 C:\\Program Files\\nodejs\\NODE.EXE',
+    '     1195       1    1195      21948  cons0     197611 09:05:28 /usr/bin/bash',
+    'I    2300    1195    2300      15000  cons0     197611 09:30:00 /c/Program Files/nodejs/node',
+    '  4215000       0       0      15000  ?              0 09:30:00 C:\\Program Files\\nodejs\\node.exe',
+    '  4216460       0       0      22156  ?              0 09:05:58 C:\\Users\\x\\node_modules.asar.unpacked\\copilot-runtime.exe',
+    '  4216461       0       0      22157  ?              0 09:05:58 C:\\proj\\node_modules\\.bin\\nodemon',
+  ].join('\n') + '\n';
+  const file = path.join(os.tmpdir(), `mfs-psW-${process.pid}.txt`);
+  fs.writeFileSync(file, psW);
+  const script = [`ps() { [ "$1" = "-eo" ] && return 1; cat "${file.replace(/\\/g, '/')}"; }`, fn, 'node_procs'].join('\n');
+  const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
+  fs.rmSync(file, { force: true });
+  assert.deepEqual(out.stdout.trim().split('\n'), [
+    '29828\t29828\tC:\\Program Files\\nodejs\\node.exe',       // el panel del selector: proceso de Windows «puro»
+    '31000\t31000\tC:\\Program Files\\nodejs\\NODE.EXE',       // STIME de dos palabras y mayúsculas
+    '15000\t15000\t/c/Program Files/nodejs/node',             // lanzado desde bash (con letra de estado), una sola vez
+  ]);
+});
+
 test('mfs ps: columna PUERTO por PID (de Windows en Git Bash)', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
   const fs = require('node:fs');
   const dir = path.join(__dirname, '../Manager_install');
   const src = fs.readFileSync(path.join(dir, 'manager_repo.sh'), 'utf8');
   const fn = (name) => new RegExp(`^${name}\\(\\) \\{[\\s\\S]*?^\\}`, 'm').exec(src)[0];
-  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('list_node_procs'), fn('ps_process'),
+  const script = [`source '${path.join(dir, 'manager_logs.sh').replace(/\\/g, '/')}'`, fn('panel_pids'), fn('hub_pid'), fn('list_node_procs'), fn('ps_process'),
     `node_procs() { printf '5849\\t1234\\t/c/Program Files/nodejs/node\\n5850\\t1240\\t/c/Program Files/nodejs/node\\n'; }`,
     `proc_ports() { printf '1234\\t4200,4201\\n9999\\t80\\n'; }`, 'ps_process'].join('\n');
   const out = require('node:child_process').spawnSync(BASH_FOR_TESTS, ['-c', script], { encoding: 'utf8' });
@@ -1130,18 +1159,62 @@ test('Launch Pad: lista de carpetas (sin duplicados, nombre, último uso, quitar
   assert.deepEqual(f.parseFolders(f.serializeFolders(l)), l); // ida y vuelta
 });
 
-test('Launch Pad: estado de cada carpeta en el selector (abierta, cerrada, ya no existe)', () => {
+test('Launch Pad: estado de cada carpeta en el selector (abierta, cerrada, ya no existe, PID reutilizado)', async () => {
   const { folderStatus } = require('../Manager_install/ui/hub.js');
   const here = path.resolve('.');
   const gone = path.resolve('no-existe-xyz');
+  const reused = path.resolve('docs');
   const list = [
     { dir: here, name: 'aqui', lastUsed: '2026-12-01T00:00:00.000Z' },
     { dir: gone, name: 'borrada', lastUsed: '' },
     { dir: path.resolve('tests'), name: 'tests', lastUsed: '2026-12-11T00:00:00.000Z' },
+    { dir: reused, name: 'huerfano', lastUsed: '' },
   ];
-  const panels = [{ pid: 7, port: 4777, workDir: here }, { pid: 8, port: 4778, workDir: path.resolve('tests') }];
-  const st = folderStatus(list, panels, { exists: (d) => d !== gone, alive: (pid) => pid === 7 });
-  assert.deepEqual(st.map((s) => [s.name, s.port, s.exists]), [['tests', null, true], ['aqui', 4777, true], ['borrada', null, false]]);
+  const panels = [
+    { pid: 7, port: 4777, workDir: here },
+    { pid: 8, port: 4778, workDir: path.resolve('tests') },  // PID muerto
+    { pid: 9, port: 4779, workDir: reused },                 // PID vivo… pero de otro programa: no responde
+  ];
+  const st = await folderStatus(list, panels, { exists: (d) => d !== gone, alive: (pid) => pid === 7 || pid === 9, probe: async (p) => p.pid === 7 });
+  assert.deepEqual(st.map((s) => [s.name, s.port, s.exists]), [['tests', null, true], ['aqui', 4777, true], ['borrada', null, false], ['huerfano', null, true]]);
+});
+
+test('Launch Pad: un registro con el PID reutilizado por otro programa no bloquea abrir la carpeta', async () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { livePanelFor } = require('../Manager_install/ui/server.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'mfs-panels-'));
+  const work = path.resolve('docs');
+  const write = (p) => fs.writeFileSync(path.join(dir, `${p.pid}.json`), JSON.stringify(p));
+  // Caso real: 6156 vivo (GlideXRemoteService) con registro de la carpeta y puerto 4778 sin panel
+  write({ pid: 6156, port: 4778, workDir: work });
+  write({ pid: 1111, port: 4777, workDir: work });            // PID muerto
+  write({ pid: 2222, port: 4790, workDir: path.resolve('tests') }); // otra carpeta: no se toca
+  const alive = (pid) => pid === 6156 || pid === 2222;
+  assert.equal(await livePanelFor(work, { dir, alive, probe: async () => false }), null);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['2222.json']);   // los dos huérfanos de esa carpeta, borrados
+  // Un panel que responde y es de esa carpeta se reutiliza
+  write({ pid: 3333, port: 4781, workDir: work });
+  const ok = await livePanelFor(work, { dir, alive: () => true, probe: async (p) => p.pid === 3333 });
+  assert.equal(ok.port, 4781);
+  // Un panel ocupado (no contesta a tiempo: probe → null) no se da por muerto ni se borra
+  write({ pid: 4444, port: 4782, workDir: path.resolve('lib-x') });
+  assert.equal((await livePanelFor(path.resolve('lib-x'), { dir, alive: () => true, probe: async () => null })).port, 4782);
+  assert.ok(fs.existsSync(path.join(dir, '4444.json')));
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+test('Launch Pad: probePanel distingue panel de la carpeta, otra carpeta y puerto sin nadie', async () => {
+  const http = require('node:http');
+  const { probePanel } = require('../Manager_install/ui/server.js');
+  const work = path.resolve('docs');
+  const srv = http.createServer((req, res) => { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ workDir: work })); });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const port = srv.address().port;
+  assert.equal(await probePanel({ port, workDir: work }), true);
+  assert.equal(await probePanel({ port, workDir: path.resolve('tests') }), false);  // responde, pero es otra carpeta
+  await new Promise((r) => srv.close(r));
+  assert.equal(await probePanel({ port, workDir: work }), false);                     // ya no hay nadie
 });
 
 test('Launch Pad: nombres repetidos se distinguen por la carpeta padre', () => {

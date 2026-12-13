@@ -146,14 +146,23 @@ wait_pids() {
 
 ## Procesos de Node: una línea "PID<TAB>PID_WINDOWS<TAB>comando" por proceso cuyo ejecutable es node.
 ## - Linux/macOS: "ps -eo pid=,args=" (en "ps aux" la 1.ª columna es el usuario, no el PID).
-## - Git Bash: su ps (MSYS) no admite -o; en "ps aux" la 1.ª columna es el PID, la 4.ª el PID de Windows
-##   y el comando (solo la ruta del programa, con espacios) va de la 8.ª al final.
+## - Git Bash: su ps (MSYS) no admite -o; se usa "ps -W" (ver abajo) y las dos primeras columnas son el PID de Windows.
 ## Antes se tomaba cualquier línea que contuviera "node" (también rutas con node_modules, nodemon…).
 node_procs() {
     if [ -n "$(ps -eo pid= 2>/dev/null | head -1)" ]; then
         ps -eo pid=,args= | awk '{ pid = $1; $1 = ""; sub(/^ +/, ""); if ($0 ~ /^([^ ]*\/)?node(\.exe)?( |$)/) print pid "\t" pid "\t" $0 }'
     else
-        ps aux | awk 'NR > 1 { cmd = $8; for (i = 9; i <= NF; i++) cmd = cmd " " $i; if (cmd ~ /(^|\/)node(\.exe)?$/) print $1 "\t" $4 "\t" cmd }'
+        # Git Bash: "ps -W" incluye los procesos de Windows que no nacieron de bash (p. ej. el panel que abre el
+        # selector Launch Pad, o un node lanzado desde VS Code); "ps aux" solo veía los de Git Bash.
+        # Columnas: [estado] PID PPID PGID WINPID TTY UID STIME COMMAND. STIME es "09:05:28" o "Dec 11" (dos
+        # palabras), así que el comando empieza en el campo 8 o en el 9. Se imprime el PID de Windows (el de
+        # tasklist, el panel y el Administrador de tareas) y sin repetir: un node lanzado desde bash sale dos veces.
+        ps -W | awk 'NR > 1 {
+            o = ($1 ~ /^[0-9]+$/) ? 0 : 1
+            win = $(4 + o); s = ($(7 + o) ~ /:/) ? 8 + o : 9 + o
+            cmd = $s; for (i = s + 1; i <= NF; i++) cmd = cmd " " $i
+            if (tolower(cmd) ~ /(^|[\\\/])node(\.exe)?$/ && !seen[win]++) print win "\t" win "\t" cmd
+        }'
     fi
 }
 ## Puertos TCP en escucha: una línea "PID<TAB>puertos" (PID de Windows en Git Bash; varios puertos separados por coma).
@@ -173,18 +182,24 @@ proc_ports() {
 panel_pids() {
     cat "$HOME"/.mfs_ui/panels/*.json 2>/dev/null | grep -o '"pid":[0-9]*' | cut -d: -f2
 }
+## PID del selector Launch Pad abierto (mfs hub), si lo hay: lo registra en ~/.mfs_ui/hub.json
+hub_pid() {
+    grep -o '"pid":[0-9]*' "$HOME/.mfs_ui/hub.json" 2>/dev/null | cut -d: -f2
+}
 ## Pinta la lista de NODE_PROCS (PID, puerto en escucha, comando y si es un panel), sin mensajes.
 ## Quien la llama decide el mensaje de antes.
 list_node_procs() {
-    local panels pid winpid cmd tag ports
+    local panels hub pid winpid cmd tag ports
     local -A port_of=()
     panels=" $(panel_pids | tr '\n' ' ') "
+    hub="$(hub_pid)"
     while IFS=$'\t' read -r pid ports; do [ -n "$pid" ] && port_of["$pid"]="$ports"; done <<< "$(proc_ports)"
     NODE_PANEL_COUNT=0
     printf '\t%-8s %-12s %s\n' "PID" "PUERTO" "COMANDO"
     while IFS=$'\t' read -r pid winpid cmd; do
         tag=""
-        if [[ "$panels" == *" $winpid "* ]]; then tag="  ← panel mfs ui"; NODE_PANEL_COUNT=$((NODE_PANEL_COUNT + 1)); fi
+        if [[ "$panels" == *" $winpid "* ]]; then tag="  ← panel mfs ui"; NODE_PANEL_COUNT=$((NODE_PANEL_COUNT + 1))
+        elif [ -n "$hub" ] && [ "$winpid" = "$hub" ]; then tag="  ← selector Launch Pad"; NODE_PANEL_COUNT=$((NODE_PANEL_COUNT + 1)); fi
         printf '\t%-8s %-12s %s%s\n' "$pid" "${port_of[$winpid]:--}" "$cmd" "$tag"
     done <<< "$NODE_PROCS"
 }
@@ -200,7 +215,7 @@ kill_node_processes() {
     if [ -t 0 ]; then
         log_info "¿Terminar estos procesos?"
         if [ "$NODE_PANEL_COUNT" -gt 0 ]; then
-            printf "\t[s] todos  ·  [p] todos menos los paneles mfs ui  ·  [n] cancelar (Enter = n): "
+            printf "\t[s] todos  ·  [p] todos menos los paneles mfs ui y Launch Pad  ·  [n] cancelar (Enter = n): "
         else
             printf "\t[s] sí  ·  [n] cancelar (Enter = n): "
         fi
@@ -215,15 +230,20 @@ kill_node_processes() {
         [sS]|[pP]) ;;
         *) log_info "Cancelado: no se terminó ningún proceso. Para algo selectivo usa Procesos Node en el panel o npx kill-port <puerto>."; exit 0 ;;
     esac
-    panels=" $(panel_pids | tr '\n' ' ') "
+    panels=" $(panel_pids | tr '\n' ' ') $(hub_pid) "   # [p] respeta los paneles y el selector Launch Pad
     n=0
     while IFS=$'\t' read -r pid winpid cmd; do
         if [[ "$answer" == [pP] && "$panels" == *" $winpid "* ]]; then continue; fi
         targets+="$pid "; n=$((n + 1))
     done <<< "$NODE_PROCS"
     if [ -z "$targets" ]; then log_info "No queda ningún proceso que terminar."; exit 0; fi
-    # shellcheck disable=SC2086
-    kill $targets 2>/dev/null || true
+    if command -v taskkill >/dev/null 2>&1; then
+        # Windows: son PIDs de Windows y "kill" de MSYS no alcanza a los procesos que no nacieron de Git Bash
+        for pid in $targets; do taskkill //F //PID "$pid" >/dev/null 2>&1 || true; done
+    else
+        # shellcheck disable=SC2086
+        kill $targets 2>/dev/null || true
+    fi
     log_success "Procesos terminados: $n (${targets% })"
 }
 # mfs ps: procesos de Node en ejecución, con su comando y si son paneles mfs ui

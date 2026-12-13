@@ -122,6 +122,36 @@ function readPanelFiles() {
 }
 const pidAlive = (pid) => { try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; } };
 
+// ¿Ese registro es de verdad un panel abierto? El PID solo no basta: si un panel se cerró sin borrar su registro
+// (cierre forzado), Windows puede reutilizar el número para otro programa y el registro parecería «vivo».
+// GET /api/info en su puerto: true = responde y es esa carpeta · false = no hay panel (o es de otra carpeta)
+// · null = no contesta a tiempo (ocupado): no se da por muerto, para no duplicar un panel lento.
+async function probePanel(p, timeoutMs = 1500) {
+  try {
+    const res = await fetch(`http://${HOST}:${p.port}/api/info`, { signal: AbortSignal.timeout(timeoutMs) });
+    if (!res.ok) return false;
+    const info = await res.json().catch(() => ({}));
+    return !!info.workDir && sameDir(info.workDir, p.workDir);
+  } catch (e) {
+    return e && (e.name === 'TimeoutError' || e.name === 'AbortError') ? null : false;
+  }
+}
+// Panel realmente abierto para workDir (o null). Los registros de esa carpeta que no lo son (PID muerto, o vivo
+// pero sin panel detrás) se borran: así un huérfano no bloquea para siempre abrir la carpeta.
+async function livePanelFor(workDir, { dir = PANELS_DIR, alive = pidAlive, probe = probePanel } = {}) {
+  let files = [];
+  try { files = fs.readdirSync(dir).filter((f) => f.endsWith('.json')); } catch { return null; }
+  for (const f of files) {
+    const file = path.join(dir, f);
+    let p;
+    try { p = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { continue; }
+    if (!p || !p.workDir || !p.port || p.pid === process.pid || !sameDir(p.workDir, workDir)) continue;
+    if (alive(p.pid) && (await probe(p)) !== false) return p;
+    try { fs.unlinkSync(file); } catch {}
+  }
+  return null;
+}
+
 // Devuelve Map<pid, info> de los paneles vivos; borra los registros de paneles que ya no existen.
 function readPanels(aliveProcs) {
   const alive = new Set(aliveProcs.map((p) => p.pid));
@@ -1625,9 +1655,9 @@ function shutdown(reason, minMs = 0) {
   }, 200);
 }
 
-function main() {
+async function main() {
   if (args.includes('--reuse')) {
-    const open = findPanelFor(WORK_DIR, readPanelFiles(), pidAlive);
+    const open = await livePanelFor(WORK_DIR); // que responda de verdad, no solo que su PID exista
     if (open) {
       const url = `http://${HOST}:${open.port}`;
       console.log(`\n  Ya hay un panel abierto en esta carpeta: ${url}`);
@@ -1671,4 +1701,4 @@ function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
