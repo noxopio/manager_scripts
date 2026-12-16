@@ -55,11 +55,13 @@ function parseArgs(argv) {
   return args;
 }
 
+// mfs har exporta MFS_HAR=1: la ayuda muestra el comando con el que se llamó
+const CMD = (process.env.MFS_HAR ? 'mfs har' : 'node cli.js').padEnd(11);
 const USAGE = `Compara la ESTRUCTURA (campos, tipos y subtipos; nunca valores) de peticiones y respuestas JSON de dos ambientes.
 
-  node cli.js <a.har> <b.har> [opciones]      dos HAR exportados del navegador
-  node cli.js <a.json> <b.json> [opciones]    una respuesta frente a otra
-  node cli.js <carpetaA> <carpetaB> [opciones] con .har: se unen los HAR de cada carpeta (por URL)
+  ${CMD} <a.har> <b.har> [opciones]      dos HAR exportados del navegador
+  ${CMD} <a.json> <b.json> [opciones]    una respuesta frente a otra
+  ${CMD} <carpetaA> <carpetaB> [opciones] con .har: se unen los HAR de cada carpeta (por URL)
                                                con .json: emparejados por nombre de archivo
 
   --names dev,pp        nombres de los ambientes en el informe (por defecto, los de los archivos)

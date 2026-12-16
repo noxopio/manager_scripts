@@ -6,22 +6,18 @@ Requiere **Node.js >= 16**; sin paquetes npm externos. Compara dos HAR de Chrome
 
 ## Uso
 
-Con mfs instalado: `mfs har <a> <b> [opciones]`. Muestra el resumen en consola y guarda el detalle en `har-<A>-vs-<B>.md` en la carpeta actual, salvo que pases `--out`. Sin mfs:
+Con mfs instalado se usa `mfs har`. Muestra el resumen en consola y guarda el detalle en `har-<A>-vs-<B>.md` en la carpeta actual, salvo que pases `--out`. El README de mfs (sección *Comparador HAR y JSON*) explica cada opción con ejemplos.
 
 ```bash
-node cli.js tests/prueba-original.har tests/prueba-modificado.har --names dev,pp --out reporte.md --all
-# exit code 1 significa que sí hay cambios; no es error del programa
+mfs har dev.har pp.har --names dev,pp --all          # exit code 1 = hay cambios; no es un error
+mfs har dev/ pp/ --names dev,pp                      # carpetas de .har o de .json
+mfs har dev.har pp.har --ignore ignore.example.json
+mfs har dev.har pp.har --renames renames.example.json
+mfs har dev.har pp.har --strip-prefix /dev-api,/api  # la ruta base cambia entre ambientes
+mfs har dev.har pp.har --strict --out reporte.md     # los puntos "revisar" cuentan como cambio
 ```
 
-```bash
-node cli.js dev.har pp.har --out reporte.md
-node cli.js dev/ pp/ --names dev,pp --out reporte.md
-node cli.js dev.har pp.har --ignore ignore.example.json --out reporte.md
-node cli.js dev.har pp.har --renames renames.example.json --out reporte.md
-node cli.js dev.har pp.har --strip-prefix /dev-api,/api --out reporte.md   # la ruta base cambia entre ambientes
-node cli.js dev.har pp.har --strict --out reporte.md                      # los puntos "revisar" cuentan como cambio
-node tests/test.js
-```
+Sin mfs, las mismas opciones con `node cli.js <a> <b> …`. Ahí, sin `--out`, solo se muestra el resumen en consola (mfs añade `--auto-out`, que guarda `har-<A>-vs-<B>.md`). Tests: `node tests/test.js`.
 
 ## Reporte
 

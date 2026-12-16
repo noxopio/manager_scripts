@@ -233,7 +233,7 @@ Las opciones van antes del comando y se pueden combinar.
 | `version` | Versión instalada |
 | `update` | Actualiza desde el clon de origen y reinstala (funciona desde cualquier carpeta) |
 | `doctor` | Revisa el entorno: bash 4+, git, npm, node, `code`, instalación, CRLF, `mfs update` y `mfs har`. Sale con 1 si hay algún FALLO |
-| `har <a> <b> [opciones]` | Compara la **estructura** (campos, tipos y subtipos; nunca valores) de dos HAR, dos JSON o dos carpetas. Resumen en consola y detalle en `har-<A>-vs-<B>.md` en la carpeta actual (o `--out x.md`). Sale con 0 sin cambios, 1 con cambios y 2 si hay un error. Opciones: `mfs har --help` y [tools/har-compare/README.md](tools/har-compare/README.md) |
+| `har <a> <b> [opciones]` | Compara la **estructura** (campos, tipos y subtipos; nunca valores) de dos HAR, dos JSON o dos carpetas. Resumen en consola y detalle en `har-<A>-vs-<B>.md` en la carpeta actual (o `--out x.md`). Sale con 0 sin cambios, 1 con cambios y 2 si hay un error. Todas las opciones en [Comparador HAR y JSON](#comparador-har-y-json-mfs-har) |
 | `uninstall_manager` | Desinstala, previa confirmación |
 
 **Opciones**
@@ -272,6 +272,8 @@ MFS_ONLY=nombre-del-repo mfs pull           # un solo repo de la lista
 
 mfs har dev.har pp.har --names dev,pp       # estructura de las respuestas: dev frente a pp → har-dev-vs-pp.md
 mfs har dev/ pp/                            # carpetas de .json emparejados por nombre de archivo
+mfs har dev.har pp.har --strip-prefix /dev-api,/api   # la ruta base cambia entre ambientes
+mfs har dev.har pp.har --strict             # también cuentan como cambio los puntos "revisar"
 ```
 
 ### Comportamiento que conviene conocer
@@ -304,6 +306,71 @@ mfs har dev/ pp/                            # carpetas de .json emparejados por 
 
 - En Git Bash solo aparecen los procesos que ve MSYS (los lanzados desde Git Bash).
 - Para terminar procesos concretos, usa **Procesos Node** en el panel (con el repo y el puerto de cada uno) o `npx kill-port <puerto>`.
+
+### Comparador HAR y JSON (mfs har)
+
+```text
+mfs har <a> <b> [opciones]
+```
+
+Compara la **estructura** de las respuestas de dos ambientes (por ejemplo dev frente a pp): rutas de campos, tipos, subtipos (entero o decimal; fecha, UUID, email, URL o número dentro de un `string`), presencia, `null`, el cuerpo de la petición, los parámetros de query, el `Content-Type` y el status HTTP. **Nunca compara valores**: los datos de cada ambiente pueden ser distintos. Necesita Node.js 16 o superior.
+
+**Entradas**
+
+| `a` y `b` | Cómo se comparan |
+|---|---|
+| Dos `.har` | Endpoint por endpoint (método + ruta + nombres de query, con los ids normalizados a `:id`) |
+| Dos `.json` | Cada archivo es una respuesta |
+| Dos carpetas | Con `.har`: se unen todos los de cada carpeta. Con `.json`: se emparejan por nombre de archivo (`dev/usuarios.json` ↔ `pp/usuarios.json`). Una carpeta no puede mezclar los dos tipos |
+
+No se puede comparar un HAR con un JSON. Para obtener el HAR: DevTools → **Network** → recarga o usa la app → botón **Export HAR (with content)**. Sin el contenido, las respuestas salen vacías y el comparador lo avisa.
+
+**Opciones**
+
+| Opción | Qué hace | Ejemplo |
+|---|---|---|
+| `--names A,B` | Nombres de los ambientes en la consola, el reporte y el nombre del `.md`. Por defecto, el nombre de cada archivo o, si coinciden, el de su carpeta | `mfs har x.har y.har --names dev,pp` |
+| `--out x.md` | Dónde guardar el reporte. Por defecto `har-<A>-vs-<B>.md` en la carpeta actual | `mfs har dev.har pp.har --out sprint-12.md` |
+| `--strict` | Los puntos `△ revisar` (entero/decimal, subtipo, presencia, `null`, campos sin comparar) cuentan como cambio y cambian el código de salida | `mfs har dev.har pp.har --strict` |
+| `--strip-prefix p1,p2` | Quita esos prefijos de ruta en los dos ambientes antes de emparejar endpoints. Úsalo cuando la ruta base cambia (`/dev-api/users` ↔ `/api/users`) | `mfs har dev.har pp.har --strip-prefix /dev-api,/api` |
+| `--ignore archivo.json` | Lista JSON de rutas a ignorar, con `*` como comodín: `["*.updatedAt", "$.meta.requestId", "$.debug.*"]` | `mfs har dev.har pp.har --ignore ignore.json` |
+| `--renames archivo.json` | Renombres que ya conoces, ruta de A → ruta de B: `{"$.firstName": "$.givenName"}`. Es opcional: los renombres se detectan solos; esto solo los confirma | `mfs har dev.har pp.har --renames renames.json` |
+| `--all` | En la consola lista también los endpoints sin cambios (`✔`) | `mfs har dev.har pp.har --all` |
+| `--help` | Ayuda con todas las opciones | `mfs har --help` |
+
+Hay ejemplos de `--ignore` y `--renames` en la instalación: `~/manager_scripts/tools/har-compare/ignore.example.json` y `renames.example.json`.
+
+**Leer el resultado**
+
+La consola muestra un resumen por endpoint, y el `.md` el detalle completo. Las rutas de los campos usan `$` para la raíz y `[]` para los arrays (`$.data.items[].name`).
+
+| Marca | Significado |
+|---|---|
+| `−` | Campo eliminado: solo está en A |
+| `+` | Campo agregado: solo está en B |
+| `~` | Mismo campo con otro tipo (`number → string`) |
+| `⇄` | Renombrado (`userId` → `user_id`), confirmado por `--renames` o sugerido con una puntuación de confianza (0–100, orientativa) |
+| `?` | Ambigüedad: varios candidatos; no se confirma el renombre |
+| `△` | Revisar: depende de la muestra (entero/decimal, subtipo, presencia, `null`). Solo cuenta como cambio con `--strict` |
+| `req` | Lo mismo, aplicado al cuerpo de la petición |
+| `◌` | Endpoint que solo aparece en uno de los dos ambientes |
+
+El reporte también señala cambios de parámetros de query y de `Content-Type`, y tiene una sección **No verificado** con lo que las capturas no permiten afirmar (una sola muestra, respuestas sin cuerpo, solo errores, arrays vacíos). Un "sin cambios" en esos endpoints es parcial: captura más tráfico para confirmarlo.
+
+**Código de salida**
+
+| Código | Significado |
+|---|---|
+| `0` | Sin cambios |
+| `1` | Hay cambios (incluye petición, query, `Content-Type` y endpoints que solo están en un lado; los `△` solo con `--strict`) |
+| `2` | Error: archivo que no existe, JSON no válido, HAR mezclado con JSON… |
+
+En un script o en CI: `mfs har dev.har pp.har --strict || echo "el contrato cambió"`.
+
+> [!CAUTION]
+> Un HAR contiene cookies, cabeceras `Authorization` y tokens. No lo subas al repo ni lo compartas sin anonimizar. El reporte `.md` no incluye cuerpos, valores, tokens ni cookies: solo rutas, nombres de campos, tipos y estados HTTP.
+
+**Límites**: no detecta cambios de valor (`"v1"` → `"v2"`, un enum `USER` → `ADMIN`). Los renombres sin parecido ni estructura común (`cd` → `code`) salen como eliminado + agregado. No valida la compatibilidad de negocio del contrato.
 
 ### Navegación entre carpetas (cdlist)
 

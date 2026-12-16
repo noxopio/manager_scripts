@@ -565,7 +565,7 @@ handle_non_list_command() {
          log_error "No se encuentra Node.js (lo necesita mfs har). Instala Node 16 o superior: https://nodejs.org"
          exit 2
      fi
-     node "$(dirname "$0")/tools/har-compare/cli.js" "${@:2}" --auto-out
+     MFS_HAR=1 node "$(dirname "$0")/tools/har-compare/cli.js" "${@:2}" --auto-out
      exit $?
      ;;
      list)
