@@ -239,3 +239,19 @@ dialog.neon-card::backdrop { background: color-mix(in srgb, var(--accent) 8%, rg
 .codec-actions { margin-top: 10px; }
 .codec-status { min-height: 1.5em; margin: 8px 0 0; color: var(--muted); font-size: 12px; }
 .codec-status.error { color: var(--err); }
+
+/* Memoria por repo (al pulsar la píldora "N comandos en ejecución") */
+button.matrix-status { border: 0; font: inherit; font-size: 12px; cursor: pointer; }
+button.matrix-status:hover:where(:not(:disabled)) { background: var(--field-bg); color: var(--accent); box-shadow: var(--neu-in), 0 0 0 1px var(--accent-soft); }
+#memDialog { width: min(760px, 96vw); }
+.mem-row { display: grid; grid-template-columns: minmax(120px, 1.1fr) minmax(0, 2fr) 76px 44px; align-items: center; gap: 10px; padding: 5px 0; white-space: nowrap; }
+.mem-row > span { overflow: hidden; text-overflow: ellipsis; }
+.mem-name { font-weight: 600; color: var(--accent); }
+.mem-name small { display: block; white-space: normal; font-weight: 400; color: var(--muted); font-size: 11px; }
+.mem-bar { height: 8px; border-radius: var(--radius-pill); background: color-mix(in srgb, currentColor 14%, transparent); overflow: hidden; }
+.mem-bar > i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--accent); }
+.mem-row.mem-aside .mem-name { color: var(--muted); }
+.mem-row.mem-aside .mem-bar > i { background: var(--muted); opacity: .6; }
+.mem-mb { text-align: right; font-variant-numeric: tabular-nums; }
+.mem-pct { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.mem-sep { border-top: 1px solid var(--border); margin: 6px 0 2px; }

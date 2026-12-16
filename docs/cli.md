@@ -43,7 +43,8 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `kill` | Muestra esos procesos y, tras confirmar, los termina, con opción de respetar los paneles (ver [alcance](#alcance-de-ps-y-kill)) |
 | `border` | Pregunta si se muestran bordes en los mensajes y guarda la preferencia |
 | `version` | Muestra la versión instalada (archivo `VERSION`) |
-| `doctor` | Revisa el entorno: bash 4+, git, npm, node 18+, `code`, instalación, bloque de `~/.bashrc`, CRLF, clon de origen de `mfs update` y `MFS_BASH`. Una línea `[OK]` / `[AVISO]` / `[FALLO]` / `[INFO]` por comprobación; sale con 1 si hay algún FALLO. Nunca imprime el token |
+| `doctor` | Revisa el entorno: bash 4+, git, npm, node 18+, `code`, instalación, bloque de `~/.bashrc`, CRLF, clon de origen de `mfs update`, `mfs har` y `MFS_BASH`. Una línea `[OK]` / `[AVISO]` / `[FALLO]` / `[INFO]` por comprobación; sale con 1 si hay algún FALLO. Nunca imprime el token |
+| `har <a> <b> [opciones]` | Compara la **estructura** (campos, tipos y subtipos; nunca valores) de dos HAR, dos JSON o dos carpetas (`.har` unidos; `.json` emparejados por nombre). Resumen en consola y detalle en `har-<A>-vs-<B>.md` en la carpeta actual (o `--out x.md`). Sale con 0 sin cambios, 1 con cambios y 2 si hay un error. Opciones (`--names`, `--strict`, `--strip-prefix`, `--ignore`, `--renames`, `--all`): `mfs har --help` y `tools/har-compare/README.md` |
 | `update` | `git pull --ff-only` en el clon desde el que se instaló y reinstala sin preguntas. Funciona desde cualquier carpeta |
 | `uninstall_manager` | Pide confirmación, borra `~/manager_scripts` y el bloque de `~/.bashrc` |
 

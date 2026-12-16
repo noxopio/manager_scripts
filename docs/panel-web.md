@@ -213,6 +213,16 @@ Cada fila muestra PID, **Pertenece a**, puertos en escucha, memoria y, en Linux/
 - La confirmación de **Matar seleccionados** repite esos datos por cada PID y avisa de cuántos no tienen dueño conocido.
 - Los datos salen de `tasklist` + `netstat` en Windows y de `ps` + `lsof` en Linux/macOS. Se consultan en paralelo solo al abrir el diálogo o pulsar ↻, y tardan lo mismo que la lista anterior.
 
+### Memoria por repo
+
+Al pulsar la píldora **N comandos en ejecución** de la barra superior se abre **Memoria por repo**. Usa los mismos datos que Procesos Node, sumados por repo:
+
+- Una barra por repo con sus MB, el % del total, la acción, los procesos, los puertos y el tiempo en marcha.
+- Arriba, `repos: X` (suma de los repos) y `total node: Y` (todo `node` del equipo). Los procesos sin dueño y los paneles mfs van aparte.
+- **Ver procesos** abre Procesos Node para el detalle o para matar.
+- Se mide al abrir y con ↻, nunca en segundo plano.
+- Es aproximado: es el *working set* (Windows) o el RSS (Linux/macOS), incluye memoria compartida y no cuenta binarios que no son `node`. En Windows, un subproceso que `node` lanza por su cuenta y no escucha en el puerto del repo puede salir en *Sin dueño*.
+
 ---
 
 ## Listas

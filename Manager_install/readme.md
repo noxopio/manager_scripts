@@ -232,7 +232,8 @@ Las opciones van antes del comando y se pueden combinar.
 | `border` | Activa o desactiva los bordes de los mensajes |
 | `version` | Versión instalada |
 | `update` | Actualiza desde el clon de origen y reinstala (funciona desde cualquier carpeta) |
-| `doctor` | Revisa el entorno: bash 4+, git, npm, node, `code`, instalación, CRLF y `mfs update`. Sale con 1 si hay algún FALLO |
+| `doctor` | Revisa el entorno: bash 4+, git, npm, node, `code`, instalación, CRLF, `mfs update` y `mfs har`. Sale con 1 si hay algún FALLO |
+| `har <a> <b> [opciones]` | Compara la **estructura** (campos, tipos y subtipos; nunca valores) de dos HAR, dos JSON o dos carpetas. Resumen en consola y detalle en `har-<A>-vs-<B>.md` en la carpeta actual (o `--out x.md`). Sale con 0 sin cambios, 1 con cambios y 2 si hay un error. Opciones: `mfs har --help` y [tools/har-compare/README.md](tools/har-compare/README.md) |
 | `uninstall_manager` | Desinstala, previa confirmación |
 
 **Opciones**
@@ -268,6 +269,9 @@ mfs -b feature/pagos -B develop newbranch   # desde develop
 mfs unlock
 
 MFS_ONLY=nombre-del-repo mfs pull           # un solo repo de la lista
+
+mfs har dev.har pp.har --names dev,pp       # estructura de las respuestas: dev frente a pp → har-dev-vs-pp.md
+mfs har dev/ pp/                            # carpetas de .json emparejados por nombre de archivo
 ```
 
 ### Comportamiento que conviene conocer
@@ -463,6 +467,8 @@ El menú **Herramientas** está en la barra superior, a la izquierda de **Run**,
 | Base64 | Codifica, decodifica o formatea JSON, todo en el navegador |
 | Procesos Node | Ver parada de procesos |
 | Guía | Empezar, Diagramas y este README |
+
+Al pulsar la píldora **N comandos en ejecución** de la barra superior se abre **Memoria por repo**: la memoria de los procesos `node` de cada repo, sumada por repo, con los procesos ajenos y los paneles mfs aparte. Se mide al abrirla y con ↻, nunca en segundo plano. El valor es aproximado: incluye memoria compartida y no cuenta binarios que no son node.
 
 Detalle de **cURL**:
 - No admite opciones que escriben archivos (`-o`, `-O`, `-D`, `-c`, `-K`, `--trace`…).

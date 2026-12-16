@@ -134,6 +134,7 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `list` | Genera `listRep.txt` (plantilla o importación GitHub / Azure DevOps) |
 | `ps` / `kill` | Lista procesos Node (con su comando y los paneles marcados) / los termina tras confirmar |
 | `doctor` | Revisa el entorno (bash, git, npm, node, instalación, CRLF…) y dice qué falta |
+| `har a b` | Compara la estructura (campos y tipos, nunca valores) de dos HAR, dos JSON o dos carpetas; detalle en `har-<A>-vs-<B>.md` |
 | `help` · `version` · `update` · `border` · `uninstall_manager` | Ayuda, versión, actualización, bordes de mensajes y desinstalación |
 
 > [!WARNING]

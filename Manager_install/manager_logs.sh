@@ -212,6 +212,11 @@ show_usage() {
     log_description "Revisa el entorno: bash, git, npm, node, VS Code, instalación, CRLF y mfs update."
     printf "${CIAN}  %-10s %-60s ${RESET}\n" "doctor:" "mfs doctor   (si algo no funciona, empieza por aquí)"
 
+   # Comparador HAR / JSON
+    log_description "Compara la ESTRUCTURA (campos y tipos, nunca valores) de dos HAR, dos JSON o dos carpetas."
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "har:" "mfs har dev.har pp.har [--names dev,pp --out x.md --strict --strip-prefix /api]"
+    printf "${CIAN}  %-10s %-60s ${RESET}\n" "" "detalle en har-<A>-vs-<B>.md · salida 0 sin cambios, 1 cambios, 2 error · mfs har --help"
+
 # Ejemplo de uso para el comando "help"
      log_warning "Consultar el archivo README.md ubicado en $INSTALL_DIR"
 }

@@ -787,13 +787,13 @@ function listNodeProcesses() {
       execFile('tasklist', ['/FI', 'IMAGENAME eq node.exe', '/FO', 'CSV', '/NH'], { windowsHide: true }, (err, out) => {
         if (err) return resolve([]);
         const rows = out.split(/\r?\n/).filter((l) => l.startsWith('"')).map((l) => l.slice(1, -1).split('","'));
-        resolve(rows.map((c) => ({ pid: Number(c[1]), memory: c[4], self: Number(c[1]) === process.pid })));
+        resolve(rows.map((c) => ({ pid: Number(c[1]), memory: c[4], memKB: parseMemKB(c[4]), self: Number(c[1]) === process.pid })));
       });
     } else {
       execFile('ps', ['-A', '-o', 'pid=,pgid=,rss=,args='], (err, out) => {
         if (err) return resolve([]);
         resolve(out.split('\n').map((l) => l.trim().match(/^(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/)).filter((m) => m && /(^|\/)node(\s|$)/.test(m[4]))
-          .map((m) => ({ pid: Number(m[1]), pgid: Number(m[2]), memory: `${Math.round(m[3] / 1024)} MB`, command: stripCreds(m[4]).slice(0, 120), self: Number(m[1]) === process.pid })));
+          .map((m) => ({ pid: Number(m[1]), pgid: Number(m[2]), memory: `${Math.round(m[3] / 1024)} MB`, memKB: Number(m[3]), command: stripCreds(m[4]).slice(0, 120), self: Number(m[1]) === process.pid })));
       });
     }
   });
@@ -861,6 +861,36 @@ function attributeProcesses(procs, { jobs = [], portsByPid = new Map(), groupOf 
     }
     return { ...p, ports, owner };
   });
+}
+
+// Memoria de "tasklist" en KB: "45.320 K", "45,320 K" o "45 320 K" según el idioma de Windows → 45320
+function parseMemKB(text) {
+  const digits = String(text || '').replace(/\D/g, '');
+  return digits ? Number(digits) : 0;
+}
+
+// Memoria por repo (modal de la píldora "N comandos en ejecución"), a partir de attributeProcesses.
+// Los procesos con dueño se suman por repo; este panel y los demás paneles mfs, y los ajenos, van aparte.
+// Pura, para los tests. memKB es el working set (Windows) o el RSS (Unix): incluye memoria compartida.
+function groupUsage(procs) {
+  const repos = new Map();
+  const bucket = () => ({ processes: 0, memKB: 0, pids: [], ports: [] });
+  const add = (b, p) => {
+    b.processes++; b.memKB += p.memKB || 0; b.pids.push(p.pid);
+    for (const port of p.ports || []) if (!b.ports.includes(port)) b.ports.push(port);
+  };
+  const panels = bucket();
+  const other = bucket();
+  for (const p of procs) {
+    if (p.self || p.panel) { add(panels, p); continue; }
+    if (!p.owner) { add(other, p); continue; }
+    if (!repos.has(p.owner.repo)) repos.set(p.owner.repo, { repo: p.owner.repo, action: p.owner.action || null, ...bucket() });
+    add(repos.get(p.owner.repo), p);
+  }
+  const list = [...repos.values()].sort((a, b) => b.memKB - a.memKB || a.repo.localeCompare(b.repo));
+  for (const b of [...list, panels, other]) b.ports.sort((x, y) => x - y);
+  const totalKB = list.reduce((n, r) => n + r.memKB, 0) + panels.memKB + other.memKB;
+  return { repos: list, panels, other, totalKB };
 }
 
 // Procesos node con la marca de panel, sus puertos y su dueño. Las consultas van en paralelo:
@@ -1291,6 +1321,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { processes: await listNodeWithPanels() });
     }
 
+    if (req.method === 'GET' && p === '/api/repo-usage') {
+      return send(res, 200, groupUsage(await listNodeWithPanels()));
+    }
+
     if (req.method === 'POST' && p === '/api/kill-node') {
       const body = await readBody(req);
       if (!Array.isArray(body.pids) || !body.pids.length) return send(res, 400, { error: 'Selecciona al menos un proceso' });
@@ -1701,4 +1735,4 @@ async function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

@@ -6,7 +6,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
-  isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses,
+  isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage,
   parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
@@ -951,6 +951,50 @@ test('mfs doctor: [OK] de bash y git, resumen, y código de salida = hay fallos'
   assert.equal(out.status, Number(m[1]) > 0 ? 1 : 0);
   assert.doesNotMatch(out.stdout, /MFS_GIT_TOKEN definido.*[A-Za-z0-9]{20,}/); // nunca imprime el token
 });
+test('parseMemKB: memoria de tasklist en cualquier idioma', () => {
+  assert.equal(parseMemKB('45.320 K'), 45320);
+  assert.equal(parseMemKB('45,320 K'), 45320);
+  assert.equal(parseMemKB('45 320 K'), 45320);
+  assert.equal(parseMemKB(''), 0);
+  assert.equal(parseMemKB(undefined), 0);
+});
+
+test('groupUsage: suma por repo, ordena por memoria y separa paneles y ajenos', () => {
+  const u = groupUsage([
+    { pid: 1, memKB: 100, ports: [3000], owner: { repo: 'a', action: 'run' } },
+    { pid: 2, memKB: 50, ports: [3000, 3001], owner: { repo: 'a', action: 'run' } },
+    { pid: 3, memKB: 400, ports: [], owner: { repo: 'b', action: 'install' } },
+    { pid: 4, memKB: 30, self: true },
+    { pid: 5, memKB: 20, panel: { port: 4778 } },
+    { pid: 6, memKB: 7 },
+  ]);
+  assert.deepEqual(u.repos.map((r) => [r.repo, r.memKB, r.processes]), [['b', 400, 1], ['a', 150, 2]]);
+  assert.deepEqual(u.repos[1].ports, [3000, 3001]);
+  assert.deepEqual(u.repos[1].pids, [1, 2]);
+  assert.equal(u.repos[0].action, 'install');
+  assert.deepEqual([u.panels.processes, u.panels.memKB], [2, 50]);
+  assert.deepEqual([u.other.processes, u.other.memKB], [1, 7]);
+  assert.equal(u.totalKB, 607);
+});
+
+test('mfs har: resumen en consola, .md en la carpeta actual y código 1 si hay cambios', { skip: !BASH_FOR_TESTS && 'sin bash' }, () => {
+  const fs = require('node:fs');
+  const os = require('node:os');
+  const { spawnSync } = require('node:child_process');
+  const script = path.join(__dirname, '../Manager_install/manager_repo.sh');
+  const fixtures = path.join(__dirname, '../Manager_install/tools/har-compare/tests');
+  const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'mfs-har-'));
+  try {
+    const out = spawnSync(BASH_FOR_TESTS, [script, 'har', path.join(fixtures, 'prueba-original.har'), path.join(fixtures, 'prueba-modificado.har'), '--names', 'dev,pp'], { cwd, encoding: 'utf8' });
+    assert.equal(out.status, 1, out.stderr);
+    assert.match(out.stdout, /endpoint comparado/);
+    assert.ok(fs.existsSync(path.join(cwd, 'har-dev-vs-pp.md')), 'falta el reporte .md');
+    const missing = spawnSync(BASH_FOR_TESTS, [script, 'har', 'no-existe.har', 'tampoco.har'], { cwd, encoding: 'utf8' });
+    assert.equal(missing.status, 2);
+    assert.match(missing.stderr, /no existe/);
+  } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
+});
+
 test('pull sin rama: qué repos cambiarían a main', async () => {
   const { pullBranchSwitches } = await import('../Manager_install/ui/js/repo-filter.js');
   const repos = [

@@ -113,7 +113,7 @@ set -e
 source "$(dirname "$0")/manager_logs.sh"
 
 FILE_NAME="$(basename "$0")"
-COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor" "launcher" "hub")
+COMMANDS=("pull" "run" "install" "updeps" "kill" "list" "ps" "uninstall_manager" "help" "ui" "status" "commit" "push" "checkout" "newbranch" "unlock" "version" "update" "doctor" "launcher" "hub" "har")
 # Las lecturas de git (status) no toman el index.lock "opcional": si se cortan no dejan bloqueos.
 export GIT_OPTIONAL_LOCKS=0
 BRANCH="main"  # Rama por defecto (sin -b, pull usa la de cada repo: "#> branch:" o la rama por defecto del remoto)
@@ -325,6 +325,8 @@ doctor_check() {
     if [ -n "$src" ] && git -C "$src" rev-parse --is-inside-work-tree >/dev/null 2>&1; then doc_ok "mfs update: clon de origen en $src"
     elif [ -n "$src" ]; then doc_warn "mfs update no funcionará: $src ya no es un clon git. Clona de nuevo e instala con --force"
     else doc_info "sin .source (se ejecuta desde el repo, no desde la instalación): mfs update solo funciona instalado"; fi
+    if [ -f "$dir/tools/har-compare/cli.js" ]; then doc_ok "mfs har: comparador HAR/JSON instalado"
+    else doc_warn "falta tools/har-compare/cli.js: mfs har no funcionará (reinstala con ./manager_install.sh --force)"; fi
     if [ -n "$MFS_BASH" ]; then
         if [ -e "$MFS_BASH" ]; then doc_ok "MFS_BASH: $MFS_BASH"
         else doc_warn "MFS_BASH apunta a una ruta que no existe: $MFS_BASH"; fi
@@ -556,6 +558,16 @@ handle_non_list_command() {
      doctor)
      doctor_check || exit 1
      ;;
+     har)
+     # Compara la estructura de dos HAR / JSON / carpetas. Uso: mfs har <a> <b> [opciones de cli.js]
+     # Resumen en consola y detalle en har-<A>-vs-<B>.md (o --out). Código: 0 sin cambios, 1 cambios, 2 error.
+     if ! command -v node >/dev/null 2>&1; then
+         log_error "No se encuentra Node.js (lo necesita mfs har). Instala Node 16 o superior: https://nodejs.org"
+         exit 2
+     fi
+     node "$(dirname "$0")/tools/har-compare/cli.js" "${@:2}" --auto-out
+     exit $?
+     ;;
      list)
      log_info "Ejecutando comando list..."
     "$HOME/manager_scripts/url_extractor.sh"
@@ -631,7 +643,7 @@ handle_non_list_command() {
      exit 0
     }
 
-non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update" "doctor" "launcher" "hub")
+non_list_commands=("list" "kill" "ps" "uninstall_manager" "help" "border" "ui" "version" "update" "doctor" "launcher" "hub" "har")
     if [[ " ${non_list_commands[*]} " == *" $1 "* ]]; then
     handle_non_list_command "$@"
     fi

@@ -5,6 +5,7 @@ import { loadRepos, render, runAction, stop, setGroupsBtn, showLoader } from './
 import './git.js';
 import { loadRunCmd, showTokenState, renderMfsInfo } from './sidebar.js';
 import './tools.js';
+import './usage.js';
 import './curl.js';
 import { loadLists, rememberList } from './lists.js';
 import { connectStream } from './stream.js';
