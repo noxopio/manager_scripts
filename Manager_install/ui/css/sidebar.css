@@ -150,6 +150,8 @@ body.sidebar-closed .sidebar { display: none; }
 .mfs-info-list dt { color: var(--muted); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; padding-top: 2px; }
 .mfs-info-list dd { margin: 0; min-width: 0; font-family: ui-monospace, Consolas, monospace; overflow-wrap: anywhere; }
 
+/* «Nuevo panel» (pestaña Info): abre el selector Launch Pad */
+.mfs-info-newpanel { margin-top: 12px; }
 /* Comandos útiles para la shell */
 .mfs-info-section { margin: 16px 0 8px; padding-left: 8px; border-left: 2px solid var(--accent); font-size: 10.5px; font-weight: 700; letter-spacing: .35em; color: var(--muted); transition: border-color .3s; }
 .mfs-info-cmds { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 7px; }

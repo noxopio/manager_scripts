@@ -11,6 +11,11 @@ const fmtDuration = (ms) => {
   const m = Math.floor(ms / 60000), h = Math.floor(m / 60), d = Math.floor(h / 24);
   return d ? `${d} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
 };
+// «Nuevo panel» (g n): abre el selector Launch Pad, que se cierra solo poco después de abrir un panel
+$('#newPanelBtn').onclick = async () => {
+  try { await api('/api/hub', { method: 'POST' }); toast('Abriendo Launch Pad…'); } catch (e) { toast(e.message); }
+};
+
 // Datos de solo lectura
 const infoRow = (label, value) => (value ? [el('dt', {}, label), el('dd', { title: value }, value)] : []);
 

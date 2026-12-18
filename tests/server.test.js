@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage,
-  browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, hubCommand, parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -1487,6 +1487,15 @@ test('defaultBrowserExe: Windows (registro) y Linux (xdg-settings)', () => {
   assert.equal(linux('firefox.desktop'), '/usr/bin/firefox');
   assert.equal(linux('nada.desktop'), null);
   assert.equal(defaultBrowserExe({ platform: 'darwin' }), null);
+});
+
+test('hubCommand: «Nuevo panel» lanza hub.js con el navegador del panel', () => {
+  const hub = path.join(__dirname, '../Manager_install/ui/hub.js');
+  assert.deepEqual(hubCommand('default', 'node'), ['node', [hub]]);
+  assert.deepEqual(hubCommand('DEFAULT', 'node'), ['node', [hub]]);
+  assert.deepEqual(hubCommand('edge', 'node'), ['node', [hub, '--browser', 'edge']]);
+  assert.deepEqual(hubCommand('D:\\b.exe', 'node'), ['node', [hub, '--browser', 'D:\\b.exe']]);
+  assert.equal(hubCommand()[0], process.execPath);
 });
 
 test('browserCommand: macOS y Linux', () => {

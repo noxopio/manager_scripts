@@ -401,7 +401,7 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 - **Con doble clic:** `mfs launcher`, desde cada carpeta de trabajo, la añade a **Launch Pad**. La primera vez crea un único icono «Launch Pad» (Escritorio y Menú Inicio).
   - El icono abre un selector con tus carpetas: abiertas (● y puerto), último uso, y ⚠ las que ya no existen.
   - **Abrir** arranca el panel de la carpeta o lleva al que ya está abierto. Si falla, el error sale en el selector.
-  - El selector se cierra solo al abrir un panel o tras 10 min sin uso.
+  - El selector se cierra solo al abrir un panel o tras 10 min sin uso. Para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Info) o `g n`.
   - `mfs launcher --list` muestra las carpetas, `--forget` quita la actual y `--remove` quita el icono y la lista. `mfs update` los conserva.
 - Si Node no encuentra bash (por ejemplo porque el del PATH es el de WSL): `export MFS_BASH="C:\Program Files\Git\bin\bash.exe"`
 

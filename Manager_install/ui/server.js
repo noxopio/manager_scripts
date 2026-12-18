@@ -1514,6 +1514,11 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, { opened: true, target, dir });
     }
 
+    if (req.method === 'POST' && p === '/api/hub') {
+      try { launchHub(); } catch (e) { return send(res, 500, { error: `No se pudo abrir Launch Pad: ${e.message}` }); }
+      return send(res, 200, { ok: true });
+    }
+
     // Aviso de versión nueva (LAUNCH PAD): último tag vX.Y.Z publicado en el repo de origen
     if (req.method === 'GET' && p === '/api/latest') {
       return send(res, 200, await checkLatest());
@@ -1773,6 +1778,25 @@ function openBrowser(url, pref = browserPref([], process.env)) {
   launch(cmd, cmd[0] === tab[0] ? null : () => launch(tab)); // si el navegador elegido no arranca: pestaña normal
 }
 
+// «Nuevo panel» (g n): lanza el selector Launch Pad (hub.js). Si ya hay uno vivo, hub.js abre el navegador en él y
+// sale; si no, arranca uno y abre su ventana. Con el mismo navegador que este panel si se eligió uno.
+function hubCommand(browser = 'default', execPath = process.execPath) {
+  const argv = [path.join(__dirname, 'hub.js')];
+  if (browser && browser.toLowerCase() !== 'default') argv.push('--browser', browser);
+  return [execPath, argv];
+}
+
+function launchHub() {
+  fs.mkdirSync(LOGS_DIR, { recursive: true });
+  const fd = fs.openSync(path.join(LOGS_DIR, 'hub.log'), 'w');
+  try {
+    const [cmd, argv] = hubCommand(BROWSER);
+    const child = spawn(cmd, argv, { cwd: os.homedir(), detached: true, windowsHide: true, stdio: ['ignore', fd, fd], env: childEnv() });
+    child.on('error', (e) => console.log(`  [aviso] No se pudo abrir Launch Pad: ${e.message}`));
+    child.unref();
+  } finally { fs.closeSync(fd); }
+}
+
 // Cierre del panel (Ctrl+C, SIGTERM o botón "Cerrar panel"): detiene los procesos lanzados
 // y sale cuando todos están detenidos. Si alguno no confirma su cierre, espera hasta un tope,
 // lo mata a la fuerza y avisa (consola y modal) de los que no confirmaron.
@@ -1879,4 +1903,4 @@ async function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, hubCommand, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

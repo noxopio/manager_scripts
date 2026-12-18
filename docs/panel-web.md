@@ -119,7 +119,8 @@ mfs launcher --remove        # quita el icono y la lista
 - **◐ Póster** (en la cabecera) activa un modo visual opcional de póster editorial, en blanco, negro y magenta, con código de barras de la versión y datos técnicos en los márgenes. Se recuerda en este navegador y se desactiva con el mismo botón.
 - **Renombrar** cambia el nombre que se ve en el selector. **Quitar** (o `Supr`) la saca de la lista sin borrar nada del disco;
 - si un panel no arranca, el error aparece en el propio selector. El log completo queda en `~/.mfs_ui/logs/panel-<nombre>.log`;
-- el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza.
+- el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza;
+- para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Info) o el atajo `g n`. Abre el selector, o el que ya esté abierto, con el mismo navegador que el panel.
 
 Otros detalles:
 - El selector y el panel se abren con **tu navegador por defecto**, en ventana tipo app si es Chromium (Chrome, Edge, Brave, Vivaldi, Opera…) y en pestaña normal si es Firefox. Desde la terminal, `mfs hub --chrome`, `--edge`, `--tab` o `--browser <ruta>` eligen otro. Ver [Navegador](#navegador).

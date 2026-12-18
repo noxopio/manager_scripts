@@ -37,6 +37,7 @@ function commands() {
     { id: 'shutdown', label: 'Cerrar panel', group: 'Herramientas', run: click('#shutdownBtn') },
     { id: 'sidebar', label: 'Mostrar u ocultar el panel lateral', group: 'Vista', run: click('#sidebarToggle') },
     { id: 'launchpad', label: 'LAUNCH PAD: información y apariencia', group: 'Vista', run: () => $('#mfsInfo').showPopover() },
+    { id: 'new-panel', label: 'Nuevo panel: elegir otra carpeta (Launch Pad)', group: 'Vista', chord: 'n', run: click('#newPanelBtn') },
     { id: 'compact', label: 'Vista compacta (activar o desactivar)', group: 'Vista', chord: 'v', run: click('#compactToggle') },
     { id: 'splitter', label: 'Restablecer el ancho de la lista', group: 'Vista', run: () => $('#splitter').dispatchEvent(new MouseEvent('dblclick')) },
     { id: 'guide', label: 'Guía: empezar', group: 'Guía', chord: 'h', run: () => import('./guide.js').then((m) => m.openGuide('start')) },
