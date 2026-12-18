@@ -129,7 +129,7 @@ mfs [-b rama] [-B base] [-i "cmd"] [-r "cmd"] [-m "msg"] <comando> [lista.txt]
 | `-b rama checkout` | Cambia todos los repos a esa rama (local o remota) |
 | `-b rama [-B base] newbranch` | Crea la rama y cambia a ella |
 | `unlock` | Quita bloqueos `.git/index.lock` abandonados, con confirmación |
-| `ui [lista] [--port N] [--no-open]` | Panel web local, en ventana tipo app de Chrome o Edge (`MFS_BROWSER=tab` para abrirlo en pestaña) |
+| `ui [lista] [--port N] [--no-open] [--chrome\|--edge\|--tab]` | Panel web local, con tu navegador por defecto (ventana tipo app si es Chromium). `--chrome`, `--edge`, `--tab` o `--browser <ruta>` eligen otro |
 | `launcher [nombre]` | Añade la carpeta actual a **Launch Pad**: un único icono que abre el panel de la carpeta que elijas |
 | `list` | Genera `listRep.txt` (plantilla o importación GitHub / Azure DevOps) |
 | `ps` / `kill` | Lista procesos Node (con su comando y los paneles marcados) / los termina tras confirmar |

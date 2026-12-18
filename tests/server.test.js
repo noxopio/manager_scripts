@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage,
-  browserCommand, tabCommand, parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -1396,6 +1396,97 @@ test('browserCommand: ventana app con Chrome, si no Edge, si no pestaña normal'
   assert.deepEqual(win(only(chrome), { ...env, MFS_BROWSER: 'tab' }), tabCommand(url, 'win32'));
   assert.deepEqual(win(only(chrome, 'D:\\b.exe'), { ...env, MFS_BROWSER: 'D:\\b.exe' }), ['D:\\b.exe', ['--app=' + url]]);
   assert.deepEqual(win(only(chrome), { ...env, MFS_BROWSER: 'D:\\no.exe' }), [chrome, ['--app=' + url]]); // ruta inexistente: se ignora
+});
+
+test('browserCommand: navegador por defecto y elección con bandera', () => {
+  const url = 'http://127.0.0.1:4776';
+  const env = { ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' };
+  const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const brave = 'C:\\Program Files\\BraveSoftware\\Brave-Browser\\Application\\brave.exe';
+  const firefox = 'C:\\Program Files\\Mozilla Firefox\\firefox.exe';
+  const only = (...ok) => (p) => ok.includes(p);
+  const win = (exists, o = {}) => browserCommand(url, { platform: 'win32', env, exists, ...o });
+  const app = (exe) => [exe, ['--app=' + url]];
+
+  // Por defecto: el predeterminado; Chromium en ventana app, Firefox en pestaña normal
+  assert.deepEqual(win(only(chrome, edge, brave), { defaultExe: brave }), app(brave));
+  assert.deepEqual(win(only(chrome, firefox), { defaultExe: firefox }), tabCommand(url, 'win32'));
+  assert.deepEqual(win(only(chrome, edge), { defaultExe: () => edge }), app(edge)); // también como función
+  assert.deepEqual(win(only(chrome, edge), { defaultExe: brave }), app(chrome)); // detectado pero no existe: Chrome/Edge
+  assert.deepEqual(win(only(edge), { defaultExe: null }), app(edge));
+  // La elección gana al predeterminado
+  assert.deepEqual(win(only(chrome, edge, firefox), { pref: 'chrome', defaultExe: firefox }), app(chrome));
+  assert.deepEqual(win(only(chrome, edge), { pref: 'EDGE', defaultExe: chrome }), app(edge));
+  assert.deepEqual(win(only(chrome, brave), { pref: 'tab', defaultExe: brave }), tabCommand(url, 'win32'));
+  assert.deepEqual(win(only(chrome, brave), { pref: brave, defaultExe: chrome }), app(brave));
+  // Elegido pero no instalado: el predeterminado
+  assert.deepEqual(win(only(edge, firefox), { pref: 'chrome', defaultExe: firefox }), tabCommand(url, 'win32'));
+  assert.deepEqual(win(only(edge, brave), { pref: 'D:\\no.exe', defaultExe: brave }), app(brave));
+  // Sin pref explícita se lee MFS_BROWSER
+  assert.deepEqual(win(only(chrome, edge), { env: { ...env, MFS_BROWSER: 'edge' }, defaultExe: chrome }), app(edge));
+  // No se pregunta al sistema si no hace falta
+  win(only(chrome), { pref: 'chrome', defaultExe: () => { throw new Error('no debía llamarse'); } });
+});
+
+test('browserPref: bandera, luego MFS_BROWSER, luego default', () => {
+  assert.equal(browserPref([], {}), 'default');
+  assert.equal(browserPref(['--chrome'], {}), 'chrome');
+  assert.equal(browserPref(['lista.txt', '--edge'], {}), 'edge');
+  assert.equal(browserPref(['--tab'], {}), 'tab');
+  assert.equal(browserPref(['--browser', 'D:\\b.exe'], {}), 'D:\\b.exe');
+  assert.equal(browserPref([], { MFS_BROWSER: ' chrome ' }), 'chrome');
+  assert.equal(browserPref(['--browser', 'edge'], { MFS_BROWSER: 'tab' }), 'edge'); // la bandera gana
+  assert.equal(browserPref(['--browser'], { MFS_BROWSER: 'tab' }), 'tab'); // --browser sin valor: se ignora
+  // El valor de --browser no se toma como lista (mfs ui --browser chrome)
+  assert.equal(firstPositional(['--browser', 'chrome']), undefined);
+  assert.equal(firstPositional(['--port', '5000', '--browser', 'edge', 'otra.txt']), 'otra.txt');
+  assert.equal(firstPositional(['--chrome', 'otra.txt']), 'otra.txt');
+});
+
+test('isChromium: por el nombre del ejecutable', () => {
+  for (const exe of ['C:\\x\\chrome.exe', 'C:\\x\\msedge.exe', 'C:\\x\\brave.exe', 'C:\\x\\vivaldi.exe',
+    'C:\\Users\\u\\AppData\\Local\\Programs\\Opera\\launcher.exe', '/usr/bin/google-chrome-stable', '/usr/bin/chromium-browser',
+    '/usr/bin/microsoft-edge-stable', '/usr/bin/brave-browser']) assert.equal(isChromium(exe), true, exe);
+  for (const exe of ['C:\\x\\firefox.exe', '/usr/bin/firefox', 'C:\\x\\Other\\launcher.exe', '', null]) assert.equal(isChromium(exe), false, String(exe));
+});
+
+test('defaultBrowserExe: Windows (registro) y Linux (xdg-settings)', () => {
+  const reg = (answers) => (cmd, argv) => {
+    const key = argv[1];
+    if (!(key in answers)) throw new Error('clave no encontrada');
+    return answers[key];
+  };
+  const base = 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http';
+  const progId = (id) => `\r\n${base}\r\n    ProgId    REG_SZ    ${id}\r\n\r\n`;
+  const command = (id, value, type = 'REG_SZ') => ({ [`HKCR\\${id}\\shell\\open\\command`]: `\r\nHKEY_CLASSES_ROOT\\${id}\\shell\\open\\command\r\n    (Predeterminado)    ${type}    ${value}\r\n` });
+  const chromeCmd = command('ChromeHTML', '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --single-argument %1');
+  const winDefault = (answers, env = {}) => defaultBrowserExe({ platform: 'win32', env, exec: reg(answers) });
+
+  // Windows 11 reciente: UserChoiceLatest\ProgId manda sobre UserChoice
+  assert.equal(winDefault({ [base + '\\UserChoiceLatest\\ProgId']: progId('ChromeHTML'), [base + '\\UserChoice']: progId('MSEdgeHTM'), ...chromeCmd }),
+    'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  assert.equal(winDefault({ [base + '\\UserChoice']: progId('ChromeHTML'), ...chromeCmd }), 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe');
+  assert.equal(winDefault({ [base + '\\UserChoice']: progId('FirefoxURL-308046B0AF4A39CB'),
+    ...command('FirefoxURL-308046B0AF4A39CB', '"%ProgramFiles%\\Mozilla Firefox\\firefox.exe" -osint -url "%1"', 'REG_EXPAND_SZ') },
+  { ProgramFiles: 'C:\\Program Files' }), 'C:\\Program Files\\Mozilla Firefox\\firefox.exe');
+  assert.equal(winDefault({ [base + '\\UserChoice']: progId('X'), ...command('X', 'C:\\Apps\\nav.exe %1') }), 'C:\\Apps\\nav.exe');
+  assert.equal(winDefault({}), null); // reg falla
+  assert.equal(winDefault({ [base + '\\UserChoice']: progId('Huerfano') }), null); // ProgId sin comando
+
+  // Linux
+  const files = {
+    '/home/u/.local/share/applications/brave-browser.desktop': '[Desktop Entry]\nName=Brave\nExec=/opt/brave/brave-browser %U\n',
+    '/usr/share/applications/firefox.desktop': '[Desktop Entry]\nExec=firefox %u\n',
+  };
+  const linux = (desktop) => defaultBrowserExe({
+    platform: 'linux', env: { HOME: '/home/u', PATH: '/usr/local/bin:/usr/bin' },
+    exec: () => desktop + '\n', read: (p) => files[p], exists: (p) => p in files || p === '/usr/bin/firefox',
+  });
+  assert.equal(linux('brave-browser.desktop'), '/opt/brave/brave-browser');
+  assert.equal(linux('firefox.desktop'), '/usr/bin/firefox');
+  assert.equal(linux('nada.desktop'), null);
+  assert.equal(defaultBrowserExe({ platform: 'darwin' }), null);
 });
 
 test('browserCommand: macOS y Linux', () => {

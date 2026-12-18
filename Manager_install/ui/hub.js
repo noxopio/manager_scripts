@@ -7,7 +7,7 @@
 //    y espera a que se registre en ~/.mfs_ui/panels para llevar a su URL.
 // No se queda ocupando memoria: sale poco después de abrir un panel o tras IDLE_MS sin uso. Si ya hay un selector
 // vivo, abre el navegador en él y sale. Escucha solo en 127.0.0.1, con las mismas reglas que el panel (Host + X-MFS).
-// Uso:  mfs hub [--no-open]
+// Uso:  mfs hub [--no-open] [--chrome | --edge | --tab | --browser <valor>]  (sin bandera: navegador por defecto)
 const http = require('http');
 const fs = require('fs');
 const os = require('os');
@@ -21,6 +21,7 @@ const BASE_PORT = parseInt(process.env.MFS_HUB_PORT || '4776', 10);
 const PORT_TRIES = 10;
 let PORT = BASE_PORT;
 const OPEN_BROWSER = !process.argv.includes('--no-open');
+const BROWSER = srv.browserPref(process.argv.slice(2));
 const MFS_DIR = path.join(os.homedir(), '.mfs_ui');
 const HUB_FILE = path.join(MFS_DIR, 'hub.json');
 const LOGS_DIR = path.join(MFS_DIR, 'logs');
@@ -173,7 +174,7 @@ async function main() {
   if (existing) {
     const url = `http://${HOST}:${existing}`;
     console.log(`\n  Launch Pad ya está abierto: ${url}`);
-    if (OPEN_BROWSER) srv.openBrowser(url);
+    if (OPEN_BROWSER) srv.openBrowser(url, BROWSER);
     setTimeout(() => process.exit(0), 300);
     return;
   }
@@ -188,7 +189,7 @@ async function main() {
     const url = `http://${HOST}:${PORT}`;
     console.log(`\n  Launch Pad (mfs ${srv.VERSION}) en ${url}`);
     console.log('  Se cierra solo al abrir un panel o tras 10 min sin uso. Ctrl+C para cerrarlo ya.\n');
-    if (OPEN_BROWSER) srv.openBrowser(url);
+    if (OPEN_BROWSER) srv.openBrowser(url, BROWSER);
     keepAlive();
   });
   process.on('exit', () => {

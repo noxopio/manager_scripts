@@ -4,10 +4,12 @@
 // No reimplementa la lógica de git/npm: por cada repo lanza el mismo manager_repo.sh
 // con MFS_ONLY=<repo>, de modo que el trabajo sigue en paralelo y con el mismo rendimiento.
 //
-// Uso:  mfs ui [lista.txt] [--port 4777] [--no-open] [--reuse]
+// Uso:  mfs ui [lista.txt] [--port 4777] [--no-open] [--reuse] [--chrome | --edge | --tab | --browser <valor>]
 //       (se ejecuta en el directorio donde están los repos y el listRep.txt)
 //       Sin --port usa el primer puerto libre desde 4777; con --port usa exactamente ese.
 //       --reuse: si ya hay un panel abierto en esta carpeta, abre ese en el navegador y sale (lo usa mfs launcher).
+//       Navegador: el predeterminado del sistema; --chrome, --edge, --tab o --browser <default|chrome|edge|tab|ruta>
+//       lo cambian (también MFS_BROWSER, con los mismos valores; la bandera gana).
 
 'use strict';
 
@@ -29,8 +31,12 @@ const BASE_PORT = parseInt(argValue('--port', process.env.MFS_UI_PORT || '4777')
 const PORT_TRIES = PORT_EXPLICIT ? 1 : 20;
 let PORT = BASE_PORT;
 const OPEN_BROWSER = !args.includes('--no-open');
-// Primer argumento posicional = lista inicial (igual que "mfs run otra/lista.txt")
-const DEFAULT_LIST = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--port') || 'listRep.txt';
+function firstPositional(argv) {
+  return argv.find((a, i) => !a.startsWith('--') && argv[i - 1] !== '--port' && argv[i - 1] !== '--browser');
+}
+// Primer argumento posicional = lista inicial (igual que "mfs run otra/lista.txt"); los valores de --port y --browser no cuentan
+const DEFAULT_LIST = firstPositional(args) || 'listRep.txt';
+const BROWSER = browserPref(args);
 const HOST = '127.0.0.1';
 const IS_WIN = process.platform === 'win32';
 const WORK_DIR = process.cwd();
@@ -1624,45 +1630,131 @@ function openRepoPath(target, dir) {
   });
 }
 
-// Pestaña normal del navegador por defecto (lo de siempre y el plan B del modo app)
+// Pestaña normal del navegador por defecto (con Firefox y similares, y el plan B del modo app)
 function tabCommand(url, platform = process.platform) {
   return platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
 }
 
-// Cómo abrir una URL: ventana tipo app (Chrome, si no Edge; --app= sin pestañas ni barra) con el perfil normal del
-// usuario, para reutilizar el navegador ya abierto. MFS_BROWSER=tab fuerza la pestaña normal; MFS_BROWSER=<ruta> usa
-// ese ejecutable. Sin navegador compatible, pestaña normal. Pura (tests): platform/env/exists inyectables.
-function browserCommand(url, { platform = process.platform, env = process.env, exists = fs.existsSync } = {}) {
-  const app = ['--app=' + url];
-  const pref = (env.MFS_BROWSER || '').trim();
-  if (pref.toLowerCase() === 'tab') return tabCommand(url, platform);
-  if (pref && exists(pref)) return [pref, app];
+// Navegador elegido: --chrome | --edge | --tab | --browser <default|chrome|edge|tab|ruta>; si no, MFS_BROWSER;
+// si no, "default" (el predeterminado del sistema). La bandera gana a la variable.
+function browserPref(argv = [], env = process.env) {
+  for (const name of ['chrome', 'edge', 'tab']) if (argv.includes('--' + name)) return name;
+  const i = argv.indexOf('--browser');
+  const flag = i >= 0 && argv[i + 1] ? argv[i + 1].trim() : '';
+  return flag || (env.MFS_BROWSER || '').trim() || 'default';
+}
+
+// Lanzador en modo app de Chrome o Edge en sus rutas de instalación habituales; null si no está
+function knownBrowser(name, { platform = process.platform, env = process.env, exists = fs.existsSync } = {}) {
+  const app = (url) => ['--app=' + url];
   if (platform === 'win32') {
     const win = (base, rel) => (base ? path.win32.join(base, rel) : null);
-    const chrome = 'Google\\Chrome\\Application\\chrome.exe';
-    const edge = 'Microsoft\\Edge\\Application\\msedge.exe';
-    const candidates = [
-      win(env.ProgramFiles, chrome), win(env['ProgramFiles(x86)'], chrome), win(env.LOCALAPPDATA, chrome),
-      win(env['ProgramFiles(x86)'], edge), win(env.ProgramFiles, edge),
-    ];
-    const exe = candidates.find((c) => c && exists(c));
-    return exe ? [exe, app] : tabCommand(url, platform);
+    const rel = name === 'chrome' ? 'Google\\Chrome\\Application\\chrome.exe' : 'Microsoft\\Edge\\Application\\msedge.exe';
+    const bases = name === 'chrome'
+      ? [env.ProgramFiles, env['ProgramFiles(x86)'], env.LOCALAPPDATA]
+      : [env['ProgramFiles(x86)'], env.ProgramFiles];
+    const exe = bases.map((b) => win(b, rel)).find((c) => c && exists(c));
+    return exe ? (url) => [exe, app(url)] : null;
   }
   if (platform === 'darwin') {
-    for (const name of ['Google Chrome', 'Microsoft Edge']) {
-      if (exists(`/Applications/${name}.app`)) return ['open', ['-na', name, '--args', ...app]];
-    }
-    return tabCommand(url, platform);
+    const appName = name === 'chrome' ? 'Google Chrome' : 'Microsoft Edge';
+    return exists(`/Applications/${appName}.app`) ? (url) => ['open', ['-na', appName, '--args', ...app(url)]] : null;
   }
+  const bins = name === 'chrome' ? ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser'] : ['microsoft-edge', 'microsoft-edge-stable'];
   const dirs = (env.PATH || '').split(':').filter(Boolean);
-  for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge']) {
+  for (const bin of bins) {
     const exe = dirs.map((d) => path.posix.join(d, bin)).find((p) => exists(p));
-    if (exe) return [exe, app];
+    if (exe) return (url) => [exe, app(url)];
+  }
+  return null;
+}
+
+// ¿Admite --app (basado en Chromium)? Por el nombre del ejecutable.
+function isChromium(exe) {
+  if (!exe) return false;
+  const base = String(exe).split(/[\\/]/).pop().toLowerCase().replace(/\.exe$/, '');
+  if (base === 'launcher') return /[\\/]opera[^\\/]*[\\/]launcher(\.exe)?$/i.test(exe); // Opera en Windows
+  return /^(chrome|msedge|brave|brave-browser.*|vivaldi|vivaldi-stable|opera|chromium|chromium-browser|google-chrome.*|microsoft-edge.*|thorium|arc)$/.test(base);
+}
+
+const runSync = (cmd, argv) => require('child_process').execFileSync(cmd, argv, {
+  encoding: 'utf8', windowsHide: true, timeout: 2000, stdio: ['ignore', 'pipe', 'ignore'],
+});
+
+// Ejecutable del navegador por defecto, o null si no se sabe. Windows: registro (UserChoiceLatest, la clave de
+// Windows 11 reciente, y si no UserChoice) → comando de apertura del ProgId. Linux: xdg-settings → .desktop → Exec.
+// macOS: null (se usa Chrome/Edge). Pura salvo exec/read/exists, inyectables para los tests.
+function defaultBrowserExe({ platform = process.platform, env = process.env, exec = runSync,
+  read = (p) => fs.readFileSync(p, 'utf8'), exists = fs.existsSync } = {}) {
+  const tryExec = (cmd, argv) => { try { return exec(cmd, argv) || ''; } catch { return ''; } };
+  if (platform === 'win32') {
+    const regValue = (out) => { const m = /REG_(?:EXPAND_)?SZ[ \t]+(.+)$/m.exec(out); return m ? m[1].trim() : null; };
+    const key = 'HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\http';
+    let progId = null;
+    for (const k of [key + '\\UserChoiceLatest\\ProgId', key + '\\UserChoice']) {
+      progId = regValue(tryExec('reg', ['query', k, '/v', 'ProgId']));
+      if (progId) break;
+    }
+    if (!progId) return null;
+    const command = regValue(tryExec('reg', ['query', `HKCR\\${progId}\\shell\\open\\command`, '/ve']));
+    if (!command) return null;
+    // "%ProgramFiles%\…" en valores REG_EXPAND_SZ; las variables de entorno de Windows no distinguen mayúsculas
+    const expanded = command.replace(/%([^%]+)%/g, (all, v) => {
+      const k = Object.keys(env).find((n) => n.toLowerCase() === v.toLowerCase());
+      return k ? env[k] : all;
+    });
+    const m = /^\s*"([^"]+)"/.exec(expanded) || /^\s*(.+?\.exe)\b/i.exec(expanded);
+    return m ? m[1] : null;
+  }
+  if (platform === 'darwin') return null;
+  const desktop = tryExec('xdg-settings', ['get', 'default-web-browser']).trim();
+  if (!desktop || !desktop.endsWith('.desktop')) return null;
+  const home = env.HOME || '';
+  const dataDirs = [env.XDG_DATA_HOME || (home && path.posix.join(home, '.local/share')),
+    ...(env.XDG_DATA_DIRS || '/usr/local/share:/usr/share').split(':')].filter(Boolean);
+  for (const d of dataDirs) {
+    const file = path.posix.join(d, 'applications', desktop);
+    if (!exists(file)) continue;
+    let text;
+    try { text = read(file); } catch { continue; }
+    const m = /^Exec=\s*("?)([^"\s]+)\1/m.exec(text);
+    if (!m) return null;
+    if (m[2].startsWith('/')) return m[2];
+    const dirs = (env.PATH || '').split(':').filter(Boolean);
+    return dirs.map((dir) => path.posix.join(dir, m[2])).find((p) => exists(p)) || null;
+  }
+  return null;
+}
+
+// Cómo abrir una URL. Orden:
+//  1. pref (browserPref): "tab" → pestaña normal; "chrome"/"edge" → ese, en ventana tipo app; una ruta existente → esa,
+//     en ventana tipo app. Si el elegido no está, se sigue con el resto.
+//  2. Navegador por defecto (defaultExe: ruta o función que la da, se llama solo si hace falta): si es Chromium, ventana
+//     tipo app (--app=, sin pestañas ni barra) con el perfil normal del usuario; si no (Firefox…), pestaña normal.
+//  3. Sin detección: Chrome, si no Edge, en ventana tipo app; si no, pestaña normal.
+// Pura (tests): platform/env/exists/pref/defaultExe inyectables.
+function browserCommand(url, { platform = process.platform, env = process.env, exists = fs.existsSync, pref, defaultExe = null } = {}) {
+  const app = ['--app=' + url];
+  const opts = { platform, env, exists };
+  const choice = (pref === undefined ? browserPref([], env) : pref || 'default').trim();
+  const lower = choice.toLowerCase();
+  if (lower === 'tab') return tabCommand(url, platform);
+  if (lower === 'chrome' || lower === 'edge') {
+    const b = knownBrowser(lower, opts);
+    if (b) return b(url);
+  } else if (lower !== 'default' && exists(choice)) {
+    return [choice, app];
+  }
+  const exe = typeof defaultExe === 'function' ? defaultExe() : defaultExe;
+  if (exe && exists(exe)) return isChromium(exe) ? [exe, app] : tabCommand(url, platform);
+  for (const name of ['chrome', 'edge']) {
+    const b = knownBrowser(name, opts);
+    if (b) return b(url);
   }
   return tabCommand(url, platform);
 }
 
-function openBrowser(url) {
+function openBrowser(url, pref = browserPref([], process.env)) {
   const launch = (cmd, onFail) => {
     try {
       const child = spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true });
@@ -1670,7 +1762,13 @@ function openBrowser(url) {
       child.unref();
     } catch { if (onFail) onFail(); }
   };
-  const cmd = browserCommand(url);
+  const lower = pref.toLowerCase();
+  if ((lower === 'chrome' || lower === 'edge') && !knownBrowser(lower)) {
+    console.log(`  [aviso] No se encuentra ${lower === 'chrome' ? 'Chrome' : 'Edge'}: se usa el navegador por defecto.`);
+  } else if (!['default', 'tab', 'chrome', 'edge'].includes(lower) && !fs.existsSync(pref)) {
+    console.log(`  [aviso] No existe el navegador "${pref}": se usa el navegador por defecto.`);
+  }
+  const cmd = browserCommand(url, { pref, defaultExe: () => defaultBrowserExe() });
   const tab = tabCommand(url);
   launch(cmd, cmd[0] === tab[0] ? null : () => launch(tab)); // si el navegador elegido no arranca: pestaña normal
 }
@@ -1741,7 +1839,7 @@ async function main() {
     if (open) {
       const url = `http://${HOST}:${open.port}`;
       console.log(`\n  Ya hay un panel abierto en esta carpeta: ${url}`);
-      if (OPEN_BROWSER) openBrowser(url);
+      if (OPEN_BROWSER) openBrowser(url, BROWSER);
       setTimeout(() => process.exit(0), 300); // deja lanzar el navegador antes de salir
       return;
     }
@@ -1769,7 +1867,7 @@ async function main() {
     if (PORT !== BASE_PORT) console.log(`  (el puerto ${BASE_PORT} estaba ocupado, se usa el ${PORT})`);
     console.log(`  Directorio de trabajo: ${WORK_DIR}`);
     console.log('  Ctrl+C para cerrar (detiene los procesos lanzados desde el panel).\n');
-    if (OPEN_BROWSER) openBrowser(url);
+    if (OPEN_BROWSER) openBrowser(url, BROWSER);
   });
 
   server.listen(PORT, HOST);
@@ -1781,4 +1879,4 @@ async function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, browserCommand, tabCommand, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, browserCommand, tabCommand, browserPref, defaultBrowserExe, isChromium, firstPositional, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

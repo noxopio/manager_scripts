@@ -224,9 +224,9 @@ Las opciones van antes del comando y se pueden combinar.
 |---|---|
 | `help` | Ejemplos de uso; ofrece abrir este README con VS Code (`code`) |
 | `list` | Genera `listRep.txt` (plantilla o importación) |
-| `ui [lista] [--port N] [--no-open] [--reuse]` | Panel web local (`--reuse`: si ya hay uno abierto en esta carpeta, abre ese) |
+| `ui [lista] [--port N] [--no-open] [--reuse]` | Panel web local (`--reuse`: si ya hay uno abierto en esta carpeta, abre ese). Se abre con tu navegador por defecto; `--chrome`, `--edge`, `--tab` o `--browser <ruta>` eligen otro |
 | `launcher [nombre]` | Añade la carpeta actual al selector **Launch Pad** (un único icono en Escritorio y Menú Inicio que abre el panel de la carpeta elegida). `--list`, `--forget` (quita la actual), `--remove` (quita el icono y la lista) |
-| `hub` | Abre el selector Launch Pad (es lo que lanza el icono) |
+| `hub` | Abre el selector Launch Pad (es lo que lanza el icono). Admite las mismas opciones de navegador que `ui` |
 | `ps` | Lista los procesos Node con su PID, el puerto en el que escuchan (o `-`) y el comando, y marca los paneles `mfs ui` |
 | `kill` | Muestra esos procesos y, tras confirmar, los termina (ver [alcance de ps y kill](#alcance-de-ps-y-kill)) |
 | `border` | Activa o desactiva los bordes de los mensajes |

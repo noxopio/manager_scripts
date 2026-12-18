@@ -544,7 +544,7 @@ handle_non_list_command() {
      launcher_command "${2:-}" || exit 1
      ;;
      hub)
-     # Selector «Launch Pad» (lo abre el icono de mfs launcher). Uso: mfs hub [--no-open]
+     # Selector «Launch Pad» (lo abre el icono de mfs launcher). Uso: mfs hub [--no-open] [--chrome|--edge|--tab|--browser <valor>]
      if ! command -v node >/dev/null 2>&1; then
          log_error "No se encuentra Node.js. Instala Node 18 o superior: https://nodejs.org"
          exit 1
@@ -609,7 +609,7 @@ handle_non_list_command() {
      ;;
 
      ui)
-     # Uso: mfs ui [lista.txt] [--port N] [--no-open] [--reuse]
+     # Uso: mfs ui [lista.txt] [--port N] [--no-open] [--reuse] [--chrome|--edge|--tab|--browser <valor>]
      # --reuse: si ya hay un panel abierto en esta carpeta, abre ese en el navegador en vez de arrancar otro
      if ! command -v node >/dev/null 2>&1; then
          log_error "No se encuentra Node.js. Instala Node 18 o superior: https://nodejs.org"

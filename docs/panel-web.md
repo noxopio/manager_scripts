@@ -65,6 +65,7 @@ mfs ui                             # http://127.0.0.1:4777 o el siguiente puerto
 mfs ui ../listas/otra.txt          # empieza con otra lista
 mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 mfs ui --reuse                     # si ya hay un panel en esta carpeta, abre ese en vez de otro
+mfs ui --chrome                    # con Chrome aunque tu navegador por defecto sea otro
 ```
 
 | Requisito / opción | Detalle |
@@ -75,6 +76,26 @@ mfs ui --reuse                     # si ya hay un panel en esta carpeta, abre es
 | Puerto | Sin `--port`: el primero libre desde 4777 (hasta 20 intentos). Con `--port` o `MFS_UI_PORT`: exactamente ese, o falla |
 | Carpeta de trabajo | La carpeta desde la que se lanza. Ahí busca los repos y crea las listas nuevas |
 | `--reuse` | Si ya hay un panel abierto en esta carpeta, abre ese en el navegador y no arranca otro. Si no hay ninguno, arranca normal. Lo usa el selector [Launch Pad](#abrir-el-panel-con-doble-clic) |
+| Navegador | El predeterminado del sistema. Ver [Navegador](#navegador) |
+
+### Navegador
+
+El panel y el selector Launch Pad se abren con **tu navegador por defecto**:
+- si es Chrome, Edge, Brave, Vivaldi, Opera u otro basado en Chromium, en una **ventana tipo app** (sin pestañas ni barra de direcciones). Se usa tu perfil normal: se aprovecha el navegador que ya tengas abierto, se conservan las preferencias del panel y los enlaces externos se abren en tus pestañas de siempre;
+- si es Firefox u otro sin modo app, en una pestaña normal;
+- si no se puede averiguar cuál es (o en macOS), Chrome o, si no está, Edge. Sin ninguno de los dos, una pestaña normal.
+
+Desde la terminal se puede elegir otro, en `mfs ui` y en `mfs hub`:
+
+| Opción | Efecto |
+|---|---|
+| `--chrome` | Chrome, en ventana tipo app |
+| `--edge` | Edge, en ventana tipo app |
+| `--tab` | Pestaña normal del navegador por defecto |
+| `--browser <valor>` | `default`, `chrome`, `edge`, `tab` o la ruta a otro navegador basado en Chromium |
+| `MFS_BROWSER=<valor>` | Lo mismo, para no repetirlo. Si también hay bandera, gana la bandera |
+
+Si el navegador elegido no está instalado, se avisa en la consola y se usa el predeterminado. Los paneles que abres desde el selector se cargan en su misma ventana: `mfs hub --chrome` los abre también en Chrome.
 
 Se pueden abrir varios paneles, uno por carpeta. Cada uno tiene sus procesos, sus logs y su **Detener todo**.
 
@@ -101,7 +122,7 @@ mfs launcher --remove        # quita el icono y la lista
 - el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza.
 
 Otros detalles:
-- El selector y el panel se abren en una **ventana tipo app** (sin pestañas ni barra de direcciones) con Chrome o, si no está, con Edge. Se usa tu perfil normal, así que se aprovecha el navegador que ya tengas abierto, se conservan las preferencias del panel y los enlaces externos se abren en tus pestañas de siempre. `MFS_BROWSER=tab` vuelve a la pestaña normal y `MFS_BROWSER=/ruta/al/navegador` usa otro navegador basado en Chromium. Si no hay ninguno compatible, se abre una pestaña del navegador por defecto. Esto vale también para `mfs ui` y `mfs hub`.
+- El selector y el panel se abren con **tu navegador por defecto**, en ventana tipo app si es Chromium (Chrome, Edge, Brave, Vivaldi, Opera…) y en pestaña normal si es Firefox. Desde la terminal, `mfs hub --chrome`, `--edge`, `--tab` o `--browser <ruta>` eligen otro. Ver [Navegador](#navegador).
 - Los paneles abiertos desde el selector **no tienen consola**: se cierran con ⏻ **Cerrar panel**.
 - Una carpeta movida o renombrada sale con ⚠: quítala y vuelve a ejecutar `mfs launcher` desde la nueva ruta.
 - `mfs update` conserva el icono y la lista. Desinstalar los quita.
