@@ -7,7 +7,7 @@ const assert = require('node:assert/strict');
 const path = require('node:path');
 const {
   isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage,
-  parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
+  browserCommand, tabCommand, parseList, updateRepoEntry, jobOptionsFor, healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE,
 } = require('../Manager_install/ui/server.js');
 
 test('parseList: ignora vacías, comentarios y #EXCLUDE', () => {
@@ -1379,4 +1379,31 @@ test('versión nueva: semver numérico y último tag vX.Y.Z publicado', () => {
   ].join('\n');
   assert.equal(latestTag(out), '8.24.1'); // ignora "li", "-beta" y los que no son vX.Y.Z
   assert.equal(latestTag(''), null);
+});
+test('browserCommand: ventana app con Chrome, si no Edge, si no pestaña normal', () => {
+  const url = 'http://127.0.0.1:4776';
+  const env = { ProgramFiles: 'C:\\Program Files', 'ProgramFiles(x86)': 'C:\\Program Files (x86)', LOCALAPPDATA: 'C:\\Users\\u\\AppData\\Local' };
+  const chrome = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+  const edge = 'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe';
+  const only = (...ok) => (p) => ok.includes(p);
+  const win = (exists, e = env) => browserCommand(url, { platform: 'win32', env: e, exists });
+
+  assert.deepEqual(win(only(chrome, edge)), [chrome, ['--app=' + url]]);
+  assert.deepEqual(win(only(edge)), [edge, ['--app=' + url]]);
+  const local = 'C:\\Users\\u\\AppData\\Local\\Google\\Chrome\\Application\\chrome.exe';
+  assert.deepEqual(win(only(local, edge)), [local, ['--app=' + url]]); // Chrome instalado solo para el usuario
+  assert.deepEqual(win(only()), ['cmd', ['/c', 'start', '', url]]);
+  assert.deepEqual(win(only(chrome), { ...env, MFS_BROWSER: 'tab' }), tabCommand(url, 'win32'));
+  assert.deepEqual(win(only(chrome, 'D:\\b.exe'), { ...env, MFS_BROWSER: 'D:\\b.exe' }), ['D:\\b.exe', ['--app=' + url]]);
+  assert.deepEqual(win(only(chrome), { ...env, MFS_BROWSER: 'D:\\no.exe' }), [chrome, ['--app=' + url]]); // ruta inexistente: se ignora
+});
+
+test('browserCommand: macOS y Linux', () => {
+  const url = 'http://127.0.0.1:4777';
+  assert.deepEqual(browserCommand(url, { platform: 'darwin', env: {}, exists: (p) => p === '/Applications/Google Chrome.app' }),
+    ['open', ['-na', 'Google Chrome', '--args', '--app=' + url]]);
+  assert.deepEqual(browserCommand(url, { platform: 'darwin', env: {}, exists: () => false }), ['open', [url]]);
+  assert.deepEqual(browserCommand(url, { platform: 'linux', env: { PATH: '/usr/local/bin:/usr/bin' }, exists: (p) => p === '/usr/bin/chromium' }),
+    ['/usr/bin/chromium', ['--app=' + url]]);
+  assert.deepEqual(browserCommand(url, { platform: 'linux', env: { PATH: '/usr/bin' }, exists: () => false }), ['xdg-open', [url]]);
 });

@@ -1624,9 +1624,55 @@ function openRepoPath(target, dir) {
   });
 }
 
+// Pestaña normal del navegador por defecto (lo de siempre y el plan B del modo app)
+function tabCommand(url, platform = process.platform) {
+  return platform === 'win32' ? ['cmd', ['/c', 'start', '', url]] : platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+}
+
+// Cómo abrir una URL: ventana tipo app (Chrome, si no Edge; --app= sin pestañas ni barra) con el perfil normal del
+// usuario, para reutilizar el navegador ya abierto. MFS_BROWSER=tab fuerza la pestaña normal; MFS_BROWSER=<ruta> usa
+// ese ejecutable. Sin navegador compatible, pestaña normal. Pura (tests): platform/env/exists inyectables.
+function browserCommand(url, { platform = process.platform, env = process.env, exists = fs.existsSync } = {}) {
+  const app = ['--app=' + url];
+  const pref = (env.MFS_BROWSER || '').trim();
+  if (pref.toLowerCase() === 'tab') return tabCommand(url, platform);
+  if (pref && exists(pref)) return [pref, app];
+  if (platform === 'win32') {
+    const win = (base, rel) => (base ? path.win32.join(base, rel) : null);
+    const chrome = 'Google\\Chrome\\Application\\chrome.exe';
+    const edge = 'Microsoft\\Edge\\Application\\msedge.exe';
+    const candidates = [
+      win(env.ProgramFiles, chrome), win(env['ProgramFiles(x86)'], chrome), win(env.LOCALAPPDATA, chrome),
+      win(env['ProgramFiles(x86)'], edge), win(env.ProgramFiles, edge),
+    ];
+    const exe = candidates.find((c) => c && exists(c));
+    return exe ? [exe, app] : tabCommand(url, platform);
+  }
+  if (platform === 'darwin') {
+    for (const name of ['Google Chrome', 'Microsoft Edge']) {
+      if (exists(`/Applications/${name}.app`)) return ['open', ['-na', name, '--args', ...app]];
+    }
+    return tabCommand(url, platform);
+  }
+  const dirs = (env.PATH || '').split(':').filter(Boolean);
+  for (const bin of ['google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge']) {
+    const exe = dirs.map((d) => path.posix.join(d, bin)).find((p) => exists(p));
+    if (exe) return [exe, app];
+  }
+  return tabCommand(url, platform);
+}
+
 function openBrowser(url) {
-  const cmd = IS_WIN ? ['cmd', ['/c', 'start', '', url]] : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
-  try { spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true }).unref(); } catch {}
+  const launch = (cmd, onFail) => {
+    try {
+      const child = spawn(cmd[0], cmd[1], { detached: true, stdio: 'ignore', windowsHide: true });
+      if (onFail) child.on('error', onFail);
+      child.unref();
+    } catch { if (onFail) onFail(); }
+  };
+  const cmd = browserCommand(url);
+  const tab = tabCommand(url);
+  launch(cmd, cmd[0] === tab[0] ? null : () => launch(tab)); // si el navegador elegido no arranca: pestaña normal
 }
 
 // Cierre del panel (Ctrl+C, SIGTERM o botón "Cerrar panel"): detiene los procesos lanzados
@@ -1735,4 +1781,4 @@ async function main() {
 // Solo arranca al ejecutarse directamente (mfs ui); al importarlo (tests) solo expone las funciones puras.
 if (require.main === module) main();
 
-module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };
+module.exports = { pickSlot, findPanelFor, livePanelFor, probePanel, readPanelFiles, pidAlive, openBrowser, browserCommand, tabCommand, send, readBody, VERSION, isNewer, latestTag, terminalCommand, parseNetstat, parseLsof, msysGroupWinpids, attributeProcesses, parseMemKB, groupUsage, parseList, updateRepoEntry, jobOptionsFor,healthUrl, resolveRepoDir, normalizePath, isInside, staticFile, readInstallDate, parseCurl, parseCurlOutput, stripCreds, parseAzureSource, parseGithubSource, detectRepoProvider, PORT_RE, COMPILE_OK_RE, COMPILE_FAIL_RE, BUNDLER_RE };

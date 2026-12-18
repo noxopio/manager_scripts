@@ -101,6 +101,7 @@ mfs launcher --remove        # quita el icono y la lista
 - el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza.
 
 Otros detalles:
+- El selector y el panel se abren en una **ventana tipo app** (sin pestañas ni barra de direcciones) con Chrome o, si no está, con Edge. Se usa tu perfil normal, así que se aprovecha el navegador que ya tengas abierto, se conservan las preferencias del panel y los enlaces externos se abren en tus pestañas de siempre. `MFS_BROWSER=tab` vuelve a la pestaña normal y `MFS_BROWSER=/ruta/al/navegador` usa otro navegador basado en Chromium. Si no hay ninguno compatible, se abre una pestaña del navegador por defecto. Esto vale también para `mfs ui` y `mfs hub`.
 - Los paneles abiertos desde el selector **no tienen consola**: se cierran con ⏻ **Cerrar panel**.
 - Una carpeta movida o renombrada sale con ⚠: quítala y vuelve a ejecutar `mfs launcher` desde la nueva ruta.
 - `mfs update` conserva el icono y la lista. Desinstalar los quita.
