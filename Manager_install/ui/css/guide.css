@@ -82,7 +82,7 @@
 .gd-s { font: 12px system-ui, "Segoe UI", sans-serif; fill: var(--muted); text-anchor: middle; white-space: pre; }
 .gd-st { text-anchor: start; }
 .gd-k { font: 700 10.5px system-ui, "Segoe UI", sans-serif; letter-spacing: .25em; text-transform: uppercase; fill: var(--muted); }
-.gd-l { font: 600 11px system-ui, "Segoe UI", sans-serif; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.gd-l { font: 600 11px system-ui, "Segoe UI", sans-serif; fill: var(--muted); paint-order: stroke; stroke: var(--glass-bg-strong); stroke-width: 4px; stroke-linejoin: round; } /* halo del color del diálogo, no de la página */
 .gd-e { fill: none; stroke: var(--muted); stroke-width: 1.4; }
 .gd-e.acc { stroke: var(--accent); filter: drop-shadow(0 0 3px var(--accent-soft)); }
 .gd-ah { fill: var(--muted); }
@@ -94,6 +94,16 @@
 .gd-chip.ok { stroke: var(--ok); } .gd-chip.bad { stroke: var(--err); }
 .gd-chip-t { font: 600 12px ui-monospace, Consolas, monospace; fill: var(--text); text-anchor: middle; }
 .gd-dot.ok { fill: var(--ok); } .gd-dot.bad { fill: var(--err); }
+/* Diagramas según el tema. Editorial (Claro, Noir, Tinta, Póster): plano, sin brillos.
+   «Papel» (Claro y Noir): rótulos muy espaciados. Póster y Tinta: esquinas rectas y monoespaciada.
+   Los diálogos editoriales usan --ed-surface: el halo de las etiquetas toma ese color */
+:root[data-style="editorial"] :is(.gd-box.hl, .gd-e.acc, .gd-step) { filter: none; }
+:root[data-style="editorial"] .gd-l { stroke: var(--ed-surface); }
+:root[data-paper] .gd-k { letter-spacing: var(--pp-track); }
+:root[data-paper] .gd-step-n { font: 600 14px var(--font-ui); }
+:root[data-poster] :is(.gd-box, .gd-chip) { rx: 0; }
+:root[data-poster] :is(.gd-s, .gd-l, .gd-k) { font-family: var(--p-mono); }
+:root[data-poster] .gd-step-n { font: 700 14px var(--p-mono); }
 
 /* README renderizado */
 .guide-search { display: flex; align-items: center; gap: 6px; padding-right: 4px; }

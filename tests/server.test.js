@@ -732,7 +732,7 @@ test('markdown: el readme.md real se renderiza entero', async () => {
 
 test('guide-diagrams: SVG accesibles y sin texto sin escapar', async () => {
   const { DIAGRAMS } = await import('../Manager_install/ui/js/guide-diagrams.js');
-  assert.deepEqual(DIAGRAMS.map((d) => d.id), ['install', 'flow', 'both', 'states']);
+  assert.deepEqual(DIAGRAMS.map((d) => d.id), ['install', 'flow', 'both', 'states', 'launchpad']);
   for (const d of DIAGRAMS) {
     const s = d.svg();
     assert.match(s, /^<svg class="gd" viewBox="0 0 \d+ \d+" role="img" aria-labelledby=/);

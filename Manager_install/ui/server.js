@@ -111,6 +111,10 @@ function registerPanel() {
   } catch {}
 }
 function unregisterPanel() { try { fs.unlinkSync(PANEL_FILE); } catch {} }
+// ¿Está la carpeta de trabajo en la lista del selector Launch Pad (mfs launcher)? Para Preferencias.
+function inLauncher() {
+  try { const folders = require('./folders.js'); return folders.hasFolder(folders.loadFolders(), WORK_DIR); } catch { return false; }
+}
 
 // --reuse (acceso directo de "mfs launcher"): si ya hay un panel vivo para esta carpeta, se reutiliza.
 // Panel abierto para workDir entre los registros (o null). Pura, para los tests.
@@ -1299,6 +1303,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         workDir: WORK_DIR, script: SCRIPT, bash: BASH, defaultList: DEFAULT_LIST, hasToken: !!gitToken, version: VERSION,
         installDir: INSTALL_DIR, ...INSTALL_INFO, startedAt: STARTED_AT, port: PORT, node: process.version, platform: process.platform,
+        inLauncher: inLauncher(),
       });
     }
 

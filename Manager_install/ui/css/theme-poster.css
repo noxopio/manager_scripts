@@ -3,16 +3,23 @@
    paleta (papel, tinta y magenta fijo), geometría (esquinas rectas, bordes de tinta) y tipografía
    (condensada en títulos, monoespaciada en rótulos y botones). Mismo lenguaje que el modo Póster del
    selector Launch Pad (hub-poster.css), sin su decoración: el panel se usa durante horas.
+   Tinta (mode "ink") es el Póster oscuro: mismas reglas sobre data-theme="dark", con su propia paleta abajo;
+   a diferencia de Póster, admite el color de acento elegido (magenta si no se elige ninguno).
    Prefijo :root[data-poster][data-style="editorial"]: gana a las reglas editoriales equivalentes.
    Se carga la última. */
 
 /* ── Paleta: gana a cualquier acento guardado (:root[data-theme="light"][data-accent=…]) ── */
+:root[data-poster] {
+  --p-cond: "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
+  --p-mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+}
 :root[data-poster][data-theme="light"][data-style="editorial"] {
   --p-paper: #f3f2ee;
   --p-ink: #0b0b0c;
   --p-line: rgba(11, 11, 12, .16);
-  --p-cond: "Bahnschrift", "Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif;
-  --p-mono: ui-monospace, "Cascadia Mono", Consolas, "SFMono-Regular", monospace;
+  --p-card: #ffffff;               /* fichas, botones, campos */
+  --p-ghost: rgba(255, 255, 255, .6); /* segundo color del glitch */
+  --p-on-err: #ffffff;
 
   --bg: var(--p-paper);
   --glass-bg: var(--p-paper);
@@ -45,6 +52,53 @@
   --radius: 0px; --radius-sm: 0px; --radius-pill: 0px;
 }
 
+/* Tinta = Póster oscuro: negro y tinta clara. Gana al oscuro editorial de tokens.css; el acento NO se fija aquí
+   (se usa el elegido, :root[data-accent=…], con su --err del oscuro, distinto de cada acento) */
+:root[data-poster][data-theme="dark"][data-style="editorial"] {
+  --p-paper: #0b0b0c;
+  --p-ink: #f3f2ee;
+  --p-line: rgba(243, 242, 238, .18);
+  --p-card: #151517;
+  --p-ghost: rgba(0, 0, 0, .7);
+  --p-on-err: #0b0b0c;
+
+  --bg: var(--p-paper);
+  --glass-bg: var(--p-paper);
+  --glass-bg-strong: var(--p-card);
+  --glass-border: var(--p-line);
+  --glass-shadow: none;
+  --control-bg: var(--p-card);
+  --control-bg-hover: var(--p-card);
+  --control-border: var(--p-ink);
+  --field-bg: #1d1d20;
+  --text: var(--p-ink);
+  --muted: #a8a8a8;           /* ≥ 4,5:1 sobre --field-bg */
+  --border: var(--p-line);
+  --engrave-fill: #5b5b60;
+
+  --accent-halo: 0 0 0 transparent;
+  --ed-rail-hover: var(--accent);
+
+  --ed-on-ink: var(--p-paper);
+  --ed-surface: var(--p-card);
+  --ed-line: rgba(243, 242, 238, .32);
+  --ed-scrim: rgba(0, 0, 0, .65);
+  --ed-pop-shadow: 8px 8px 0 var(--accent);
+  --ed-console: #000000;
+  --ed-scroll: rgba(243, 242, 238, .22);
+  --radius: 0px; --radius-sm: 0px; --radius-pill: 0px;
+}
+/* Tinta sin acento elegido (el de por defecto): el magenta del Póster, más vivo para leerse sobre el negro */
+:root[data-poster][data-theme="dark"][data-style="editorial"]:not([data-accent]) {
+  --accent: #ff3d8b;          /* ≥ 4,5:1 sobre el negro y las fichas */
+  --accent-strong: #ff6aa6;
+  --accent-text: #0b0b0c;
+  --accent-soft: rgba(255, 61, 139, .16);
+  --err: #ff7a3d;             /* naranja: distinto del magenta */
+  --err-neon: #ff5a1f;
+}
+:root[data-poster][data-theme="dark"] .accent-swatch[data-accent="violeta"] { --sw: #ff3d8b; }
+
 /* ── Geometría: esquinas rectas en todo (también en componentes futuros), salvo lo que debe ser redondo ── */
 :root[data-poster][data-style="editorial"] *,
 :root[data-poster][data-style="editorial"] *::before,
@@ -62,28 +116,28 @@
 /* ── Botones: borde de tinta, rótulo en monoespaciada; al pasar, relleno de tinta y un glitch breve ── */
 :root[data-poster][data-style="editorial"] button:not(.sidebar-rail, .accent-swatch, .list-art-btn, [role=tab], .hsec-head) {
   font-family: var(--p-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
-  border: 1.5px solid var(--p-ink); background: #fff; color: var(--p-ink); box-shadow: none;
+  border: 1.5px solid var(--p-ink); background: var(--p-card); color: var(--p-ink); box-shadow: none;
 }
 :root[data-poster][data-style="editorial"] button:not(.sidebar-rail, .accent-swatch, .list-art-btn, [role=tab], .hsec-head):is(:hover, :focus-visible):not(:disabled),
 :root[data-poster][data-style="editorial"] .card button:not(.git-chip):is(:hover, :focus-visible):not(:disabled) {
   background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); box-shadow: none;
   animation: p-btn-glitch .14s steps(2, end) 1;
 }
-:root[data-poster][data-style="editorial"] button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-:root[data-poster][data-style="editorial"] button.primary:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: #fff; }
-:root[data-poster][data-style="editorial"] :is(button.danger, .card button.danger) { color: var(--err); border-color: var(--err); background: #fff; }
+:root[data-poster][data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+:root[data-poster][data-style="editorial"] button.primary:is(:hover, :focus-visible):not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); }
+:root[data-poster][data-style="editorial"] :is(button.danger, .card button.danger) { color: var(--err); border-color: var(--err); background: var(--p-card); }
 :root[data-poster][data-style="editorial"] :is(button.danger, .card button.danger):is(:hover, :focus-visible):not(:disabled),
-:root[data-poster][data-style="editorial"] button.danger-solid { background: var(--err); color: #fff; border-color: var(--err); }
+:root[data-poster][data-style="editorial"] button.danger-solid { background: var(--err); color: var(--p-on-err); border-color: var(--err); }
 :root[data-poster][data-style="editorial"] button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 :root[data-poster][data-style="editorial"] button:disabled { opacity: .4; }
 /* Botones con relleno de tinta en reposo (refrescar, vista compacta pulsada…): al pasar, magenta */
 :root[data-poster][data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]) { background: var(--p-ink); color: var(--p-paper); }
-:root[data-poster][data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]):hover { background: var(--accent); border-color: var(--accent); color: #fff; }
+:root[data-poster][data-style="editorial"] :is(#refresh, #sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]):hover { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 
 /* Glitch: el texto se desdobla en magenta y tinta un instante (sin duplicar el texto: vale para cualquier botón) */
 @keyframes p-btn-glitch {
-  0%   { text-shadow: -2px 0 #d6145f, 2px 0 rgba(255, 255, 255, .6); transform: translateX(1px); }
-  50%  { text-shadow: 2px 0 #d6145f, -1px 0 rgba(255, 255, 255, .6); transform: translateX(-1px); }
+  0%   { text-shadow: -2px 0 var(--accent), 2px 0 var(--p-ghost); transform: translateX(1px); }
+  50%  { text-shadow: 2px 0 var(--accent), -1px 0 var(--p-ghost); transform: translateX(-1px); }
   100% { text-shadow: none; transform: none; }
 }
 
@@ -100,9 +154,9 @@
 :root[data-poster][data-style="editorial"] :is(.badge, .status, .health, .sum-chip, .hsec-head, .tools-card-head) { text-transform: uppercase; font-size: 10.5px; }
 
 /* ── Tarjetas: ficha con borde de tinta; seleccionada con franja magenta ── */
-:root[data-poster][data-style="editorial"] .card { background: #fff; border: 1.5px solid var(--p-line); box-shadow: none; }
+:root[data-poster][data-style="editorial"] .card { background: var(--p-card); border: 1.5px solid var(--p-line); box-shadow: none; }
 :root[data-poster][data-style="editorial"] .card:hover { border-color: var(--p-ink); box-shadow: none; }
-:root[data-poster][data-style="editorial"] .card.selected { border-color: var(--p-ink); box-shadow: inset 5px 0 0 var(--accent); background: #fff; }
+:root[data-poster][data-style="editorial"] .card.selected { border-color: var(--p-ink); box-shadow: inset 5px 0 0 var(--accent); background: var(--p-card); }
 :root[data-poster][data-style="editorial"] .card:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; box-shadow: none; }
 :root[data-poster][data-style="editorial"] .card::before { width: 2px; }
 :root[data-poster][data-style="editorial"] .badge { border: 1px solid var(--p-ink); background: transparent; color: var(--p-ink); }
@@ -116,18 +170,22 @@
 :root[data-poster][data-style="editorial"] .group .group-name::before {
   content: counter(p-group, decimal-leading-zero) " · "; color: var(--accent); font-family: var(--p-mono); letter-spacing: 0;
 }
-:root[data-poster][data-style="editorial"] .group-bar { border: 1.5px solid var(--p-ink); background: #fff; box-shadow: none; }
+:root[data-poster][data-style="editorial"] .group-bar { border: 1.5px solid var(--p-ink); background: var(--p-card); box-shadow: none; }
 :root[data-poster][data-style="editorial"] .group > summary:hover .group-bar { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
 
 /* ── Resumen, filtros y campos ── */
 :root[data-poster][data-style="editorial"] .sum-chip { border: 1px solid var(--p-ink); }
 :root[data-poster][data-style="editorial"] .sum-chip.active { background: var(--p-ink); color: var(--p-paper); }
-:root[data-poster][data-style="editorial"] :is(input[type=text], input[type=password], select, textarea) { background: #fff; border: 1.5px solid var(--p-line); }
+:root[data-poster][data-style="editorial"] :is(input[type=text], input[type=password], select, textarea) { background: var(--p-card); border: 1.5px solid var(--p-line); }
 :root[data-poster][data-style="editorial"] :is(input, select, textarea):focus-visible { border-color: var(--p-ink); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 /* ── Lateral, LAUNCH PAD y menús ── */
+/* Tinta: la franja negra se separa del fondo negro con un filo de tinta */
+:root[data-poster][data-theme="dark"][data-style="editorial"] :is(.sidebar-rail, .sidebar-rail:hover, .sidebar-rail:active:not(:disabled)) {
+  box-shadow: inset 0 0 0 1.5px var(--p-ink);
+}
 :root[data-poster][data-style="editorial"] .sidebar-rail .rail-title { font-family: var(--p-cond); font-stretch: condensed; letter-spacing: .18em; }
-:root[data-poster][data-style="editorial"] .hsec { background: #fff; border: 1.5px solid var(--p-line); }
+:root[data-poster][data-style="editorial"] .hsec { background: var(--p-card); border: 1.5px solid var(--p-line); }
 :root[data-poster][data-style="editorial"] .hsec-head { border-color: var(--p-ink); }
 :root[data-poster][data-style="editorial"] :is(.hsec-head:hover, .hsec-head:focus-visible) { background: var(--p-ink); color: var(--p-paper); border-color: var(--p-ink); }
 :root[data-poster][data-style="editorial"] :is(.mfs-info, dialog, .menu-list) { border: 1.5px solid var(--p-ink); box-shadow: 8px 8px 0 var(--accent); }

@@ -1,0 +1,207 @@
+/* Temas «papel»: Claro (LAUNCH PAD → Preferencias → Claro, y Auto con el sistema en claro) y su variante
+   oscura Noir; theme-boot.js pone data-paper en los dos. Estética monocroma de pantalla de móvil: papel blanco y grises, rótulos pequeños en mayúsculas
+   muy espaciadas, nombres en sans ligera, botones de icono cuadrados de esquinas suaves con relleno gris,
+   franja LAUNCH PAD clara con una línea fina y el puerto del panel girado, y un grafo de ramas git en el divisor (ramas en el color de acento).
+   Hereda la estructura editorial (theme-editorial.css) y solo cambia paleta, geometría y tipografía.
+   Prefijo :root[data-paper][data-style="editorial"]: gana a las reglas editoriales equivalentes.
+   Se carga después de theme-editorial.css (Póster no lleva data-paper). */
+
+/* ── Común a Claro y Noir: geometría y tipografía; los colores, en cada bloque de abajo ── */
+:root[data-paper][data-style="editorial"] {
+  --glass-shadow: none;
+  --accent-halo: 0 0 0 transparent;
+  --ed-rail-hover: var(--accent);
+  --radius: 14px; --radius-sm: 10px; --radius-pill: 10px;
+  --font-ui: "Segoe UI Variable Display", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --pp-track: .32em;              /* espaciado de los rótulos */
+  --pp-branch: var(--accent);     /* ramas del grafo del divisor */
+}
+
+/* ── Claro: papel blanco y grises ── */
+:root[data-paper][data-theme="light"][data-style="editorial"] {
+  --bg: #e9e9e7;
+  --glass-bg: #f8f8f7;
+  --glass-bg-strong: #ffffff;
+  --glass-border: rgba(0, 0, 0, .07);
+  --control-bg: #e4e4e2;          /* el gris de los botones de icono */
+  --control-bg-hover: #ffffff;
+  --control-border: rgba(17, 17, 17, .55);
+  --field-bg: #efefee;
+  --text: #111111;
+  --muted: #666666;               /* ≥ 4,5:1 sobre --field-bg y el blanco */
+  --border: rgba(0, 0, 0, .12);
+  --engrave-fill: #a3a3a3;
+
+  --ed-on-ink: #ffffff;
+  --ed-surface: #ffffff;
+  --ed-line: rgba(0, 0, 0, .22);
+  --ed-scrim: rgba(233, 233, 231, .72);
+  --ed-pop-shadow: 0 12px 32px rgba(0, 0, 0, .10);
+  --ed-console: #111111;
+  --ed-scroll: rgba(0, 0, 0, .2);
+}
+/* Sin acento elegido (el de por defecto): grafito, monocromo como la referencia */
+:root[data-paper][data-theme="light"][data-style="editorial"]:not([data-accent]) {
+  --accent: #2b2b2b; --accent-strong: #000000; --accent-text: #ffffff; --accent-soft: rgba(17, 17, 17, .08);
+  --pp-branch: #8a8a8a;           /* grafito y tronco se confundirían: ramas en gris */
+}
+
+/* ── Noir (mode "noir"): el mismo papel en negro y grises. Gana al oscuro editorial de tokens.css;
+   con un acento elegido se usan sus valores del oscuro, pensados para fondos oscuros ── */
+:root[data-paper][data-theme="dark"][data-style="editorial"] {
+  --bg: #0e0e0f;
+  --glass-bg: #161617;
+  --glass-bg-strong: #1c1c1e;
+  --glass-border: rgba(255, 255, 255, .07);
+  --control-bg: #262628;
+  --control-bg-hover: #1c1c1e;
+  --control-border: rgba(240, 240, 238, .5);
+  --field-bg: #202022;
+  --text: #efefed;
+  --muted: #a2a2a2;               /* ≥ 4,5:1 sobre --field-bg */
+  --border: rgba(255, 255, 255, .1);
+  --engrave-fill: #5c5c5e;
+
+  --ed-on-ink: #111111;
+  --ed-surface: #1c1c1e;
+  --ed-line: rgba(255, 255, 255, .22);
+  --ed-scrim: rgba(0, 0, 0, .6);
+  --ed-pop-shadow: 0 12px 32px rgba(0, 0, 0, .5);
+  --ed-console: #000000;
+  --ed-scroll: rgba(255, 255, 255, .2);
+}
+/* Noir sin acento elegido: plata */
+:root[data-paper][data-theme="dark"][data-style="editorial"]:not([data-accent]) {
+  --accent: #d9d9d7; --accent-strong: #ffffff; --accent-text: #111111; --accent-soft: rgba(255, 255, 255, .1);
+  --pp-branch: #7c7c7c;           /* plata y tronco se confundirían: ramas en gris */
+}
+/* Primera muestra = el acento por defecto del tema (sidebar.js la nombra Grafito o Plata) */
+:root[data-paper] .accent-swatch[data-accent="violeta"] { --sw: #2b2b2b; }
+:root[data-paper][data-theme="dark"] .accent-swatch[data-accent="violeta"] { --sw: #d9d9d7; }
+
+/* ── Geometría: líneas de 1px y esquinas suaves ── */
+:root[data-paper][data-style="editorial"] .glass { border-radius: 18px; border: 1px solid var(--glass-border); }
+:root[data-paper][data-style="editorial"] button { border-width: 1px; letter-spacing: .18em; font-size: 10.5px; }
+:root[data-paper][data-style="editorial"] button:hover:where(:not(:disabled)) { color: var(--text); border-color: var(--text); background: var(--ed-surface); }
+:root[data-paper][data-style="editorial"] :is(input[type=text], input[type=password], select, textarea) { border-width: 1px; }
+:root[data-paper][data-style="editorial"] :is(input, select, textarea):focus-visible { border-color: var(--text); }
+
+/* Botones de icono: cuadrados de esquinas suaves, relleno gris y borde fino; al pasar, papel y borde de tinta */
+:root[data-paper][data-style="editorial"] :is(button.icon-only, #refresh, #shutdownBtn, #sidebarToggle, #compactToggle, #toggleGroups) {
+  border-radius: 9px; width: 32px; height: 32px; min-width: 32px; min-height: 32px; padding: 0;
+  background: var(--control-bg); border: 1px solid var(--control-border); color: var(--text); box-shadow: none;
+}
+:root[data-paper][data-style="editorial"] .card button.icon-only { width: 28px; height: 28px; min-width: 28px; min-height: 28px; border-radius: 8px; }
+:root[data-paper][data-style="editorial"] :is(button.icon-only, #refresh, #shutdownBtn, #sidebarToggle, #compactToggle, #toggleGroups):hover:not(:disabled) {
+  background: var(--ed-surface); border-color: var(--text); color: var(--text); box-shadow: 0 1px 0 var(--text); transform: translateY(-1px);
+}
+/* Pulsados o abiertos: relleno de tinta */
+:root[data-paper][data-style="editorial"] :is(#sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]),
+:root[data-paper][data-style="editorial"] :is(#sidebarToggle[aria-expanded="true"], #compactToggle[aria-pressed="true"]):hover {
+  background: var(--text); color: var(--ed-on-ink); border-color: var(--text);
+}
+:root[data-paper][data-style="editorial"] #shutdownBtn { color: var(--err); }
+:root[data-paper][data-style="editorial"] button.icon-only.has-own { color: var(--text); background: var(--ed-surface); border-color: var(--text); }
+
+/* Botones con texto: contorno fino, sin halo; primario y peligro con relleno */
+:root[data-paper][data-style="editorial"] button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+:root[data-paper][data-style="editorial"] button.primary:hover:not(:disabled) { background: var(--accent-strong); border-color: var(--accent-strong); color: var(--accent-text); }
+
+/* ── Tipografía: rótulos muy espaciados y nombres ligeros ── */
+:root[data-paper][data-style="editorial"] :is(.hsec-head, .group .group-name, .logpane .head strong, .mfs-info-section, .tools-card-head, #toolsMenu > summary) {
+  font-size: 10px; font-weight: 600; letter-spacing: var(--pp-track); text-transform: uppercase;
+}
+:root[data-paper][data-style="editorial"] :is(.badge, .sum-chip) { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; }
+:root[data-paper][data-style="editorial"] .card .name { font-weight: 400; font-size: 16px; letter-spacing: 0; }
+:root[data-paper][data-style="editorial"] .card .meta { font-size: 11.5px; color: var(--muted); }
+:root[data-paper][data-style="editorial"] h1 { font-weight: 400; letter-spacing: .02em; }
+:root[data-paper][data-style="editorial"] :is(.mfs-info-title) { font-weight: 500; letter-spacing: .4em; }
+:root[data-paper][data-style="editorial"] .mfs-info-time { font-weight: 200; }
+
+/* ── Tarjetas: papel blanco, borde gris fino; seleccionada con borde de tinta y franja del acento ── */
+:root[data-paper][data-style="editorial"] .card { background: var(--ed-surface); border: 1px solid var(--border); border-radius: 14px; }
+:root[data-paper][data-style="editorial"] .card:hover { border-color: var(--ed-line); box-shadow: none; }
+:root[data-paper][data-style="editorial"] .card.selected { border-color: var(--text); box-shadow: inset 3px 0 0 var(--accent); background: var(--ed-surface); }
+:root[data-paper][data-style="editorial"] .card:focus-visible { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent-soft); }
+:root[data-paper][data-style="editorial"] .card button:hover:not(:disabled) { color: var(--text); border-color: var(--text); box-shadow: none; }
+:root[data-paper][data-style="editorial"] .compact-list .card { border-radius: 10px; }
+
+/* ── Grupos, secciones y resumen ── */
+:root[data-paper][data-style="editorial"] .group-bar { border-width: 1px; border-color: var(--ed-line); }
+:root[data-paper][data-style="editorial"] .group > summary:hover .group-bar { border-color: var(--text); box-shadow: none; }
+:root[data-paper][data-style="editorial"] .hsec { background: var(--glass-bg); border: 1px solid var(--border); border-radius: 14px; }
+:root[data-paper][data-style="editorial"] .hsec-head { border-width: 1px; }
+:root[data-paper][data-style="editorial"] :is(.hsec-head:hover, .hsec-head:focus-visible) { color: var(--text); border-color: var(--text); }
+:root[data-paper][data-style="editorial"] .sum-chip:hover { color: var(--text); border-color: var(--text); }
+:root[data-paper][data-style="editorial"] :is(.menu-list, dialog, .mfs-info, .idle-card, .break-card) { border-radius: 18px; }
+:root[data-paper][data-style="editorial"] .log-wrap { border-radius: 14px; }
+:root[data-paper][data-style="editorial"] .list > .empty-state { border-radius: 14px; }
+
+/* ── Franja LAUNCH PAD: papel con una línea fina vertical, título y puerto girados ── */
+.rail-port { display: none; }
+:root[data-paper][data-style="editorial"] :is(.sidebar-rail, .sidebar-rail:hover, .sidebar-rail:active:not(:disabled)) {
+  width: 52px; margin: 14px 0 14px 10px; padding: 16px 0 18px; gap: 10px;
+  background: transparent; border: 0; border-radius: 0; box-shadow: none;
+}
+:root[data-paper][data-style="editorial"] .sidebar-rail::before {
+  content: ""; position: absolute; left: 50%; top: 74px; bottom: 14px; width: 1px; background: var(--ed-line);
+}
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-barcode { width: 26px; height: 30px; }
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-barcode::before { background: var(--text); } /* ::before no vale dentro de :is() */
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-barcode > svg { color: var(--text); }
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-digits { color: var(--muted); font-size: 9.5px; font-weight: 600; }
+:root[data-paper][data-style="editorial"] :is(.sidebar-rail .rail-title, .sidebar-rail .rail-port) {
+  position: relative; z-index: 1; background: var(--glass-bg); padding: 8px 0;
+  color: var(--text); font: 600 11px/1 var(--font-ui); letter-spacing: .42em; text-shadow: none;
+  writing-mode: vertical-rl; text-orientation: mixed; transform: rotate(180deg); white-space: nowrap; -webkit-text-stroke: 0;
+}
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-title { flex: none; margin-top: 4px; }
+:root[data-paper][data-style="editorial"] .sidebar-rail .rail-port {
+  display: block; margin-top: auto; color: var(--muted); font-size: 10.5px; letter-spacing: .32em; font-variant-numeric: tabular-nums;
+}
+:root[data-paper][data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-title { color: var(--accent); text-shadow: none; }
+:root[data-paper][data-style="editorial"] :is(.sidebar-rail:hover, .sidebar-rail:focus-visible) .rail-barcode { filter: none; }
+:root[data-paper][data-style="editorial"] .sidebar-rail:focus-visible { outline: 1px dashed var(--text); outline-offset: -2px; box-shadow: none; }
+
+/* ── Divisor (28px): grafo de ramas git. Dos máscaras SVG (art/git-trunk.svg y art/git-branches.svg) sobre
+   colores del tema: el tronco (main) en tinta y las ramas en el acento (gris con el grafito por defecto).
+   Un SVG de fondo no hereda variables CSS; como máscara, el SVG da la forma y el CSS el color.
+   Las ramas van en un hijo (.split-art): ::after es el agarre y una máscara en el divisor lo recortaría ── */
+@media (min-width: 901px) { /* en estrecho no hay divisor: una columna (layout.css) */
+  :root[data-paper][data-style="editorial"] main { grid-template-columns: var(--list-w, minmax(380px, 1fr)) 28px minmax(360px, 1.2fr); }
+}
+.split-art { display: none; }
+:root[data-paper][data-style="editorial"] .splitter { /* la heredan ::before y .split-art (::before no vale en :is()) */
+  --pp-fade: linear-gradient(transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+:root[data-paper][data-style="editorial"] .splitter::before {
+  top: 6px; bottom: 6px; width: 28px; border-radius: 0; box-shadow: none;
+  background: var(--text);
+  -webkit-mask: url("art/git-trunk.svg") center top / 28px auto repeat-y, var(--pp-fade);
+  -webkit-mask-composite: source-in;
+  mask: url("art/git-trunk.svg") center top / 28px auto repeat-y, var(--pp-fade);
+  mask-composite: intersect;
+}
+:root[data-paper][data-style="editorial"] .split-art {
+  display: block; position: absolute; top: 6px; bottom: 6px; left: 50%; width: 28px; transform: translateX(-50%);
+  pointer-events: none; background: var(--pp-branch);
+  -webkit-mask: url("art/git-branches.svg") center top / 28px auto repeat-y, var(--pp-fade);
+  -webkit-mask-composite: source-in;
+  mask: url("art/git-branches.svg") center top / 28px auto repeat-y, var(--pp-fade);
+  mask-composite: intersect;
+}
+:root[data-paper][data-style="editorial"] .splitter::after {
+  z-index: 1; width: 8px; height: 40px; border-radius: 4px; opacity: 1;
+  background: var(--glass-bg); border: 1px solid var(--text); box-shadow: none;
+}
+:root[data-paper][data-style="editorial"] :is(.splitter:hover, .splitter:focus-visible, .splitter.dragging)::after { background: var(--accent); border-color: var(--accent); box-shadow: none; }
+
+@media (max-width: 900px) {
+  :root[data-paper][data-style="editorial"] :is(.sidebar-rail, .sidebar-rail:hover, .sidebar-rail:active:not(:disabled)) { width: auto; height: 46px; margin: 10px 12px 0; padding: 0 14px; }
+  :root[data-paper][data-style="editorial"] .sidebar-rail::before { left: 0; right: 0; top: auto; bottom: 0; width: auto; height: 1px; }
+  :root[data-paper][data-style="editorial"] .sidebar-rail .rail-port { display: none; }
+  :root[data-paper][data-style="editorial"] .sidebar-rail .rail-title { writing-mode: horizontal-tb; transform: none; padding: 0 8px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-paper][data-style="editorial"] button:hover { transform: none !important; }
+}

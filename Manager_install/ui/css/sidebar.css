@@ -209,6 +209,12 @@ body.sidebar-closed .sidebar { display: none; }
   display: flex; align-items: center; gap: 8px; padding: 8px 10px; height: 40px;
   border-radius: var(--radius); background: var(--field-bg); box-shadow: var(--neu-in);
 }
+.accent-swatch[data-accent="violeta"] { --sw: #b4a7f5; } /* en Tinta, magenta (theme-poster.css) */
+.accent-swatch[data-accent="verde"] { --sw: #3dff9e; }
+.accent-swatch[data-accent="cian"] { --sw: #4de1ff; }
+.accent-swatch[data-accent="rosa"] { --sw: #ff7ad1; }
+.accent-swatch[data-accent="rojo"] { --sw: #ff5a4e; }
+.accent-swatch[data-accent="blanco"] { --sw: #f2f4f8; }
 .accent-swatch { display: grid; place-items: center; padding: 2px; border: 0; border-radius: 50%; background: transparent; box-shadow: none; }
 .accent-swatch:hover, .accent-swatch:active:not(:disabled) { background: transparent; box-shadow: none; transform: none; }
 .sw-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--sw); border: 2px solid transparent; box-shadow: var(--neu-out); transition: box-shadow .15s, border-color .15s; }
@@ -222,6 +228,10 @@ body.sidebar-closed .sidebar { display: none; }
 /* Avisos: casilla y texto en la misma línea */
 .work-pref.notify-pref { flex-wrap: nowrap; gap: 10px; align-items: flex-start; line-height: 1.4; cursor: pointer; }
 .work-pref.notify-pref input { height: auto; flex: none; margin-top: 2px; }
+/* Preferencias → LAUNCH PAD: estado de la carpeta en el icono Launch Pad y comando o botón */
+.launcher-pref { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.launcher-pref .launcher-state { margin: 0; font-size: 12px; line-height: 1.45; }
+.launcher-pref .mfs-info-cmds { align-self: stretch; }
 .pref-hint { margin: 8px 0 0; font-size: 11.5px; color: var(--warn); line-height: 1.4; }
 .pref-hint[hidden] { display: none; }
 

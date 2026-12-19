@@ -12,9 +12,35 @@ const fmtDuration = (ms) => {
   return d ? `${d} d ${h % 24} h` : h ? `${h} h ${m % 60} min` : `${m} min`;
 };
 // «Nuevo panel» (g n): abre el selector Launch Pad, que se cierra solo poco después de abrir un panel
-$('#newPanelBtn').onclick = async () => {
+const openHub = async () => {
   try { await api('/api/hub', { method: 'POST' }); toast('Abriendo Launch Pad…'); } catch (e) { toast(e.message); }
 };
+$('#newPanelBtn').onclick = openHub;
+
+// Preferencias → LAUNCH PAD: si esta carpeta ya está en el icono «Launch Pad» (/api/info.inLauncher),
+// lo dice y ofrece Nuevo panel; si no (o sin datos), el comando para añadirla, listo para copiar
+const copyCmd = (cmd) => async () => {
+  try { await navigator.clipboard.writeText(cmd); toast('Comando copiado'); } catch { toast('No se pudo copiar'); }
+};
+function renderLauncherPref(info = {}) {
+  const box = $('#launcherPref');
+  if (info.inLauncher) {
+    box.replaceChildren(
+      el('p', { class: 'launcher-state' }, 'Esta carpeta está en Launch Pad ✓ · se abre con doble clic en el icono del Escritorio o del Menú Inicio'),
+      el('button', { class: 'sm', title: 'Abrir el panel de otra carpeta (Launch Pad) · g n', onclick: openHub }, 'Nuevo panel'),
+    );
+    return;
+  }
+  const cmd = info.workDir ? `cd ${toShell(info.workDir)} && mfs launcher` : 'mfs launcher';
+  box.replaceChildren(
+    el('p', { class: 'launcher-state muted' }, 'Ábrelo con doble clic: añade esta carpeta al icono «Launch Pad» desde Git Bash (la primera vez crea el icono)'),
+    el('ul', { class: 'mfs-info-cmds' }, el('li', {},
+      el('code', {}, cmd),
+      el('button', { class: 'sm', title: 'Copiar el comando', onclick: copyCmd(cmd) }, 'Copiar'),
+    )),
+  );
+}
+renderLauncherPref();
 
 // Datos de solo lectura
 const infoRow = (label, value) => (value ? [el('dt', {}, label), el('dd', { title: value }, value)] : []);
@@ -124,8 +150,20 @@ function fillInfoList() {
   );
   fillCommands();
 }
+// Puerto del panel, girado al pie de la franja (solo se ve en Claro, theme-paper.css). location.port es siempre
+// el real; /api/info lo confirma en renderMfsInfo
+const RAIL_TITLE = $('.sidebar-rail').title;
+function showRailPort(port) {
+  if (!port) return;
+  $('#railPort').textContent = `PUERTO ${port}`;
+  $('.sidebar-rail').title = `${RAIL_TITLE} · panel en http://127.0.0.1:${port}`;
+}
+showRailPort(location.port);
+
 export function renderMfsInfo(info) {
   mfsInfo = info;
+  showRailPort(info.port || location.port);
+  renderLauncherPref(info);
   if (!latestChecked) { latestChecked = true; setTimeout(checkLatestVersion, 5000); }
   $('#infoVersion').textContent = info.version ? 'v' + info.version : '';
   $('#railDigits').textContent = String(info.version || ''); // versión bajo el código de barras, con sus puntos (8.11.0)
@@ -171,6 +209,12 @@ function applyTheme(mode) {
   picker.setAttribute('aria-disabled', String(poster));
   picker.title = poster ? 'El tema Póster usa su propio magenta' : '';
   picker.querySelectorAll('.accent-swatch').forEach((b) => { b.disabled = poster; });
+  // La primera muestra es «el acento por defecto del tema»: magenta en Tinta (theme-poster.css),
+  // grafito en Claro y plata en Noir (theme-paper.css), violeta en el resto. Se pinta y se nombra así
+  const first = picker.querySelector('.accent-swatch[data-accent="violeta"]');
+  const paper = document.documentElement.hasAttribute('data-paper');
+  const firstName = m === 'ink' ? 'Magenta (Póster)' : m === 'noir' ? 'Plata' : paper ? 'Grafito' : 'Violeta';
+  first.title = firstName; first.setAttribute('aria-label', firstName);
   refreshFavicon(); // algunos acentos cambian en claro (blanco → grafito)
 }
 document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.addEventListener('click', () => {
@@ -178,6 +222,8 @@ document.querySelectorAll('#themePicker .theme-opt').forEach((b) => b.addEventLi
   applyTheme(b.dataset.themeOpt);
 }));
 applyTheme(localStorage.getItem('mfs.theme'));
+// En Auto, si el sistema pasa de claro a oscuro (o al revés), la primera muestra cambia de nombre (Grafito ↔ Violeta)
+document.documentElement.addEventListener('mfs-theme', () => applyTheme(localStorage.getItem('mfs.theme')));
 
 // ── Sin transparencias: fondos opacos y sin blur (data-solid, ver base.css) ──
 $('#solidToggle').checked = localStorage.getItem('mfs.solid') === '1';

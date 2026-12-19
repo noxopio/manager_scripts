@@ -92,7 +92,8 @@
   --ed-rail-hover: var(--accent);
 }
 
-/* Tema claro (editorial): blanco roto sobre marco lavanda, tinta negra */
+/* Tema claro (editorial): base de Claro y de Póster. Claro la convierte en «papel» monocromo (theme-paper.css,
+   data-paper) y Póster en papel, tinta y magenta (theme-poster.css) */
 :root[data-theme="light"] {
   --bg: #c9cdd9;
 
@@ -138,7 +139,7 @@
   --ed-scroll: rgba(0, 0, 0, .18);
 }
 
-/* Tinta: oscuro editorial (modo "ink"). Marco negro, paneles carbón, tinta blanca */
+/* Oscuro editorial: base del tema Tinta (modo "ink"), que theme-poster.css convierte en Póster oscuro */
 :root[data-theme="dark"][data-style="editorial"] {
   --bg: #0b0b0d;
 

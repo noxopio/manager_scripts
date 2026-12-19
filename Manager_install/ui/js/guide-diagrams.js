@@ -59,7 +59,7 @@ const install = {
       textLine(526, 118, 'WSL: instala dentro de WSL, en ~'),
       textLine(526, 142, 'zsh: añade a ~/.zshrc el source de'),
       textLine(542, 160, '~/manager_scripts/manager_rc.sh'),
-      textLine(526, 182, 'Node ≥ 18 solo hace falta para mfs ui'));
+      textLine(526, 182, 'Node ≥ 18: solo para mfs ui y Launch Pad'));
     body.push(box(510, 230, 350, 56, 'hl', 'mfs update', 'para traer la última versión'),
       arrow(685, 288, 685, 309),
       box(510, 312, 350, 56, '', 'git pull --ff-only', 'en el repo que clonaste'),
@@ -124,6 +124,7 @@ const both = {
     ['mfs unlock', 'botón Desbloquear de la tarjeta'],
     ['mfs ps / mfs kill', 'Herramientas → Procesos Node (solo los que marques)'],
     ['Ctrl+C en la terminal de mfs ui', 'Detener todo · ⏻ Cerrar panel'],
+    ['mfs launcher', 'LAUNCH PAD → Preferencias: si la carpeta está en Launch Pad, y Nuevo panel'],
     ['mfs help', 'esta Guía'],
   ],
 };
@@ -156,4 +157,37 @@ const states = {
   ]),
 };
 
-export const DIAGRAMS = [install, flow, both, states];
+// ── 5. Varias carpetas: Launch Pad ──
+const launchpad = {
+  id: 'launchpad', title: 'Varias carpetas: Launch Pad',
+  intro: 'Si trabajas con varias carpetas de repos, añade cada una a Launch Pad. Un único icono abre un selector, y cada carpeta se abre en su propio panel, cada uno en su puerto.',
+  readme: 'panel-web-local-mfs-ui',
+  svg: () => {
+    const cols = [
+      ['', 'mfs launcher', 'en cada carpeta, una vez', 'la añade a la lista'],
+      ['', 'icono «Launch Pad»', 'Escritorio y Menú Inicio', 'se crea la primera vez'],
+      ['hl', 'selector', '● abierta :PUERTO', '⚠ ya no existe'],
+      ['ok', 'un panel por carpeta', 'Abrir → su panel', 'o el que ya está abierto'],
+    ];
+    const w = 185, gap = 30, x0 = 20, y = 52;
+    const body = [];
+    cols.forEach(([cls, t, s1, s2], i) => {
+      const x = x0 + i * (w + gap);
+      body.push(step(x + w / 2, 26, i + 1), box(x, y, w, 80, cls, t, s1, s2));
+      if (i < cols.length - 1) body.push(arrow(x + w + 2, y + 40, x + w + gap - 3, y + 40, 'acc'));
+    });
+    const last = x0 + 3 * (w + gap) + w / 2;
+    body.push(path(`${last},134 ${last},152 450,152 450,170`),
+      note(x0, 174, 840, 104, 'Una ventana por carpeta'),
+      chip(40, 210, 250, 'Launch Pad · :4777  clientes', 'panel'),
+      chip(315, 210, 250, 'Launch Pad · :4778  backoffice', 'panel'),
+      chip(590, 210, 250, 'Launch Pad · :4779  mocks', 'panel'),
+      textLine(40, 262, 'Cada ventana lleva su puerto en el título: así se distinguen en la barra de tareas.'),
+      note(x0, 296, 840, 92, 'Desde un panel'),
+      textLine(40, 340, 'Nuevo panel (LAUNCH PAD → Preferencias o Info) o g n vuelve al selector.'),
+      textLine(40, 364, 'mfs launcher --list   ·   --forget quita la carpeta actual   ·   --remove quita el icono y la lista'));
+    return svg('gd-launchpad', launchpad.title, 'mfs launcher añade cada carpeta a Launch Pad; el icono abre un selector y cada carpeta se abre en su propio panel y puerto, que se ve en el título de la ventana. Desde un panel, Nuevo panel o g n vuelve al selector.', 880, 408, body);
+  },
+};
+
+export const DIAGRAMS = [install, flow, both, states, launchpad];

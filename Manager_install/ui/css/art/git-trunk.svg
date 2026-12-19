@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 720" width="28" height="720">
+<!-- Máscara del grafo de ramas git (tronco: main, commits y merges) del divisor del tema Claro (theme-paper.css): el color lo pone el CSS.
+     Generada una vez con semilla fija; se repite en vertical junto a su pareja. -->
+<rect x="13.0" y="0.0" width="2" height="149.8"/><rect x="13.0" y="155.2" width="2" height="42.9"/><rect x="13.0" y="203.5" width="2" height="111.2"/><rect x="13.0" y="320.1" width="2" height="3.3"/><rect x="13.0" y="328.9" width="2" height="156.9"/><rect x="13.0" y="491.1" width="2" height="-0.5"/><rect x="13.0" y="496.0" width="2" height="181.1"/><rect x="13.0" y="682.5" width="2" height="37.5"/>
+<circle cx="14.0" cy="14.0" r="2.6"/>
+<circle cx="14.0" cy="137.0" r="2.6"/>
+<circle cx="14.0" cy="251.2" r="2.6"/>
+<circle cx="14.0" cy="370.5" r="2.6"/>
+<circle cx="14.0" cy="436.9" r="2.6"/>
+<circle cx="14.0" cy="536.2" r="2.6"/>
+<circle cx="14.0" cy="602.5" r="2.6"/>
+<circle cx="14.0" cy="646.6" r="2.6"/>
+<circle cx="14.0" cy="709.5" r="2.6"/>
+<circle cx="14.0" cy="30.0" r="2.6"/>
+<circle cx="14.0" cy="89.4" r="2.6"/>
+<circle cx="14.0" cy="181.6" r="2.6"/>
+<circle cx="14.0" cy="222.5" r="2.6"/>
+<circle cx="14.0" cy="343.8" r="2.6"/>
+<circle cx="14.0" cy="387.1" r="2.6"/>
+<circle cx="14.0" cy="511.0" r="2.6"/>
+<circle cx="14.0" cy="152.5" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="200.8" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="317.4" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="326.2" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="493.3" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="488.4" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+<circle cx="14.0" cy="679.8" r="3.6" fill="none" stroke="#000" stroke-width="1.8"/>
+</svg>
