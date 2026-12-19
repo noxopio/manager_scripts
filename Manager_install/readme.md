@@ -401,7 +401,8 @@ mfs ui --port 5000 --no-open       # puerto fijo, sin abrir el navegador
 - **Con doble clic:** `mfs launcher`, desde cada carpeta de trabajo, la añade a **Launch Pad**. La primera vez crea un único icono «Launch Pad» (Escritorio y Menú Inicio).
   - El icono abre un selector con tus carpetas: abiertas (● y puerto), último uso, y ⚠ las que ya no existen.
   - **Abrir** arranca el panel de la carpeta o lleva al que ya está abierto. Si falla, el error sale en el selector.
-  - El selector se cierra solo al abrir un panel o tras 10 min sin uso. Para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Info) o `g n`.
+  - El selector se cierra solo al abrir un panel o tras 10 min sin uso. Para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Preferencias o Info) o `g n`.
+  - Cada ventana lleva su puerto en el título («Launch Pad · :4777»), así se distinguen varios paneles en la barra de tareas. LAUNCH PAD → Preferencias dice si la carpeta ya está en Launch Pad.
   - `mfs launcher --list` muestra las carpetas, `--forget` quita la actual y `--remove` quita el icono y la lista. `mfs update` los conserva.
 - Si Node no encuentra bash (por ejemplo porque el del PATH es el de WSL): `export MFS_BASH="C:\Program Files\Git\bin\bash.exe"`
 
@@ -512,7 +513,16 @@ Con LAUNCH PAD → **Avisos** activado y el panel en segundo plano:
 ### LAUNCH PAD
 
 Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: tema (Auto / Claro / Oscuro / Tinta / Póster; Póster lleva su propio magenta y esquinas rectas), color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), avisos y decoración. Al pasar el ratón, los botones toman el color de acento en todos los temas.
+- **Preferencias**: tema, color de acento, "Sin transparencias" (fondos opacos sin desenfoque, más fluido con muchos repos), Launch Pad, avisos y decoración.
+  - **Auto** sigue al sistema: Claro de día y Oscuro de noche.
+  - **Claro** («papel»): blanco y grises, rótulos en mayúsculas espaciadas, botones de icono cuadrados, el puerto del panel girado en la franja LAUNCH PAD y un grafo de ramas git en el divisor, con las ramas en el color de acento. Acento por defecto: grafito.
+  - **Noir**: el mismo papel en negro y grises. Acento por defecto: plata.
+  - **Oscuro**: vidrio y neón, con el acento elegido.
+  - **Póster**: papel, tinta y magenta fijo, esquinas rectas, títulos condensados y rótulos en monoespaciada, con un glitch breve al pasar por los botones (desactivado con «reducir movimiento»). Mientras está activo, el selector de acento se atenúa; tu acento vuelve al cambiar de tema.
+  - **Tinta**: el Póster en oscuro. Admite el color de acento; por defecto, magenta.
+  - La primera muestra del selector de acento es la del tema: violeta, grafito (Claro), plata (Noir) o magenta (Tinta).
+  - **Launch Pad** dice si esta carpeta ya está en el icono Launch Pad. Si está, ofrece **Nuevo panel**; si no, el comando `mfs launcher` listo para copiar.
+  - Al pasar el ratón, los botones toman el color de acento; en Claro y Noir, que son monocromos, la tinta.
 - **Bienestar**: inactividad, jornada y pausas activas.
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 

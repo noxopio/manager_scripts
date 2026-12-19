@@ -37,8 +37,15 @@ Interfaz local para hacer con el ratón lo mismo que con la CLI. No reimplementa
 ![Aviso de inactividad](img/inactividad.png)
 
 **LAUNCH PAD.** Se abre al pulsar la franja vertical del lateral. Arriba muestra siempre la versión y el reloj; debajo hay tres pestañas, y se recuerda la última abierta:
-- **Preferencias**: tema (Auto / Claro / Oscuro / Tinta / Póster), color de acento, "Sin transparencias", avisos y decoración;
-  - **Póster** es una variante de Claro: papel, tinta y magenta, esquinas rectas, títulos condensados y rótulos en monoespaciada, con un glitch breve al pasar por los botones (desactivado con «reducir movimiento»). Usa su propio magenta: mientras está activo, el selector de acento se atenúa, y tu acento vuelve al cambiar de tema;
+- **Preferencias**: tema, color de acento, "Sin transparencias", Launch Pad, avisos y decoración;
+  - **Auto** sigue al sistema: Claro de día y Oscuro de noche;
+  - **Claro** («papel»): blanco y grises, rótulos en mayúsculas espaciadas, botones de icono cuadrados, el puerto del panel girado en la franja LAUNCH PAD y un grafo de ramas git en el divisor, con las ramas en el color de acento. Acento por defecto: grafito;
+  - **Noir**: el mismo papel en negro y grises. Acento por defecto: plata;
+  - **Oscuro**: vidrio y neón, con el acento elegido;
+  - **Póster**: papel, tinta y magenta fijo, esquinas rectas, títulos condensados y rótulos en monoespaciada, con un glitch breve al pasar por los botones (desactivado con «reducir movimiento»). Mientras está activo, el selector de acento se atenúa; tu acento vuelve al cambiar de tema;
+  - **Tinta**: el Póster en oscuro. Admite el color de acento; por defecto, magenta;
+  - La primera muestra del selector de acento es la del tema: violeta, grafito (Claro), plata (Noir) o magenta (Tinta);
+  - **Launch Pad** dice si esta carpeta ya está en el icono Launch Pad (lo comprueba en `~/.mfs_ui/folders.tsv`): si está, ofrece **Nuevo panel**; si no, `cd <carpeta> && mfs launcher` listo para copiar;
 - **Bienestar**: inactividad, jornada y pausas activas;
 - **Info**: datos de la instalación y del panel, y comandos para copiar.
 
@@ -120,7 +127,8 @@ mfs launcher --remove        # quita el icono y la lista
 - **Renombrar** cambia el nombre que se ve en el selector. **Quitar** (o `Supr`) la saca de la lista sin borrar nada del disco;
 - si un panel no arranca, el error aparece en el propio selector. El log completo queda en `~/.mfs_ui/logs/panel-<nombre>.log`;
 - el selector **se cierra solo** poco después de abrir un panel o tras 10 min sin uso, así que no se queda ocupando memoria. Si ya estaba abierto, el icono lo reutiliza;
-- para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Info) o el atajo `g n`. Abre el selector, o el que ya esté abierto, con el mismo navegador que el panel.
+- para abrir otra carpeta desde un panel: **Nuevo panel** (LAUNCH PAD → Preferencias o Info) o el atajo `g n`. Abre el selector, o el que ya esté abierto, con el mismo navegador que el panel;
+- cada panel lleva su puerto en el título de la ventana («Launch Pad · :4777»): con varios abiertos, se distinguen en la barra de tareas.
 
 Otros detalles:
 - El selector y el panel se abren con **tu navegador por defecto**, en ventana tipo app si es Chromium (Chrome, Edge, Brave, Vivaldi, Opera…) y en pestaña normal si es Firefox. Desde la terminal, `mfs hub --chrome`, `--edge`, `--tab` o `--browser <ruta>` eligen otro. Ver [Navegador](#navegador).
@@ -324,9 +332,9 @@ Además:
 - Vista compacta.
 - Divisor redimensionable entre lista y log.
 - Grupos plegables.
-- Tema (Auto sigue al sistema, o Claro / Oscuro fijo), color de acento y modo sin transparencias.
-  - Al pasar el ratón, los botones toman el **color de acento** elegido (contorno, texto y un halo leve) en todos los temas.
-  - En Claro y Tinta, el relleno de tinta queda para los estados **activos** (menú abierto, pestaña seleccionada, botón pulsado).
+- Tema (Auto, Claro, Noir, Oscuro, Póster o Tinta; ver LAUNCH PAD en [Capturas](#capturas)), color de acento y modo sin transparencias.
+  - Al pasar el ratón, los botones toman el **color de acento** elegido; en Claro y Noir, que son monocromos, la tinta.
+  - En los temas planos (Claro, Noir, Póster y Tinta), el relleno de tinta queda para los estados **activos** (menú abierto, pestaña seleccionada, botón pulsado).
 - Notificaciones del sistema cuando un repo termina, falla o queda listo con la pestaña en segundo plano (ver [Notificaciones](#notificaciones)).
 - Aviso de inactividad, pausas activas y barra de jornada.
 
