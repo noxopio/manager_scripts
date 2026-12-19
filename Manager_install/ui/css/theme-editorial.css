@@ -165,7 +165,9 @@
 
 /* Etiquetas: píldoras con contorno fino */
 :root[data-style="editorial"] .badge { background: transparent; border-color: var(--ed-line); color: var(--text); box-shadow: none; font-size: 10.5px; letter-spacing: .03em; }
-:root[data-style="editorial"] .badge.branch-badge { background: var(--text); border-color: var(--text); color: var(--ed-on-ink); }
+/* Rama: píldora rellena del acento en los temas planos salvo Póster, que la deja en tinta (theme-poster.css).
+   En Oscuro, acento suave (components.css) */
+:root[data-style="editorial"] .badge.branch-badge { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
 :root[data-style="editorial"] .badge.warn { border-color: var(--warn); color: var(--warn); background: transparent; }
 :root[data-style="editorial"] :is(.status, .health) { background: var(--ed-surface); box-shadow: none; }
 :root[data-style="editorial"] :is(.status.running, .status.ok, .status.error, .status.stopping, .status.compiling, .status.ready, .status.failed) { background: color-mix(in srgb, currentColor 12%, var(--ed-surface)); }
